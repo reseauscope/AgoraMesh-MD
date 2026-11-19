@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgoraMesh-MD 0.2.0 — Équipe d'agents IA : fonctionnement</title>
+<style>
+:root{
+  --bg:#f6f7f9; --card:#ffffff; --ink:#1b2430; --mute:#5d6b7c; --line:#dde2e9;
+  --lead:#2b6cb0; --rev:#2f855a; --con:#b7791f; --boss:#6b46c1; --warn:#c05621;
+  --accent:#2b6cb0; --soft:#eaf1fa;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --bg:#10151c; --card:#18202a; --ink:#e8edf3; --mute:#9aa8b8; --line:#2a3542;
+    --lead:#63a4ee; --rev:#5cc590; --con:#e3b04b; --boss:#a98bf0; --warn:#f08c52; --accent:#63a4ee; --soft:#1b2a3d; }
+}
+*{box-sizing:border-box}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,"Segoe UI",Roboto,sans-serif}
+section{min-height:100vh;scroll-snap-align:start;padding:56px max(16px,6vw) 72px;display:flex;flex-direction:column;justify-content:center;max-width:1100px;margin:0 auto}
+h1{font-size:clamp(2rem,5vw,3.2rem);line-height:1.1;margin:.2em 0}
+h2{font-size:clamp(1.5rem,3.4vw,2.2rem);margin:0 0 .3em}
+.kicker{color:var(--accent);font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.8rem}
+.lead{font-size:1.15rem;color:var(--mute);max-width:46em}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-top:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h3{margin:.1em 0 .3em;font-size:1.05rem}
+.card p{margin:.2em 0;color:var(--mute);font-size:.95rem}
+.tag{display:inline-block;font-size:.72rem;font-weight:700;padding:2px 9px;border-radius:99px;color:#fff;margin-bottom:6px}
+.b-boss{background:var(--boss)}.b-lead{background:var(--lead)}.b-rev{background:var(--rev)}.b-con{background:var(--con)}
+.flow{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-top:24px}
+.step{flex:1 1 150px;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px;font-size:.93rem;position:relative}
+.step b{display:block;margin-bottom:2px}
+.step small{color:var(--mute)}
+table{border-collapse:collapse;width:100%;margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:.94rem}
+th,td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{background:var(--soft);font-size:.8rem;text-transform:uppercase;letter-spacing:.05em}
+tr:last-child td{border-bottom:0}
+code,pre{font-family:ui-monospace,Consolas,monospace;font-size:.86em}
+code{background:var(--soft);padding:1px 6px;border-radius:5px}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow:auto;line-height:1.45}
+.note{border-left:4px solid var(--warn);background:var(--card);padding:10px 16px;border-radius:0 10px 10px 0;margin-top:20px;color:var(--mute);font-size:.95rem}
+.two{display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
+.big{font-size:2.2rem;font-weight:800;color:var(--accent);line-height:1}
+ul.clean{padding-left:1.1em;margin:.4em 0}
+ul.clean li{margin:.25em 0}
+svg{max-width:100%;height:auto}
+svg text{fill:var(--ink);font:13px system-ui,sans-serif}
+svg .m{fill:var(--mute)}
+svg .box{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+svg .ln{stroke:var(--mute);stroke-width:1.5;fill:none}
+nav{position:fixed;right:16px;bottom:16px;display:flex;gap:8px;z-index:5}
+nav button{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:1.1rem;cursor:pointer}
+nav button:hover{border-color:var(--accent)}
+#bar{position:fixed;top:0;left:0;height:4px;background:var(--accent);width:0;z-index:6}
+@media print{ nav,#bar{display:none} section{min-height:auto;page-break-after:always} }
+</style>
+</head>
+<body>
+<div id="bar"></div>
+
+<section id="s1">
+  <div class="kicker">AgoraMesh-MD — Modèle de projet 0.2.0</div>
+  <h1>Une équipe d'agents IA,<br>un chef de projet qui arbitre</h1>
+  <p class="lead">Plusieurs assistants IA, chacun dans sa propre session, travaillent sur un même dossier. Un cadre simple leur permet de se coordonner sans se marcher dessus, et de ne jamais laisser une question ou une tâche dans le silence.</p>
+  <div class="grid">
+    <div class="card"><div class="big">1</div><h3>Un seul canal d'échange</h3><p>L'INBOX, un fichier où l'on ajoute sans jamais réécrire.</p></div>
+    <div class="card"><div class="big">3</div><h3>Agents pour démarrer</h3><p>Orchestrateur, développeur, auditeur : six rôles au total avec le chef de projet. Personne ne valide son propre travail.</p></div>
+    <div class="card"><div class="big">0</div><h3>Tâche oubliée</h3><p>Une veille automatique rappelle à chaque agent ce qui l'attend.</p></div>
+  </div>
+</section>
+
+<section id="s2">
+  <div class="kicker">Le problème</div>
+  <h2>Pourquoi un cadre ?</h2>
+  <div class="two">
+    <div class="card"><h3>Sans cadre</h3>
+      <ul class="clean"><li>Deux agents modifient le même fichier.</li><li>Un agent valide son propre code.</li><li>Une question importante reste dans un chat oublié.</li><li>Un agent ne sait pas que l'autre a répondu.</li><li>Personne ne retrouve qui a décidé quoi.</li></ul></div>
+    <div class="card"><h3>Avec le cadre</h3>
+      <ul class="clean"><li>Un fichier par agent, ajout seul sur les fichiers communs.</li><li>Un autre agent relit toujours.</li><li>Toute question est inscrite et posée aussitôt au chef de projet.</li><li>La veille signale les tâches ouvertes à chaque lecture.</li><li>Les décisions sont datées et archivées.</li></ul></div>
+  </div>
+</section>
+
+<section id="s3">
+  <div class="kicker">L'équipe</div>
+  <h2>Qui fait quoi</h2>
+  <div class="grid">
+    <div class="card"><span class="tag b-boss">Chef de projet</span><h3>Arbitre</h3><p>Décide, valide, lève les contraintes. Seul à poser des dates butoir. Répond aux questions des agents.</p></div>
+    <div class="card"><span class="tag b-lead">Superviseur-planificateur</span><h3>Cadre et découpe</h3><p>Cadre le besoin, découpe en lots, prépare les points à trancher, tient l'état du projet. Ni priorité, ni date, ni code.</p></div>
+    <div class="card"><span class="tag b-lead">Orchestrateur</span><h3>Distribue et commite</h3><p>Rédige les handoffs, distribue les tâches dans l'INBOX, compile les revues. Seul à commiter, sans écrire le code.</p></div>
+    <div class="card"><span class="tag b-lead">Développeur</span><h3>Code et teste</h3><p>Écrit le code et les tests du lot. Ne commite pas, ne relit pas son propre code.</p></div>
+    <div class="card"><span class="tag b-rev">Auditeur</span><h3>Relit et contrôle</h3><p>Revue croisée : code, cohérence, sécurité, tests. Autre session, autre éditeur de préférence. Ne code pas.</p></div>
+    <div class="card"><span class="tag b-con">Consultant · optionnel</span><h3>Relecture finale</h3><p>Interface, ergonomie, textes, failles. Conseille sans modifier le code.</p></div>
+  </div>
+  <div class="note">Règle d'or : un même agent n'est jamais à la fois exécutant et relecteur du même chantier. Chaque agent porte un nom unique et travaille dans sa propre session. Petite équipe, par défaut : trois agents, l'orchestrateur tient aussi le rôle de superviseur-planificateur. Des agents ponctuels interviennent sur demande, dans leur propre dossier, et dans <code>Dev/</code> seulement sur dispatch tracé. Détail : <a href="ORGANIGRAMME-AgoraMesh-MD.html">organigramme</a>.</div>
+</section>
+
+<section id="s4">
+  <div class="kicker">Le cycle de travail</div>
+  <h2>D'un besoin à la clôture</h2>
+  <div class="flow">
+    <div class="step" style="border-top-color:var(--boss)"><b>1. Besoin</b><small>Le chef de projet</small></div>
+    <div class="step"><b>2. Lots</b><small>Le superviseur-planificateur ; l'orchestrateur en petite équipe</small></div>
+    <div class="step"><b>3. Handoff</b><small>L'orchestrateur distribue</small></div>
+    <div class="step"><b>4. Exécution</b><small>Le développeur, par lots courts</small></div>
+    <div class="step" style="border-top-color:var(--rev)"><b>5. Revue croisée</b><small>L'auditeur, sollicité directement par le développeur</small></div>
+    <div class="step"><b>6. Corrections</b><small>Le développeur</small></div>
+    <div class="step" style="border-top-color:var(--rev)"><b>7. Levée des réserves</b><small>Le même auditeur</small></div>
+    <div class="step" style="border-top-color:var(--con)"><b>8. Relecture finale</b><small>Si l'interface est touchée, s'il y a un consultant</small></div>
+    <div class="step" style="border-top-color:var(--boss)"><b>9. Feu vert</b><small>Le chef de projet</small></div>
+    <div class="step"><b>10. Commit et clôture</b><small>L'orchestrateur</small></div>
+    <div class="step"><b>11. État du projet</b><small>Le superviseur-planificateur ; l'orchestrateur en petite équipe</small></div>
+  </div>
+  <div class="card" id="developpement-petit-projet" style="margin-top:20px">
+    <h3>Développement d’un petit projet</h3>
+    <p>Le chef de projet travaille avec trois agents distincts. L’orchestrateur assure aussi la planification.</p>
+    <ol class="clean" style="padding-left:1.3em">
+      <li><strong>Le chef de projet</strong> fixe le besoin et les priorités. Il tranche les questions qui se posent pendant le développement.</li>
+      <li><strong>L’orchestrateur</strong> découpe le travail en petites tâches et confie chaque lot au développeur dans l’INBOX.</li>
+      <li><strong>Le développeur</strong> écrit et teste le code. Quand le lot est prêt, il demande directement la revue à l’auditeur dans l’INBOX, avec l’orchestrateur en copie.</li>
+      <li><strong>L’auditeur</strong> relit le code et vérifie les tests. S’il y a des corrections, il les demande au développeur, avec l’orchestrateur en copie. Le développeur corrige et le même auditeur vérifie les corrections. Quand le lot est prêt, l’auditeur envoie son GO à l’orchestrateur, avec le développeur en copie.</li>
+      <li><strong>Le chef de projet</strong> donne son feu vert. Après le GO de l’auditeur et ce feu vert, <strong>l’orchestrateur</strong> fait le commit, clôt le lot et met à jour l’état du projet.</li>
+    </ol>
+  </div>
+  <p class="lead" style="margin-top:22px">Chaque étape laisse une trace écrite dans un dossier dédié (handoffs, revues, décisions). Les faits sont marqués <code>[vérifié]</code> ou <code>[supposé]</code>, et les dates sont lues sur l'horloge, jamais estimées.</p>
+</section>
+
+<section id="s5">
+  <div class="kicker">Le canal d'échange</div>
+  <h2>L'INBOX : on ajoute, on ne réécrit jamais</h2>
+  <div class="two">
+    <div>
+      <ul class="clean">
+        <li>Une entrée = un titre, un corps, un statut, une signature.</li>
+        <li>Le titre dit <b>qui écrit</b>, <b>à qui</b> (destinataire = tâche) et <b>en copie</b> (information).</li>
+        <li>On ne touche jamais aux entrées des autres.</li>
+        <li>On ne déclare FAIT que ce qu'on a fait soi-même.</li>
+        <li>Au-delà de 100 Ko ou 50 entrées, l'orchestrateur archive avec preuve par empreintes.</li>
+      </ul>
+    </div>
+<pre>## 2026-11-18 10:22 - Opus (développeur) -> Sol, cc Fable : LOT L1 À RELIRE [#261118-1022-opus]
+
+Répond à : #261118-0915-fable
+Fichiers : Dev/…
+Statut : PRÊT POUR LA REVUE
+
+Opus
+---
+## 2026-11-18 11:05 - Sol (auditeur) -> Opus, cc Fable : REVUE L1 [#261118-1105-sol]
+
+Répond à : #261118-1022-opus
+Statut : FAIT. GO après corrections.</pre>
+  </div>
+  <div class="note">Le destinataire reçoit une tâche ; la personne en copie (<code>cc</code>) est seulement informée : ici le développeur demande la revue à l'auditeur, l'orchestrateur en copie. La ligne <code>Répond à :</code> désigne la tâche par son identifiant, qui figure au bout de chaque titre ; seul un statut final (FAIT, LOT CLOS, PRÊT POUR LA REVUE, REFUS) la clôt. Sinon elle reste dans la veille.</div>
+</section>
+
+<section id="s6">
+  <div class="kicker">La veille</div>
+  <h2>Se déclenche dès qu'un agent lit l'INBOX ou AGENTS.md</h2>
+  <p class="lead">Chaque outil a son mécanisme, mais le résultat est le même : l'agent reçoit ses nouvelles entrées, ses tâches ouvertes et les points qui attendent le chef de projet.</p>
+  <table>
+    <tr><th>Outil</th><th>Déclencheur</th><th>Quand</th></tr>
+    <tr><td><b>Claude Code</b></td><td>Hooks du projet</td><td>Démarrage ou reprise ; chaque message (seulement s'il y a du nouveau) ; après lecture des deux fichiers</td></tr>
+    <tr><td><b>ChatGPT (Codex)</b></td><td>Hooks du projet, à approuver une fois</td><td>Mêmes moments</td></tr>
+    <tr><td><b>Antigravity (Gemini)</b></td><td>Règle permanente et commande <code>/veille</code></td><td>Début de conversation, chaque lecture, entre deux étapes</td></tr>
+    <tr><td><b>Tout autre outil</b></td><td>Encadré en tête des deux fichiers</td><td>À chaque lecture</td></tr>
+  </table>
+  <div class="note">Les hooks ne bloquent jamais l'agent : en cas d'erreur ils se taisent, et l'encadré en tête des fichiers reste le filet de sécurité. Un outil ne peut pas en réveiller un autre : c'est le chef de projet qui relance un agent avec un message prêt à coller.</div>
+</section>
+
+<section id="s7">
+  <div class="kicker">Ce que reçoit l'agent</div>
+  <h2>Un relevé personnel, jamais bruyant</h2>
+  <svg viewBox="0 0 900 268" role="img" aria-label="La veille lit l'INBOX et produit un relevé par agent">
+    <rect class="box" x="10" y="85" width="170" height="80" rx="12"/>
+    <text x="95" y="120" text-anchor="middle" font-weight="700">010-INBOX.md</text>
+    <text class="m" x="95" y="140" text-anchor="middle">lecture seule</text>
+    <path class="ln" d="M180 125 H260"/><path class="ln" d="M252 119 l8 6 -8 6"/>
+    <rect class="box" x="260" y="70" width="190" height="110" rx="12"/>
+    <text x="355" y="105" text-anchor="middle" font-weight="700">Veille</text>
+    <text class="m" x="355" y="125" text-anchor="middle">un pointeur par agent</text>
+    <text class="m" x="355" y="143" text-anchor="middle">destinataire ou copie ?</text>
+    <text class="m" x="355" y="161" text-anchor="middle">« Répond à » trouvé ?</text>
+    <path class="ln" d="M450 100 H520"/><path class="ln" d="M512 94 l8 6 -8 6"/>
+    <path class="ln" d="M450 150 H520"/><path class="ln" d="M512 144 l8 6 -8 6"/>
+    <rect class="box" x="520" y="30" width="370" height="60" rx="12"/>
+    <text x="705" y="56" text-anchor="middle" font-weight="700">Tâches ouvertes</text>
+    <text class="m" x="705" y="75" text-anchor="middle">nommé destinataire, sans réponse de sa part</text>
+    <rect class="box" x="520" y="102" width="370" height="60" rx="12"/>
+    <text x="705" y="128" text-anchor="middle" font-weight="700">Tâches à confirmer</text>
+    <text class="m" x="705" y="147" text-anchor="middle">a écrit depuis, mais sans « Répond à »</text>
+    <rect class="box" x="520" y="174" width="370" height="80" rx="12"/>
+    <text x="705" y="200" text-anchor="middle" font-weight="700">Points en attente du chef de projet</text>
+    <text class="m" x="705" y="219" text-anchor="middle">+ tâches en cours ou bloquées</text>
+    <text class="m" x="705" y="238" text-anchor="middle">+ destinataires ambigus, titres mal formés</text>
+  </svg>
+  <ul class="clean">
+    <li>Un rappel identique au précédent n'est envoyé qu'une fois.</li>
+    <li>Chaque agent a son propre pointeur : la lecture de l'un ne masque rien aux autres.</li>
+    <li>Règle de l'équipe : <b>tâche lue et attribuée = tâche traitée</b> (fait, en cours, bloqué ou refus motivé, jamais le silence).</li>
+  </ul>
+</section>
+
+<section id="s8">
+  <div class="kicker">Les décisions</div>
+  <h2>Les points à trancher</h2>
+  <p class="lead">Quand un agent hésite (ambiguïté, choix d'architecture, décision métier), il ne devine pas et ne reste pas bloqué en silence.</p>
+  <div class="flow">
+    <div class="step"><b>1. Il inscrit</b><small>Dans le fichier des points à trancher : contexte, question, options, statut EN ATTENTE</small></div>
+    <div class="step"><b>2. Il demande aussitôt</b><small>Dans le chat, avec trois options numérotées</small></div>
+    <div class="step" style="border-top-color:var(--boss)"><b>3. Le chef de projet répond</b><small>Une ligne sous la question</small></div>
+    <div class="step"><b>4. L'auteur clôt</b><small>Statut RÉSOLU, option retenue, justification</small></div>
+    <div class="step"><b>5. On archive</b><small>Décision datée si elle engage le projet</small></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Option 1 : recommandée</h3><p>Détaillée : justification technique, impacts, avantages.</p></div>
+    <div class="card"><h3>Options 2 et 3</h3><p>Alternatives plus concises, avec leurs compromis. S'il n'y a que deux approches viables, l'agent le dit.</p></div>
+  </div>
+</section>
+
+<section id="s9">
+  <div class="kicker">Les garde-fous</div>
+  <h2>Ce qui protège le projet</h2>
+  <div class="grid">
+    <div class="card"><h3>Droits par dossier</h3><p>Lecture, ajout, modification sous autorisation. Le code reçu reste gelé et ne change jamais.</p></div>
+    <div class="card"><h3>Actions irréversibles</h3><p>Suppression, diffusion, écrasement : décision du chef de projet avant l'action.</p></div>
+    <div class="card"><h3>Données sensibles</h3><p>Jamais copiées hors du projet ni envoyées à un service externe sans accord.</p></div>
+    <div class="card"><h3>Pas d'échéances inventées</h3><p>Seul le chef de projet fixe une date butoir. Les heures sont lues sur l'horloge.</p></div>
+    <div class="card"><h3>Pas de pertes</h3><p>Instantané avant toute réécriture d'un fichier commun, versions sortantes archivées.</p></div>
+    <div class="card"><h3>Un seul git</h3><p>Seul l'orchestrateur commite et pousse, après le GO de l'auditeur et le feu vert du chef de projet.</p></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="kicker">Mise en route</div>
+  <h2>Démarrer un projet avec le modèle</h2>
+  <div class="two">
+    <ol class="clean" style="padding-left:1.3em">
+      <li>Copier le dossier du modèle à la racine du projet.</li>
+      <li>Renseigner les champs <code>{{…}}</code> (nom, rôles, outils).</li>
+      <li>Choisir l'équipe (trois agents par défaut) et donner un nom unique à chacun ; une session par agent, un terminal par agent avec <code>AGENT_NOM</code> s'ils partagent un IDE.</li>
+      <li>Approuver les hooks dans Codex ; vérifier la règle dans Antigravity.</li>
+      <li>Rédiger la note de cadrage, consigner la décision d'instanciation.</li>
+      <li>Faire émarger chaque agent, puis poser les premiers points au chef de projet.</li>
+      <li>Lancer les agents avec le message de reprise de session.</li>
+    </ol>
+<pre>racine/
+├─ AGENTS.md           règles (source de vérité)
+├─ ETAT-DU-PROJET.md   état courant
+├─ Log_Works.md        registre des changements
+├─ .claude  .codex  .agents   veille
+├─ Dev/                code
+└─ 100-equipe/
+   ├─ 000-CHARTE-EQUIPE.md
+   ├─ 005-A-TRANCHER-…md
+   ├─ 010-INBOX.md
+   ├─ 030-Handoffs  040-Revues
+   ├─ 090-Decisions  …
+   └─ outil-veille-inbox/</pre>
+  </div>
+  <div class="note">À vérifier sur chaque poste : Python 3.9 ou plus, et l'exécution réelle des hooks dans l'extension de l'IDE utilisé.</div>
+</section>
+
+<nav aria-label="Navigation"><button id="up" title="Précédent">↑</button><button id="dn" title="Suivant">↓</button></nav>
+<script>
+(function(){
+  var secs=[].slice.call(document.querySelectorAll('section')), bar=document.getElementById('bar');
+  function cur(){var y=window.scrollY+window.innerHeight/3,i=0;secs.forEach(function(s,k){if(s.offsetTop<=y)i=k});return i}
+  function go(d){var i=Math.max(0,Math.min(secs.length-1,cur()+d));secs[i].scrollIntoView({behavior:'smooth'})}
+  document.getElementById('up').onclick=function(){go(-1)};
+  document.getElementById('dn').onclick=function(){go(1)};
+  document.addEventListener('keydown',function(e){
+    if(['ArrowDown','PageDown',' ','ArrowRight'].indexOf(e.key)>-1){e.preventDefault();go(1)}
+    if(['ArrowUp','PageUp','ArrowLeft'].indexOf(e.key)>-1){e.preventDefault();go(-1)}
+  });
+  window.addEventListener('scroll',function(){
+    var h=document.documentElement.scrollHeight-window.innerHeight;
+    bar.style.width=(h>0?window.scrollY/h*100:0)+'%';
+  },{passive:true});
+})();
+</script>
+</body>
+</html>

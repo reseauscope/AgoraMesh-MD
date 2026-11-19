@@ -1,0 +1,509 @@
+"""Cas de test de la veille de l'INBOX. À rejouer avant toute modification des scripts.
+
+  python -B 100-equipe/outil-veille-inbox/tests_veille.py
+
+Ne touche pas à l'INBOX du projet : le calcul des tâches se fait en mémoire, et les appels
+réels (commande de veille, hook) se font dans un dossier temporaire, supprimé à la fin.
+Code de sortie 0 si tous les cas réussissent, 1 sinon.
+"""
+import html
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+sys.path.insert(0, str(ICI))
+sys.dont_write_bytecode = True
+sys.stdout.reconfigure(encoding="utf-8")
+import veille_inbox as v  # noqa: E402
+
+resultats: list[bool] = []
+compteur = 0
+
+
+def E(heure: str, auteur: str, dest: str, titre: str, corps: str = "x", ident: str | None = "auto") -> str:
+    """Entrée d'INBOX. ident="auto" : identifiant unique ; ident=None : sans identifiant."""
+    global compteur
+    if ident == "auto":
+        compteur += 1
+        ident = f"t{compteur}"
+    fin = f" [#{ident}]" if ident else ""
+    return f"## 2026-11-19 {heure} +0100 - {auteur} -> {dest} : {titre}{fin}\n\n{corps}\n\n"
+
+
+def R(heure: str, refs: str, statut: str = "FAIT", corps: str | None = None) -> str:
+    """Réponse de Codex. `refs` : identifiants séparés par « | », une ligne « Répond à » chacun."""
+    if corps is None:
+        corps = "\n".join(f"Répond à : #{r}" for r in refs.split("|") if r) + (f"\nStatut : {statut}" if statut else "")
+    return E(heure, "Codex (auditeur)", "Jean", "REPONSE", corps)
+
+
+def court(liste: list[str]) -> list[str]:
+    """Garde ce qui suit « -> » : destinataires, copies, titre, identifiant et statut."""
+    return [t.split(" -> ", 1)[-1] for t in liste]
+
+
+def note(ok: bool, nom: str, detail: str = "") -> None:
+    resultats.append(ok)
+    print(("OK    " if ok else "ÉCHEC ") + nom + ("" if ok or not detail else f"  -> {detail}"))
+
+
+def cas(nom, texte, agent, ouvertes=(), a_confirmer=(), en_cours=()):
+    o, c, e = v.taches_detail(texte, agent)
+    obtenu = (court(o), court(c), court(e))
+    note(obtenu == (list(ouvertes), list(a_confirmer), list(en_cours)), nom, str(obtenu))
+
+
+def J(titre: str, ident: str, dest: str = "Codex", heure: str = "09:00", auteur: str = "Jean (chef)", corps: str = "x") -> str:
+    return E(heure, auteur, dest, titre, corps, ident)
+
+
+# ---------------------------------------------------------------- Destinataires et auteurs
+cas("Gallo n'est pas « all »", J("A", "g1", "Gallo"), "Codex")
+cas("Claudette n'est pas Claude", E("11:00", "Claudette (ponctuel)", "Claude", "A", ident="c1"), "Claude", ["Claude : A [#c1]"])
+cas("Tous = tâche pour chacun", E("09:00", "Fable (superviseur)", "Tous", "POINT", ident="f1"), "Opus", ["Tous : POINT [#f1]"])
+cas("copie cc = pas de tâche", E("09:00", "Sonnet (orchestrateur)", "Opus, cc Sol", "H"), "Sol")
+cas("deux destinataires séparés par une virgule", E("09:00", "Sonnet (orchestrateur)", "Opus, Sol", "H", ident="s1"), "Sol", ["Opus, Sol : H [#s1]"])
+cas("« Opus, Sol » : pas de tâche pour un agent « Opus et Sol »", E("09:00", "Marc (chef)", "Opus, Sol", "H"), "Opus et Sol")
+cas("rôle entre parenthèses dans le destinataire", E("09:00", "Sonnet (orchestrateur)", "Sol (auditeur)", "H", ident="s2"), "Sol", ["Sol (auditeur) : H [#s2]"])
+cas("casse ignorée", E("09:00", "Sonnet (orchestrateur)", "SOL", "H", ident="s3"), "sol", ["SOL : H [#s3]"])
+cas("tâche pour « Sol Nord » invisible chez Sol", J("A", "n1", "Sol Nord"), "Sol")
+cas("tâche pour « Sol Nord » visible chez Sol Nord", J("A", "n1", "Sol Nord"), "Sol Nord", ["Sol Nord : A [#n1]"])
+cas("tâche de « Sol Nord » à Sol visible chez Sol", E("09:00", "Sol Nord (ponctuel)", "Sol", "A", ident="n2"), "Sol", ["Sol : A [#n2]"])
+cas("noms « Sol-Nord » et « Zoé »", J("A", "z1", "Sol-Nord, Zoé"), "Zoé", ["Sol-Nord, Zoé : A [#z1]"])
+for entier, fragments in (("R&D", ("R", "D")), ("Jean et Luc", ("Jean", "Luc")), ("Opus et Sol", ("Opus", "Sol"))):
+    texte = E("09:00", "Marc (chef)", entier, "A", ident="m1")
+    cas(f"« {entier} » : tâche pour le nom entier", texte, entier, [f"{entier} : A [#m1]"])
+    for frag in fragments:
+        cas(f"« {entier} » : aucune tâche pour « {frag} »", texte, frag)
+        note(len(v.destinataires_ambigus(texte, frag)) == 1, f"« {entier} » : signalé comme ambigu à « {frag} »")
+    note(v.destinataires_ambigus(texte, entier) == [], f"« {entier} » : pas d'ambiguïté pour le nom entier")
+note(v.destinataires_ambigus(E("09:00", "Marc (chef)", "Opus, Sol", "A"), "Sol") == [], "« Opus, Sol » : pas d'ambiguïté")
+
+# ---------------------------------------------------------------- Références par identifiant
+cas("réponse FAIT à l'identifiant : close", J("A", "j1") + R("09:05", "j1"), "Codex")
+cas("identifiant cité en majuscules : close", J("A", "j1") + R("09:05", "J1"), "Codex")
+ja = J("A", "j1") + E("09:00", "Alice (ponctuel)", "Codex", "B", ident="a1")
+cas("réponse à Jean ne clôt pas la tâche d'Alice", ja + R("09:05", "j1"), "Codex", [], ["Codex : B [#a1]"])
+aa = J("A", "j1", corps="lot ouest") + J("A", "j2", dest="Codex, cc Gemini", corps="lot est")
+cas("même auteur, minute et titre : « #j2 » clôt la seconde seulement", aa + R("09:05", "j2"), "Codex", [], ["Codex : A [#j1]"])
+cas("même auteur, minute et titre : « #j1 » clôt la première seulement", aa + R("09:05", "j1"), "Codex", [], ["Codex, cc Gemini : A [#j2]"])
+cas("deux identifiants sur deux lignes : les deux closes", aa + R("09:05", "j1|j2"), "Codex")
+DEUX = ["Codex : A [#j1]", "Codex, cc Gemini : A [#j2]"]
+cas("deux identifiants sur une ligne : ligne mal formée, rien n'est clos",
+    aa + R("09:05", "", corps="Répond à : #j1, #j2\nStatut : FAIT"), "Codex", [], DEUX)
+cas("ancienne référence « date heure - auteur » : sans effet",
+    aa + R("09:05", "", corps="Répond à : 2026-11-19 09:00 - Jean\nStatut : FAIT"), "Codex", [], DEUX)
+cas("ancienne référence avec titre : sans effet",
+    aa + R("09:05", "", corps="Répond à : 2026-11-19 09:00 - Jean : A\nStatut : FAIT"), "Codex", [], DEUX)
+cas("titre seul : sans effet", aa + R("09:05", "", corps="Répond à : A\nStatut : FAIT"), "Codex", [], DEUX)
+cas("identifiant inconnu : sans effet", aa + R("09:05", "zzz"), "Codex", [], DEUX)
+cas("identifiant d'une entrée adressée à un autre : sans effet",
+    J("A", "j1") + J("B", "x1", "Opus") + R("09:05", "x1"), "Codex", [], ["Codex : A [#j1]"])
+cas("ligne répétée dans une réponse : une seule close", aa + R("09:05", "j1|j1"), "Codex", [], ["Codex, cc Gemini : A [#j2]"])
+cas("réponse rejouée à l'identique : une seule close", aa + R("09:05", "j1") + R("09:05", "j1"), "Codex", [], ["Codex, cc Gemini : A [#j2]"])
+cas("titre qui ressemble à un numéro, « A [2] » : sans confusion",
+    aa + J("A [2]", "j3") + R("09:05", "j2"), "Codex", [], ["Codex : A [#j1]", "Codex : A [2] [#j3]"])
+cas("ordre du fichier : une réponse ne désigne pas une tâche écrite après elle", R("08:00", "j1") + J("A", "j1"), "Codex", ["Codex : A [#j1]"])
+cas("ordre du fichier : une tâche ajoutée ensuite ne rouvre pas la précédente",
+    J("A", "j1") + R("09:00", "j1") + J("B", "j2"), "Codex", ["Codex : B [#j2]"])
+
+# Phrases, citations et blocs de code : jamais interprétés
+cas("phrase qui cite « Répond à : #j1 » au milieu d'une ligne : sans effet",
+    J("A", "j1") + R("09:05", "", corps="Ne pas utiliser Répond à : #j1\nStatut : FAIT"), "Codex", [], ["Codex : A [#j1]"])
+cas("« Répond à » dans une citation (>) : sans effet",
+    J("A", "j1") + R("09:05", "", corps="> Répond à : #j1\nStatut : FAIT"), "Codex", [], ["Codex : A [#j1]"])
+cas("« Répond à » dans un bloc de code : sans effet",
+    J("A", "j1") + R("09:05", "", corps="```\nRépond à : #j1\n```\nStatut : FAIT"), "Codex", [], ["Codex : A [#j1]"])
+cas("« Statut : FAIT » au milieu d'une phrase : pas un statut",
+    J("A", "j1") + R("09:05", "", corps="Répond à : #j1\nLe champ Statut : FAIT serait faux ici."), "Codex", [], [], ["Codex : A [#j1] [SANS STATUT]"])
+cas("« Statut » dans un bloc de code : pas un statut",
+    J("A", "j1") + R("09:05", "", corps="Répond à : #j1\n```\nStatut : FAIT\n```\nStatut : EN COURS"), "Codex", [], [], ["Codex : A [#j1] [EN COURS]"])
+
+# Frontière des entrées : un titre daté en colonne 1 est toujours une entrée réelle ; les blocs
+# de code ne sont cherchés que dans le corps de chaque entrée.
+UN = ["Codex : A [#j1]"]
+FAUX = "## 2026-11-19 09:01 - Codex (agent) -> Marc : Exemple [#x9]"
+def exemple(ouvre: str, ferme: str, retrait: str = "", titre: str = FAUX) -> str:
+    return f"Exemple de réponse :\n{ouvre}{retrait}{titre}\n{retrait}Répond à : #j1\n{retrait}Statut : FAIT\n{ferme}"
+for nom, corps in (("bloc à accents graves, titre fictif en citation", exemple("```md\n", "```", titre="> " + FAUX)),
+                   ("bloc à tildes, titre fictif en citation", exemple("~~~\n", "~~~", titre="> " + FAUX)),
+                   ("bloc à quatre accents graves contenant une barrière de trois", exemple("````\n```\n", "````", titre="> " + FAUX)),
+                   ("code en retrait de quatre espaces", exemple("\n", "", "    ")),
+                   ("code en retrait d'une tabulation", exemple("\n", "", "\t")),
+                   ("citation", exemple("", "", "> "))):
+    texte = J("A", "j1", corps=corps)
+    cas(f"exemple complet, {nom} : la demande reste ouverte", texte, "Codex", UN)
+    note(len(v.entrees(texte)) == 1 and v.taches_detail(texte, "Marc") == ([], [], []) and v.entrees_a_verifier(v.entrees(texte)) == [],
+         f"exemple complet, {nom} : aucune entrée créée, rien à vérifier")
+for nom, ouvre, ferme in (("accents graves", "```md\n", "```"), ("tildes", "~~~\n", "~~~")):
+    texte = J("A", "j1", corps=exemple(ouvre, ferme))
+    cas(f"titre daté en colonne 1 dans un bloc à {nom} : entrée réelle, mais elle ne clôt rien", texte, "Codex", [], [],
+        ["Codex : A [#j1] [ENTRÉE DE RÉPONSE À VÉRIFIER]"])
+    note(len(v.entrees(texte)) == 2 and len(v.entrees_a_verifier(v.entrees(texte))) == 2 and len(v.taches_detail(texte, "Marc")[0]) == 1,
+         f"titre daté en colonne 1 dans un bloc à {nom} : deux entrées, toutes deux à vérifier, visibles")
+for nom, corps in (("tildes", "~~~\nRépond à : #j1\nStatut : FAIT\n~~~"), ("quatre espaces", "    Répond à : #j1\n    Statut : FAIT"),
+                   ("tabulation", "\tRépond à : #j1\n\tStatut : FAIT")):
+    cas(f"champs protégés dans une vraie réponse, {nom} : sans effet", J("A", "j1") + R("09:05", "", corps=corps), "Codex", [], UN)
+cas("retrait de trois espaces : champs lus", J("A", "j1") + R("09:05", "", corps="   Répond à : #j1\n   Statut : FAIT"), "Codex")
+# Une barrière orpheline ne masque jamais le titre suivant, même après un ajout en fin de fichier
+orph = J("A", "j1", corps="~~~") + J("B", "j2", heure="09:01")
+DEUX_OUVERTES = ["Codex : A [#j1]", "Codex : B [#j2]"]
+cas("barrière orpheline : les entrées suivantes restent visibles", orph, "Codex", DEUX_OUVERTES)
+note(len(v.entrees_a_verifier(v.entrees(orph))) == 1, "barrière orpheline : son entrée est signalée, elle seule")
+suite = orph + J("D", "j4", heure="09:02", corps="~~~\nexemple\n~~~")
+cas("barrière orpheline, puis ajout d'une entrée avec un bloc complet : rien ne disparaît", suite, "Codex", DEUX_OUVERTES + ["Codex : D [#j4]"])
+note([e["id"] for e in v.entrees(suite)] == ["j1", "j2", "j4"] and len(v.entrees_a_verifier(v.entrees(suite))) == 1,
+     "ajout seul : les entrées déjà lues gardent leur découpage, une seule à vérifier")
+cas("réponse dont le corps contient une barrière orpheline : ne clôt rien",
+    J("A", "j1") + R("09:05", "", corps="Répond à : #j1\nStatut : FAIT\n```"), "Codex", [], [], ["Codex : A [#j1] [ENTRÉE DE RÉPONSE À VÉRIFIER]"])
+cas("puis réponse correcte : close",
+    J("A", "j1") + R("09:05", "", corps="Répond à : #j1\nStatut : FAIT\n```") + R("09:10", "j1"), "Codex")
+note(v.entrees_a_verifier(v.entrees(J("A", "j1", corps="```\nprint(1)\n```"))) == [], "bloc de code ordinaire : rien à vérifier")
+# Commentaire HTML : signalé, sans effet de tâche
+html_faux = J("A", "j1", corps="<!--\n" + FAUX + "\nRépond à : #j1\nStatut : FAIT\n-->")
+cas("commentaire HTML autour d'un faux titre : la demande n'est pas close", html_faux, "Codex", [], [],
+    ["Codex : A [#j1] [ENTRÉE DE RÉPONSE À VÉRIFIER]"])
+note(len(v.entrees_a_verifier(v.entrees(html_faux))) == 2, "commentaire HTML : les deux entrées sont signalées")
+cas("commentaire HTML dans une vraie réponse : ne clôt rien",
+    J("A", "j1") + R("09:05", "", corps="<!-- note -->\nRépond à : #j1\nStatut : FAIT"), "Codex", [], [],
+    ["Codex : A [#j1] [ENTRÉE DE RÉPONSE À VÉRIFIER]"])
+
+# Ligne « Répond à » : un identifiant entier, rien d'autre
+cas("mention secondaire sur la ligne : rien n'est clos",
+    aa + R("09:05", "", corps="Répond à : #j1 (ne pas clore #j2)\nStatut : FAIT"), "Codex", [], DEUX)
+cas("identifiant suivi d'autres caractères : rien n'est clos",
+    aa + R("09:05", "", corps="Répond à : #j1_invalide\nStatut : FAIT"), "Codex", [], DEUX)
+cas("identifiant suivi d'un point : rien n'est clos", aa + R("09:05", "", corps="Répond à : #j1.\nStatut : FAIT"), "Codex", [], DEUX)
+cas("identifiant de secours tronqué : rien n'est clos", aa + R("09:05", "", corps="Répond à : #?abc\nStatut : FAIT"), "Codex", [], DEUX)
+cas("une ligne valide et une ligne mal formée : la clôture est suspendue",
+    aa + R("09:05", "", corps="Répond à : #j1\nRépond à : #j2 voir plus bas\nStatut : FAIT"), "Codex", [],
+    ["Codex, cc Gemini : A [#j2]"], ["Codex : A [#j1] [RÉPONSE MAL FORMÉE, À VÉRIFIER]"])
+for nom, champ in (("sans accent sur le « a »", "Répond a"), ("avec un caractère invisible", "Répond\u200b à"), ("« Repond a »", "Repond a")):
+    cas(f"nom de champ approchant, {nom} : la clôture est suspendue",
+        aa + R("09:05", "", corps=f"Répond à : #j1\n{champ} : #j2\nStatut : FAIT"), "Codex", [],
+        ["Codex, cc Gemini : A [#j2]"], ["Codex : A [#j1] [RÉPONSE MAL FORMÉE, À VÉRIFIER]"])
+cas("« Repond à », sans accent sur le « e » : accepté", aa + R("09:05", "", corps="Repond à : #j1\nStatut : FAIT"), "Codex", [], ["Codex, cc Gemini : A [#j2]"])
+cas("caractère invisible après l'identifiant : rien n'est clos", aa + R("09:05", "", corps="Répond à : #j1\u200b\nStatut : FAIT"), "Codex", [], DEUX)
+cas("réponse mal formée, puis réponse correcte : close",
+    aa + R("09:05", "", corps="Répond à : #j1\nRépond à : #j2 voir plus bas\nStatut : FAIT") + R("09:10", "j1|j2"), "Codex")
+
+# Archivage : contrôle des états avant et après retrait, pour chaque agent
+d1 = E("09:00", "Orch (orchestrateur)", "Dev, Sol", "DISPATCH", ident="b1")
+d2 = E("09:10", "Dev (développeur)", "Audit, cc Orch", "L1 PRÊT", "Répond à : #b1\nStatut : PRÊT POUR LA REVUE", "b2")
+d3 = E("09:20", "Audit (auditeur)", "Orch, cc Dev", "REVUE L1", "Répond à : #b2\nStatut : FAIT. GO.", "b3")
+ecarts = v.controle_archivage(d1 + d2 + d3, d1 + d3)
+note(len(ecarts) == 1 and ecarts[0].startswith("Pour dev : « close » devient « à traiter »"),
+     "archivage : retirer la demande de revue rouvrirait le dispatch chez Dev, signalé", str(ecarts))
+note(v.controle_archivage(d1 + d2 + d3, d1 + d2 + d3) == [], "archivage : actif inchangé, aucun écart")
+u1 = E("09:00", "Orch (orchestrateur)", "Dev", "DISPATCH", ident="b1")
+u4 = E("09:30", "Orch (orchestrateur)", "Chef", "LOT CLOS", "Répond à : #b3\nStatut : LOT CLOS", "b4")
+note(v.controle_archivage(u1 + d2 + d3 + u4, u4) == [], "archivage : chaîne entièrement close retirée, aucun écart")
+note(any("retirée alors qu'elle est « à traiter »" in x for x in v.controle_archivage(u1 + d2 + d3 + u4, u1 + d2 + d3)),
+     "archivage : retirer une tâche encore ouverte, signalé")
+chef = u1 + d2 + d3 + u4 + E("09:40", "Orch (orchestrateur)", "Marcel", "POINT", ident="b5")
+note(len(v.controle_archivage(chef, u4)) == 1 and v.controle_archivage(chef, u4, ("Marcel",)) == [],
+     "archivage : entrée adressée au chef de projet, signalée sauf s'il est nommé dans « sauf »")
+cas("espace insécable devant les deux-points : champs lus",
+    J("A", "j1") + R("09:05", "", corps="Répond à\u00a0: #j1\nStatut\u202f: FAIT"), "Codex")
+tous = E("09:00", "Orch (orchestrateur)", "Tous", "POINT", ident="t0")
+EQUIPE = ("Orch", "Sol", "Dev")
+note(len(v.taches_detail(tous, "Sol")[0]) == 1, "« Tous » : tâche pour Sol, qui n'a encore rien écrit")
+sans_liste = v.controle_archivage(tous, "", ("Chef",))
+note(len(sans_liste) == 1 and "liste de l'équipe est absente" in sans_liste[0], "archivage d'une entrée « Tous » sans liste d'équipe : refusé", str(sans_liste))
+avec_liste = v.controle_archivage(tous, "", ("Chef",), EQUIPE)
+note(any(x.startswith("Pour sol : entrée retirée alors qu'elle est « à traiter »") for x in avec_liste)
+     and any(x.startswith("Pour dev :") for x in avec_liste) and not any(x.startswith("Pour orch :") for x in avec_liste),
+     "archivage d'une entrée « Tous » : la tâche ouverte de Sol, absent de l'INBOX, est signalée", str(avec_liste))
+clos = (tous + E("09:05", "Sol (auditeur)", "Orch", "VU", "Répond à : #t0\nStatut : FAIT", "t1")
+        + E("09:06", "Dev (développeur)", "Orch", "VU", "Répond à : #t0\nStatut : FAIT", "t2"))
+reste = "## 2026-11-19 09:05" + clos.split("## 2026-11-19 09:05", 1)[1]
+note(v.controle_archivage(clos, reste, ("Chef",), EQUIPE) == [], "archivage d'une entrée « Tous » close pour tous ses destinataires : accepté",
+     str(v.controle_archivage(clos, reste, ("Chef",), EQUIPE)))
+note(any("omet des noms" in x for x in v.controle_archivage(clos, reste, ("Chef",), ("Orch", "Sol"))),
+     "archivage d'une entrée « Tous » : liste d'équipe incomplète (Dev écrit dans l'INBOX), refusé")
+deux = E("09:00", "Orch (orchestrateur)", "Chef, Alice", "POINT", ident="t5")
+note(any(x.startswith("Pour alice :") for x in v.controle_archivage(deux, "", ("Chef",), EQUIPE)),
+     "archivage : « sauf » ne dispense pas de contrôler les autres destinataires")
+brut = J("A", "j1", corps="```\n> ## 2026-11-19 09:01 - X (agent) -> Y : Faux [#x9]\n```")
+note(any("absente de l'INBOX, modifiée" in x for x in v.controle_archivage(brut, brut.replace("Faux", "Autre"))),
+     "archivage : modification d'une ligne non lue (bloc de code) détectée")
+note(any("absente de l'INBOX, modifiée" in x for x in v.controle_archivage(u1 + d2, u1 + d2.replace("L1 PRÊT", "L1 PRET"))),
+     "archivage : entrée modifiée dans l'actif prévu, signalé")
+
+# Archivage : retirer une entrée close ne change ni l'identité ni l'état des autres
+nord, est, sud = J("A", "k1", "Codex, cc Nord"), J("A", "k2", "Codex, cc Est"), J("A", "k3", "Codex, cc Sud")
+fait_nord, bloque_est = R("09:05", "k1"), R("09:06", "k2", "BLOQUÉ")
+EST, SUD = "Codex, cc Est : A [#k2] [BLOQUÉ]", "Codex, cc Sud : A [#k3]"
+cas("archivage, avant : Est bloquée, Sud à confirmer", nord + est + sud + fait_nord + bloque_est, "Codex", [], [SUD], [EST])
+cas("archivage, après retrait de Nord et de sa réponse : même état", est + sud + bloque_est, "Codex", [], [SUD], [EST])
+cas("archivage, puis FAIT préparé pour Est : Est close, Sud inchangée", est + sud + bloque_est + R("09:30", "k2"), "Codex", [], [SUD])
+
+# Identifiants en double ou absents
+dd = J("A", "d1") + J("B", "d1")
+M1, M2 = (e["marque"] for e in v.entrees(dd))
+cas("identifiant en double : signalé, non closable",
+    dd + R("09:05", "d1"), "Codex", [],
+    [f"Codex : A [#d1] [IDENTIFIANT EN DOUBLE, empreinte #{M1}]", f"Codex : B [#d1] [IDENTIFIANT EN DOUBLE, empreinte #{M2}]"])
+tard = J("A", "d1") + R("09:05", "d1") + J("B", "d1")
+cas("tâche close avant l'arrivée d'un double : reste close", tard, "Codex",
+    [f"Codex : B [#d1] [IDENTIFIANT EN DOUBLE, empreinte #{M2}]"])
+note(len(v.identifiants_en_double(dd, dd)) == 2 and v.identifiants_en_double(aa, aa) == [], "identifiants en double : listés dans le rapport")
+# Régularisation en ajout seul : l'auteur réémet l'entrée en trop avec « Remplace : #?empreinte »
+regul = dd + J("B", "d2", corps=f"Remplace : #{M2}")
+cas("doublon régularisé : l'entrée remplacée n'est plus une tâche, les deux autres le restent",
+    regul, "Codex", ["Codex : A [#d1]", "Codex : B [#d2]"])
+cas("doublon régularisé, réponse à la nouvelle entrée : seule la première reste",
+    regul + R("09:05", "d2"), "Codex", [], ["Codex : A [#d1]"])
+cas("doublon régularisé, réponses aux deux entrées : plus rien (état final des trois entrées)",
+    regul + R("09:05", "d2") + R("09:06", "d1"), "Codex")
+note(v.etats(v.entrees(regul + R("09:05", "d2") + R("09:06", "d1")), "Codex") == {0: "close", 1: "remplacée", 2: "close"},
+     "doublon régularisé : états close, remplacée, close")
+note(v.identifiants_en_double(regul, regul) == [], "doublon régularisé : plus signalé en double")
+note(any("remplacée" in x for x in v.controle_archivage(regul, dd)), "archivage : retirer l'entrée « Remplace », signalé")
+cas("réponse écrite pendant le doublon : sans effet, même après la régularisation",
+    dd + R("09:05", "d1") + J("B", "d2", corps=f"Remplace : #{M2}"), "Codex", ["Codex : B [#d2]"], ["Codex : A [#d1]"])
+cas("« Remplace » écrit par un autre auteur : sans effet",
+    dd + E("09:03", "Alice (ponctuel)", "Codex", "B", f"Remplace : #{M2}", "d2") + R("09:05", "d1"), "Codex", [],
+    [f"Codex : A [#d1] [IDENTIFIANT EN DOUBLE, empreinte #{M1}]", f"Codex : B [#d1] [IDENTIFIANT EN DOUBLE, empreinte #{M2}]", "Codex : B [#d2]"])
+for nom, reemission, motif in (
+        ("vers un autre destinataire", J("B", "d2", "Marc", corps=f"Remplace : #{M2}"), "destinataires diffèrent"),
+        ("avec un destinataire en plus", J("B", "d2", "Codex, Marc", corps=f"Remplace : #{M2}"), "destinataires diffèrent"),
+        ("sous l'identifiant déjà en double", J("B", "d1", corps=f"Remplace : #{M2}"), "déjà utilisé"),
+        ("sans identifiant", J("B", None, corps=f"Remplace : #{M2}"), "pas d'identifiant valable"),
+        ("avec deux lignes « Remplace »", J("B", "d2", corps=f"Remplace : #{M1}\nRemplace : #{M2}"), "une seule ligne"),
+        ("avec une empreinte mal écrite", J("B", "d2", corps=f"Remplace : #{M2} (la seconde)"), "une seule ligne"),
+        ("avec une empreinte inconnue", J("B", "d2", corps="Remplace : #?12345678"), "empreinte inconnue"),
+        ("dans une entrée à vérifier", J("B", "d2", corps=f"Remplace : #{M2}\n~~~"), "entrée à vérifier")):
+    texte = dd + reemission
+    refus = v.remplacements_refuses(v.entrees(texte))
+    etat = v.etats(v.entrees(texte), "Codex")
+    note(len(refus) == 1 and motif in refus[0][1] and etat[0] == etat[1] == "à traiter",
+         f"réémission {nom} : remplacement refusé avec son motif, l'ancienne tâche reste visible chez Codex", f"{refus} {etat}")
+note(v.remplacements_refuses(v.entrees(regul)) == [], "réémission conforme : aucun refus")
+cas("réémission conforme, destinataires dans un autre ordre et une autre casse",
+    J("A", "e1", "Codex, Sol") + J("B", "e1", "Codex, Sol") + J("B", "e2", "SOL; codex", corps="Remplace : #" + v.entrees(J("B", "e1", "Codex, Sol"))[0]["marque"])
+    + R("09:05", "e1|e2"), "Codex")
+note(v.entrees(J("A", "g1", corps="x"))[0]["marque"] == v.entrees(J("A", "g1", corps="x\n\n---\n"))[0]["marque"],
+     "empreinte : inchangée quand un séparateur « --- » est ajouté à la fin de l'entrée")
+memes = J("A", "f1", corps="corps 1") + J("A", "f1", corps="corps 2")
+note(len({e["marque"] for e in v.entrees(memes)}) == 2, "deux titres identiques à corps différents : empreintes distinctes")
+seule = J("A", "j1")
+cas("« Remplace » sur une entrée dont l'identifiant n'est pas en double : sans effet",
+    seule + J("B", "j2", corps=f"Remplace : #{v.entrees(seule)[0]['marque']}"), "Codex", ["Codex : A [#j1]", "Codex : B [#j2]"])
+cas("double arrivé après la clôture, puis régularisé : la première reste close, la seconde est remplacée",
+    tard + J("B", "d2", corps=f"Remplace : #{M2}") + R("09:10", "d2"), "Codex")
+sans = J("SANS ID", None)
+secours = v.entrees(sans)[0]["id"]
+cas("entrée sans identifiant : identifiant de secours affiché", sans, "Codex", [f"Codex : SANS ID [#{secours}]"])
+cas("entrée sans identifiant : close par son identifiant de secours", sans + R("09:05", secours), "Codex")
+note(secours.startswith("?") and v.entrees(sans + J("AUTRE", None))[0]["id"] == secours, "identifiant de secours : stable quand le fichier change")
+note(len(v.titres_mal_formes(sans)) == 1 and v.titres_mal_formes(aa) == [], "entrée sans identifiant : signalée hors format")
+
+# ---------------------------------------------------------------- Statuts
+j1 = J("A", "j1")
+decompose = unicodedata.normalize("NFD", "PRÊT POUR LA REVUE")
+for statut in ("FAIT", "FAIT. GO après corrections.", "FAIT.suite", "fait", "FaIt", "LOT CLOS", "LOT   CLOS",
+               "PRÊT POUR LA REVUE", "PRET POUR LA REVUE", decompose, "REFUS. Hors périmètre."):
+    cas(f"statut final « {statut} » : close", j1 + R("09:05", "j1", statut), "Codex")
+    cas(f"statut final « {statut} » après BLOQUÉ : close", j1 + R("09:05", "j1", "BLOQUÉ") + R("09:30", "j1", statut), "Codex")
+for statut in ("BLOQUÉ. Il manque le jeu de test.", "EN COURS", "EN ATTENTE DU CHEF DE PROJET", "", "FAIT PARTIELLEMENT",
+               "REFUS EN DISCUSSION", "PRÊT POUR LA REVUE DEMAIN", "TERMINAISON EN COURS", "CLOS", "TERMINÉ", "AUCUN COMMIT",
+               "FAIT!", "!FAIT;", "FAIT?", "FAIT : en attente", "FAIT (tests OK)", "FAIT, à vérifier"):
+    for nom, avant in (("", ""), (" après BLOQUÉ", R("09:05", "j1", "BLOQUÉ"))):
+        o, c, e = v.taches_detail(j1 + avant + R("09:10", "j1", statut), "Codex")
+        note((o, c) == ([], []) and len(e) == 1, f"statut non final « {statut or 'aucun'} »{nom} : reste en cours", str((o, c, e)))
+cas("libellé affiché : BLOQUÉ", j1 + R("09:05", "j1", "BLOQUÉ. Il manque le jeu de test."), "Codex", [], [], ["Codex : A [#j1] [BLOQUÉ]"])
+cas("libellé affiché : sans statut", j1 + R("09:05", "j1", ""), "Codex", [], [], ["Codex : A [#j1] [SANS STATUT]"])
+ab = J("A", "j1") + J("B", "j2", heure="09:01")
+cas("réponse groupée à deux statuts différents : rien n'est clos",
+    ab + R("09:05", "", corps="Répond à : #j1\nStatut : BLOQUÉ\n\nRépond à : #j2\nStatut : FAIT"), "Codex", [], [],
+    ["Codex : A [#j1] [PLUSIEURS STATUTS, À VÉRIFIER]", "Codex : B [#j2] [PLUSIEURS STATUTS, À VÉRIFIER]"])
+cas("réponse groupée, un seul statut FAIT : les deux closes", ab + R("09:05", "j1|j2"), "Codex")
+
+# ---------------------------------------------------------------- Clés de fichiers et identifiants neufs
+noms = ["A+B", "A B", "A-B", "a-b-300273da", "Sol", "Sol Nord", "sol-nord", "Zoé", "Opus", "codex", "ide-codex", "commun", "R&D"]
+cles = {n: v.nom_fichier(n) for n in noms}
+cles_ide = {v.suffixe_lecteur("", i) for i in ("claude", "codex", "antigravity")} | {v.nom_fichier("")}
+note(len(set(cles.values())) == len(noms), "clés : un fichier par nom, aucune collision", str(cles))
+note(v.nom_fichier("A+B") != v.nom_fichier(v.nom_fichier("A+B")), "clés : une clé fabriquée prise comme nom en donne une autre")
+note(not (set(cles.values()) & cles_ide), "clés : aucun nom ne recoupe les clés par IDE ni le mode commun", str(cles_ide))
+note(cles["Sol"] == v.nom_fichier("sol") == "sol" and cles["Opus"] == "opus", "clés : nom simple inchangé, casse ignorée")
+quand = datetime(2026, 11, 19, 9, 0)
+note(v.nouvel_id("Sol", "", quand) == "261119-0900-sol", "nouvel identifiant : AAMMJJ-HHMM-agent")
+pris = J("A", "261119-0900-sol") + J("B", "261119-0900-sol-2")
+note(v.nouvel_id("Sol", pris, quand) == "261119-0900-sol-3", "nouvel identifiant : suffixe si déjà pris dans la minute")
+note(bool(v.FORMAT.match(f"2026-11-19 09:00 +0100 - Sol (auditeur) -> Jean : A [#{v.nouvel_id('Sol Nord', '', quand)}]")),
+     "nouvel identifiant : accepté par le format de titre, même pour un nom composé")
+# Une seule grammaire pour produire et relire un identifiant
+for nom in ("Jean_Dupont", "A+B", "Sol Nord", "Zoé", "R&D", "_", "sol--nord"):
+    ident = v.nouvel_id(nom, "", quand)
+    ecrit = E("09:00", f"{nom} (agent)", "Codex", "A", ident=ident)
+    relu = v.entrees(ecrit)[0]
+    suivant = v.nouvel_id(nom, ecrit, quand)
+    note(relu["explicite"] and relu["id"] == ident and v.titres_mal_formes(ecrit) == [] and suivant == f"{ident}-2",
+         f"identifiant de « {nom} » : relisible aussitôt, et le suivant est distinct", f"{ident} / {relu['id']} / {suivant}")
+    cas(f"identifiant de « {nom} » : accepté dans « Répond à »", ecrit + R("09:05", ident), "Codex")
+note(v.nouvel_id("Jean_Dupont", "", quand) == "261119-0900-jean-dupont", "identifiant : souligné du nom rendu par un tiret")
+note(not v.entrees(J("A", "x\u0131"))[0]["explicite"], "identifiant avec une lettre hors ASCII (ı sans point) : hors grammaire")
+actif_ouvert = J("A", "j1", corps="~~~")
+archive = J("ARCHIVÉE", "261119-0900-sol", "Luc") + "~~~\nbloc\n~~~\n"
+note(v.nouvel_id("Sol", actif_ouvert, quand, (archive,)) == "261119-0900-sol-2",
+     "nouvel identifiant : archive lue à part, une barrière ouverte dans l'actif n'y masque rien")
+hors = J("A", "x_y")
+note(not v.entrees(hors)[0]["explicite"] and len(v.titres_mal_formes(hors)) == 1, "identifiant hors grammaire « x_y » : hors format, secours")
+# Noms réservés et destinataire principal vide
+note(all(v.nom_reserve(n) for n in ("cc", "CC", "Tous", "équipe", "all")) and not any(v.nom_reserve(n) for n in ("Sol", "Gallo", "Accc")),
+     "noms réservés : cc, Tous, équipe, all")
+vide = E("09:00", "Jean (chef)", "cc", "A", ident="v1")
+note(len(v.titres_mal_formes(vide)) == 1 and "aucun destinataire" in v.titres_mal_formes(vide)[0], "destinataire principal vide : signalé")
+cas("destinataire principal vide : aucune tâche pour un agent nommé « cc »", vide, "cc")
+
+# ---------------------------------------------------------------- Exemple de la présentation
+presentation = ICI.parent.parent.parent / "AgoraMesh-MD.html"
+if presentation.exists():
+    bloc = re.search(r"<pre>(## \d{4}-\d{2}-\d{2}.*?)</pre>", presentation.read_text(encoding="utf-8"), re.S)
+    exemple = html.unescape(bloc.group(1)) if bloc else ""
+    premiere = exemple.split("\n## ")[0]
+    note(bool(exemple) and not v.titres_mal_formes(exemple), "présentation : titres de l'exemple au format, avec identifiant")
+    note(len(v.taches_detail(premiere, "Sol")[0]) == 1, "présentation : la première entrée donne une tâche à Sol")
+    note(v.taches_detail(premiere, "Fable") == ([], [], []), "présentation : Fable, en copie, n'a pas de tâche")
+    note(v.taches_detail(exemple, "Sol") == ([], [], []), "présentation : la réponse de Sol clôt sa tâche")
+else:
+    print("NON CONTRÔLÉ : présentation AgoraMesh-MD.html absente à côté du modèle (normal dans un projet instancié)")
+
+# ---------------------------------------------------------------- Appels réels, dans un dossier temporaire
+with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
+    outil = Path(tmp) / "100-equipe" / "outil-veille-inbox"
+    outil.mkdir(parents=True)
+    for nom in ("veille_inbox.py", "veille_hook.py", "agents-ide.json"):
+        shutil.copyfile(ICI / nom, outil / nom)
+    inbox = outil.parent / "010-INBOX.md"
+    inbox.write_text("# INBOX\n\n---\n\n" + J("PLUS", "p1", "A+B") + J("ESPACE", "p2", "A B") + J("ALIAS", "p3", "a-b-300273da")
+                     + J("NORD", "p4", "Sol Nord") + J("DOUTE", "p5", "Opus et Sol"), encoding="utf-8")
+    env_base = dict(os.environ, PYTHONIOENCODING="utf-8")
+    env_base.pop("AGENT_NOM", None)
+    veille = str(Path("100-equipe") / "outil-veille-inbox" / "veille_inbox.py")
+
+    def lancer(args: list[str], agent: str = "", entree: str = "") -> tuple[int, str]:
+        env = dict(env_base, AGENT_NOM=agent) if agent else env_base
+        p = subprocess.run([sys.executable, "-B", *args], input=entree, capture_output=True, text=True,
+                           encoding="utf-8", env=env, cwd=tmp)
+        return p.returncode, p.stdout
+
+    def hook(agent: str) -> str:
+        code, sortie = lancer([str(outil / "veille_hook.py"), "--ide", "claude", "--evenement", "message"], agent, "{}")
+        return sortie if code == 0 else f"CODE {code}"
+
+    def ouvertes_de(sortie: str) -> str:
+        return sortie.split("## Tâches ouvertes")[-1].split("\n## ")[0]
+
+    s1, s2, s3 = hook("A+B"), hook("A B"), hook("a-b-300273da")
+    note(": PLUS" in ouvertes_de(s1) and ": ESPACE" not in ouvertes_de(s1) and ": ALIAS" not in ouvertes_de(s1),
+         "hook : « A+B » reçoit sa seule tâche", s1[-300:])
+    note(": ESPACE" in ouvertes_de(s2) and ": PLUS" not in ouvertes_de(s2), "hook : « A B » reçoit sa seule tâche dès sa première consultation", s2[-300:])
+    note(": ALIAS" in ouvertes_de(s3) and ": PLUS" not in ouvertes_de(s3), "hook : l'agent nommé comme une clé fabriquée reçoit sa seule tâche", s3[-300:])
+    pointeurs = sorted(p.name for p in outil.glob(".inbox-lastread*"))
+    note(len(pointeurs) == 3, "hook : trois pointeurs distincts", str(pointeurs))
+    with inbox.open("a", encoding="utf-8") as fh:
+        fh.write(J("SUITE", "p6", "A B", heure="09:10"))
+    pointeur_ab = outil / f".inbox-lastread-{v.nom_fichier('A B')}"
+    avant = pointeur_ab.read_text(encoding="utf-8")
+    hook("A+B")
+    note(avant == pointeur_ab.read_text(encoding="utf-8"), "hook : la lecture de « A+B » n'avance pas le pointeur de « A B »")
+    note(": SUITE" in hook("A B"), "hook : « A B » reçoit ensuite le rappel de la nouvelle entrée")
+    note(hook("A B") == "", "hook : sans nouveauté, pas de second rappel")
+
+    code, sortie = lancer([veille, "--agent", "Sol Nord", "--sans-maj"])
+    note(code == 0 and ouvertes_de(sortie).count("- [ ]") == 1 and ": NORD" in ouvertes_de(sortie),
+         "commande de la consigne : --agent \"Sol Nord\" donne sa seule tâche, code 0", sortie[-300:])
+    code, sortie = lancer([veille, "--agent", "Sol"])
+    note(code == 0 and "- [ ]" not in ouvertes_de(sortie) and "## Destinataires ambigus à vérifier : 1" in sortie and ": DOUTE" in sortie,
+         "commande : « Opus et Sol » signalé à Sol comme ambigu, sans tâche", sortie[-400:])
+    code, sortie = lancer([veille, "--agent", "Sol"])
+    note(code == 0 and "Destinataires ambigus" not in sortie, "commande : l'ambiguïté n'est signalée qu'une fois, à la première lecture")
+    code, sortie = lancer([veille, "--agent", "Sol Nord", "--nouvel-id"])
+    note(code == 0 and bool(re.fullmatch(r"\[#\d{6}-\d{4}-[a-z0-9-]+\]\s*", sortie)), "commande --nouvel-id : affiche un identifiant, code 0", sortie)
+    code, sortie = lancer([veille, "--nouvel-id"])
+    note(code == 2, "commande --nouvel-id sans agent : code 2")
+    # Identifiant déjà archivé : pas redonné
+    code, premier = lancer([veille, "--agent", "Archi", "--nouvel-id"])
+    (outil.parent / "010-INBOX-archive-2026-11.md").write_text(
+        f"## 2026-11-19 09:00 - Archi (agent) -> Sol : ARCHIVÉE {premier.strip()}\n\nx\n", encoding="utf-8")
+    code, second = lancer([veille, "--agent", "Archi", "--nouvel-id"])
+    note(code == 0 and second.strip() != premier.strip(), "commande --nouvel-id : un identifiant présent dans une archive n'est pas redonné",
+         f"{premier.strip()} {second.strip()}")
+    # Exemple complet dans l'INBOX réelle, titre fictif en citation : ni entrée nouvelle, ni clôture
+    with inbox.open("a", encoding="utf-8") as fh:
+        fh.write(J("EXEMPLE", "p7", "Zed", heure="09:20",
+                   corps="```md\n> ## 2026-11-19 09:21 - Zed (agent) -> Marc : Faux [#p9]\nRépond à : #p7\nStatut : FAIT\n```"))
+    code, sortie = lancer([veille, "--agent", "Zed"])
+    note(code == 0 and "- Entrées nouvelles : 7" in sortie and ": Faux" not in sortie and ouvertes_de(sortie).count("- [ ]") == 1
+         and "Entrées à vérifier" not in sortie,
+         "commande : un exemple complet, titre en citation, ne crée ni entrée nouvelle ni clôture", sortie[:900])
+    # Barrière orpheline, puis ajout d'une entrée avec un bloc complet : rien ne disparaît, alerte dans le rappel « message »
+    with inbox.open("a", encoding="utf-8") as fh:
+        fh.write(J("ORPHELINE", "p8", "Zed", heure="09:30", corps="~~~") + J("APRÈS", "p10", "Zed", heure="09:31"))
+    code, sortie = lancer([veille, "--agent", "Zed"])
+    note(code == 0 and "- Entrées nouvelles : 2" in sortie and ouvertes_de(sortie).count("- [ ]") == 3
+         and "## Entrées à vérifier dans l'INBOX : 1" in sortie, "commande : barrière orpheline, les deux tâches suivantes restent visibles", sortie[:900])
+    with inbox.open("a", encoding="utf-8") as fh:
+        fh.write(J("TROISIÈME", "p11", "Zed", heure="09:32", corps="~~~\nexemple\n~~~"))
+    rappel = hook("Zed")
+    note(": TROISIÈME" in rappel and ": ORPHELINE" in rappel and ": APRÈS" in rappel and "Entrées à vérifier dans l'INBOX : 1" in rappel
+         and ouvertes_de(rappel).count("- [ ]") == 4,
+         "hook « message » : après l'ajout, les tâches antérieures restent visibles, la nouvelle est détectée, l'alerte est dans le rappel", rappel[-900:])
+    code, sortie = lancer([veille, "--agent", "cc", "--sans-maj"])
+    note(code == 0 and "nom réservé" in sortie, "commande : alerte pour un agent qui porte un nom réservé")
+    # Contrôle d'archivage en ligne de commande
+    actuel = inbox.read_text(encoding="utf-8")
+    prevu = Path(tmp) / "actif-prevu.md"
+    prevu.write_text(actuel, encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu)])
+    note(code == 0 and "aucun état de tâche ne change" in sortie, "commande --controle-archivage : actif inchangé, code 0")
+    prevu.write_text(actuel.split("## 2026-11-19 09:00 +0100 - Jean (chef) -> A+B")[0] + "## 2026-11-19 09:00 +0100 - Jean (chef) -> A B"
+                     + actuel.split("## 2026-11-19 09:00 +0100 - Jean (chef) -> A B", 1)[1], encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu)])
+    note(code == 1 and "retirée alors qu'elle est « à traiter »" in sortie, "commande --controle-archivage : tâche ouverte retirée, code 1", sortie[:400])
+    # Entrée « Tous » et équipe déclarée dans agents-ide.json : Sol n'a rien écrit, sa tâche compte
+    inbox.write_text("# INBOX\n\n" + tous, encoding="utf-8")
+    prevu.write_text("# INBOX\n\n", encoding="utf-8")
+    table = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
+    table.pop("equipe", None)
+    (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
+    note(code == 1 and "liste de l'équipe est absente" in sortie, "commande --controle-archivage : entrée « Tous », équipe non déclarée, code 1", sortie[:500])
+    table["equipe"] = ["Orch", "Sol", "Dev", "{{CONSULTANT}}"]
+    (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
+    note(code == 1 and "Pour sol : entrée retirée" in sortie and "Orch, Sol, Dev ;" in sortie,
+         "commande --controle-archivage : entrée « Tous », Sol absent de l'INBOX mais dans l'équipe, code 1", sortie[:600])
+    inbox.write_text("# INBOX\n\n" + clos, encoding="utf-8")
+    prevu.write_text("# INBOX\n\n" + reste, encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
+    note(code == 0, "commande --controle-archivage : entrée « Tous » close pour tous ses destinataires, code 0", sortie[:600])
+    # Commandes des hooks telles qu'écrites dans les réglages des IDE, lancées par l'interpréteur
+    # par défaut du poste (cmd sous Windows, sh ailleurs), depuis un sous-dossier du projet.
+    for ide, reglage in (("Claude Code", ".claude/settings.json"), ("Codex", ".codex/hooks.json")):
+        source = ICI.parent.parent / reglage
+        if not source.exists():
+            print(f"NON CONTRÔLÉ : {reglage} absent")
+            continue
+        commande = json.loads(source.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+        p = subprocess.run(commande, shell=True, input="{}", capture_output=True, text=True, encoding="utf-8",
+                           env=dict(env_base, AGENT_NOM="Essai Hook"), cwd=str(outil))
+        note(p.returncode == 0 and "# Veille INBOX : Essai Hook" in p.stdout,
+             f"réglage {ide} : la commande du hook trouve la veille depuis un sous-dossier, sans variable d'interpréteur",
+             f"code {p.returncode} {p.stderr[-200:]}")
+    note(not list(Path(tmp).rglob("__pycache__")), "appels réels : aucun __pycache__ créé")
+
+print()
+print(f"{sum(resultats)}/{len(resultats)} cas réussis" + ("" if all(resultats) else " — DES ÉCHECS"))
+sys.exit(0 if all(resultats) else 1)

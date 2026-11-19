@@ -1,0 +1,164 @@
+# Journal des versions : AgoraMesh-MD
+
+Toutes les évolutions du modèle, la plus récente en premier. Format inspiré de *Keep a Changelog* ; numérotation `MAJEUR.MINEUR.CORRECTIF` (règle dans `LISEZ-MOI.md`, § Versions). Ce journal concerne le **modèle** ; les changements d'un projet instancié vont dans son `Log_Works.md`.
+
+## [0.2.0] : non livrée
+
+**Incompatible avec les projets instanciés en 0.1.x** : rôles, droits et champs `{{...}}` changent.
+
+### Modifié
+- **Équipe à six rôles** : chef de projet, superviseur-planificateur, orchestrateur, développeur, auditeur, consultant (optionnel), plus les agents ponctuels. L'ancien « lead » est réparti entre superviseur-planificateur (cadrage, lots, `ETAT-DU-PROJET.md`), orchestrateur (handoffs, INBOX, git) et développeur (code). Le « relecteur croisé » devient l'auditeur et ne code plus. `AGENTS.md` § 4, charte § 3.
+- **Droits** : le développeur écrit dans `Dev/` (un agent ponctuel aussi, sur dispatch tracé seulement) ; seul l'orchestrateur commite, après le GO de l'auditeur et le feu vert du chef de projet. `AGENTS.md` § 5, § 11, § 12.
+- **Champs renommés** : `{{LEAD}}` → `{{SUPERVISEUR}}`, `{{ORCHESTRATEUR}}`, `{{DEVELOPPEUR}}` selon le cas ; `{{RELECTEUR}}` → `{{AUDITEUR}}` ; `{{IDE_LEAD}}`, `{{IDE_RELECTEUR}}` → `{{IDE_SUPERVISEUR}}`, `{{IDE_ORCHESTRATEUR}}`, `{{IDE_DEVELOPPEUR}}`, `{{IDE_AUDITEUR}}`.
+- **Relance des sessions** par le chef de projet seul ; un message de reprise par rôle (consigne 002).
+- **Règle de numérotation** : avant la `1.0.0`, un changement incompatible incrémente le chiffre du milieu.
+- Présentation `AgoraMesh-MD.html` mise à jour (équipe, cycle, exemple d'INBOX).
+- **Suivi d'étapes** (`_GABARIT-etapes-coding.md`) : une entrée INBOX signée par étape au lieu de cases cochées dans l'entrée d'un autre ; responsable de chaque étape ; contre-vérification et levée des réserves ajoutées.
+- **Feu vert de commit** : une seule règle (dans le chat et consigné, ou décision écrite qui nomme le lot). `AGENTS.md` § 11.
+- **Archivage de l'INBOX** : exception à l'ajout seul écrite ; preuve de conservation entrée par entrée.
+
+### Ajouté
+- **Répartition des tâches** (qui fait, qui valide) : charte § 3.1.
+- **Un nom unique par agent, une session par agent** ; plusieurs agents dans un même IDE avec `AGENT_NOM` ; indépendance de l'auditeur (autre session, autre éditeur de préférence). `AGENTS.md` § 4 et § 7, `agents-ide.json`.
+- Compositions de référence à noms uniques (développeur dans Claude Code ou dans ChatGPT).
+- **Identifiant d'entrée** : chaque titre de l'INBOX se termine par `[#AAMMJJ-HHMM-<agent>]`, donné par `veille_inbox.py --nouvel-id`.
+- `tests_veille.py` : 149 cas de test de la veille (destinataires et noms composés, références par identifiant, archivage, statuts finaux et non finaux, clés de fichiers, exemple de la présentation, appels réels de la commande et du hook dans un dossier temporaire), à rejouer avant toute modification des scripts.
+- Émargement avec IDE et modèle (charte § 8) ; table d'équipe avec IDE et agents ponctuels (`ETAT-DU-PROJET.md`).
+
+### Corrigé
+Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
+- **Veille, identité des agents** : destinataires et auteurs comparés par nom entier ; une tâche pour « Sol Nord » n'apparaît plus chez « Sol », et une tâche envoyée par « Sol Nord » à « Sol » n'est plus masquée. `veille_inbox.py`
+- **Veille, pointeurs** : deux noms différents ne partagent plus leurs fichiers de pointeur et de rappel (« A+B » et « A B »).
+- **Veille, clôture ambiguë** : une réponse ne clôt plus deux entrées du même auteur à la même heure ; le titre lève l'ambiguïté (`Répond à : <date heure> - <auteur> : <TITRE>`).
+- **Veille, tâches en cours** : une réponse `EN COURS` ou `BLOQUÉ` ne fait plus disparaître la tâche ; rubrique « en cours ou bloquées » jusqu'à une réponse `FAIT`.
+- Exemple d'INBOX de la présentation : titres sur une ligne, signature accordée.
+
+Contre-vérification de Codex du 2026-11-19 (second NO-GO, `CONTRE-VERIFICATION-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
+- **Veille, clôture** : logique reprise. Le fichier est lu dans l'ordre ; une ligne `Répond à` ne clôt qu'une tâche, déjà écrite et encore ouverte, et seulement si elle n'en vise qu'une (ou la plus ancienne de tâches indiscernables). Deux lots de même auteur, minute et titre ne sont plus clos par une seule réponse ; le titre seul commun à deux auteurs est sans effet ; une entrée ajoutée plus tard ne rouvre plus une tâche close.
+- **Veille, statuts** : seuls les statuts finaux closent (`FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`). `EN ATTENTE DU CHEF DE PROJET`, tout autre statut ou l'absence de statut laissent la tâche visible. **Plus strict que les versions 0.1.x**, où toute réponse fermait la tâche.
+- **Veille, noms** : un nom contenant « & », « / » ou « et » reste un seul nom (« R&D ») ; seuls la virgule et le point-virgule séparent les destinataires.
+- **Veille, clés de fichiers** : un nom qui ressemble à une clé fabriquée ne peut plus partager le pointeur d'un autre agent.
+- Commandes de veille des consignes : nom entre guillemets (`--agent "Sol Nord"`).
+- Droits : seconde exception à la non-réécriture (archivage de l'INBOX) reportée dans le tableau des droits ; retrait de la règle du consultant : renvois complétés.
+
+Seconde contre-vérification de Codex du 2026-11-19 (troisième NO-GO, `CONTRE-VERIFICATION-2-0.2.0-par-Codex-20261119.md`), corrections ci-dessous. Principe retenu : aucune tolérance ; dans le doute, rien ne se ferme et rien n'est attribué, la veille signale.
+- **Veille, statuts finaux à l'identique** : `FAIT PARTIELLEMENT`, `REFUS EN DISCUSSION`, `CLOS` ou `TERMINÉ` ne closent plus. Commentaire permis après un point. Une entrée portant deux statuts différents ne clôt rien.
+- **Veille, destinataires exacts** : « Opus et Sol » n'est plus une tâche pour Opus ni pour Sol, « R&D » n'en est plus une pour « R » ni « D ». Nouvelle rubrique du rapport, « Destinataires ambigus à vérifier », qui signale ces entrées sans les attribuer.
+- **Veille, références** : la règle « la plus ancienne des tâches indiscernables » est retirée. Une référence n'a d'effet que si elle désigne exactement une tâche, parmi toutes celles déjà écrites, closes ou non. Les entrées de même heure, auteur et titre sont numérotées (`TITRE [1]`, `TITRE [2]`) et se référencent avec ce numéro. Une référence répétée ou une réponse rejouée ne clôt rien de plus ; un titre seul ne clôt plus la tâche homonyme d'un autre auteur.
+- Agents ponctuels : intégration dans `Dev/` attribuée au développeur ; option 2 du point 7 de `005-A-TRANCHER` rendue applicable ; seuil technique du point 5 corrigé.
+- **Droits des agents ponctuels sur `Dev/`** : `AGENTS.md`, la charte, la consigne 001 et `005-A-TRANCHER` se contredisaient (lecture seule ou écriture sur dispatch). Règle unique : écriture dans `Dev/` seulement sur dispatch de l'orchestrateur tracé dans l'INBOX.
+
+Troisième contre-vérification de Codex du 2026-11-19 (quatrième NO-GO, `CONTRE-VERIFICATION-3-0.2.0-par-Codex-20261119.md`). Cause commune des défauts successifs : une entrée était désignée par du texte libre (heure, auteur, titre). **Refonte**, qui remplace les règles de référence décrites dans les paragraphes ci-dessus :
+- **Identifiant stable par entrée**, au bout du titre ; `Répond à : #<identifiant>` est la seule référence reconnue. Les références par heure, auteur ou titre, et la numérotation `[1]`, `[2]`, sont retirées. L'archivage ne change plus le sens d'une réponse déjà écrite ; un titre ne peut plus se confondre avec un numéro.
+- `Répond à` et `Statut` ne sont lus qu'en début de ligne, hors citation et hors bloc de code : une phrase qui les cite ne clôt plus rien.
+- **Statuts** : la règle écrite décrit la comparaison réelle (libellé avant le premier point, casse et espaces indifférents, aucune autre ponctuation, accent de `PRÊT` indifférent).
+- Identifiant en double ou absent : signalé par la veille ; identifiant de secours `[#?…]` pour une entrée qui n'en porte pas.
+- Consignes 001 et 002 : les quatre statuts finaux et la règle du point y figurent (constat de l'audit Gemini du 2026-11-19).
+
+Audit de Gemini du 2026-11-19 (`AUDIT-0.2.0-par-Gemini-20261119.md`), corrections ci-dessous :
+- **Handoff** : l'exécutant ne coche plus de cases dans le handoff de l'orchestrateur ; il confirme les contraintes dans sa propre entrée INBOX. Dernières mentions de cases à cocher retirées (« ne déclarer FAIT que ce qu'on a exécuté »).
+- **Agent ponctuel** : il émarge avant d'exécuter (un dispatch peut l'attendre) et ajoute lui-même sa ligne dans la charte ; le développeur est en copie de tout dispatch qui touche `Dev/` ; l'intégration se fait sur une entrée de l'orchestrateur ; nom de fichier de la fiche de mission.
+- **Droits** : lignes ajoutées pour `AGENTS.md`, ses archives et la charte ; sauvegarde avant chantier et amendements attribués à l'orchestrateur ; l'auditeur ne code pas (il peut exécuter les tests).
+- **Relances** : une session à la fois, pour que deux agents n'écrivent pas dans un fichier commun au même moment.
+- **Mise en route** (`LISEZ-MOI.md`) : deux phases (chef de projet seul, puis avec les agents) ; copie du *contenu* du dossier ; gabarits copiés avant le remplissage des champs ; commande PowerShell à côté de `grep`, gabarits et documents du modèle exclus ; précisions sur les champs ; vocabulaire.
+
+Essai du chef de projet du 2026-11-19 (deux sessions Claude Code lancées avec `AGENT_NOM` dans deux terminaux PowerShell) :
+- **Hooks Claude Code** (`.claude/settings.json`) : la commande utilisait `$CLAUDE_PROJECT_DIR`, que seul bash remplace ; sous PowerShell et cmd, Python ne trouvait pas le script et aucune veille n'était lancée. La commande lit maintenant la variable depuis Python, ou remonte depuis le dossier courant, comme celle de Codex. Vérifiée sous bash, PowerShell et cmd.
+- `tests_veille.py` : les commandes des hooks Claude Code et Codex sont lancées telles qu'écrites dans les réglages (149 cas).
+- **Essai repris avec le hook corrigé** (13:41 +0100, Claude Code 2.1.326 en ligne de commande, copie de test) : `AGENT_NOM` = Fable puis Sonnet donnent `.inbox-lastread-fable` et `.inbox-lastread-sonnet` ; sans nom, `.inbox-lastread-ide-claude`. Seul le hook de démarrage a été exercé : les sessions n'ont pas pu se connecter. Lancement depuis bash, pas depuis PowerShell.
+- **`AGENT_NOM` documenté** : marche à suivre, contrôle par la première ligne du rapport, pointeurs attendus et limites (variable propre au terminal, onglets d'une même fenêtre) dans `LISEZ-MOI.md` (« Plusieurs agents dans le même IDE ») ; renvois dans `AGENTS.md` § 7 et la consigne 002.
+
+Décisions du chef de projet du 2026-11-19, sur les propositions de Gemini :
+- **Petite équipe à trois agents par défaut** : orchestrateur (qui tient aussi le rôle de superviseur-planificateur et garde le nom « orchestrateur »), développeur, auditeur de préférence chez un autre éditeur. L'équipe complète (superviseur séparé, consultant) reste décrite ; la variante chez un seul éditeur aussi, avec sa limite. `AGENTS.md` § 4, charte § 3, § 5 et § 8, `LISEZ-MOI.md`, `ETAT-DU-PROJET.md`, consigne 001.
+- **Échange direct entre développeur et auditeur** dans l'INBOX, orchestrateur en copie : demande de revue, corrections, contre-vérification ; le GO et l'« arbitrage requis » vont à l'orchestrateur. `AGENTS.md` § 4 et § 6, charte § 3 et § 3.1, `_GABARIT-etapes-coding.md`, consigne 002.
+- **Message de reprise unique** pour l'orchestrateur d'une petite équipe. Consigne 002.
+- **Organigramme** : trois boutons (petite équipe par défaut, deux équipes complètes) ; tableau et cycle adaptés à la composition ; étape « État du projet » ; échange direct ; Git du chef de projet « en dernier recours » ; `005-A-TRANCHER` retiré de la ligne du superviseur ; agents ponctuels dans `Dev/` sur dispatch ; vocabulaire ; lien vers la présentation. Le sous-titre « non livrée » reste jusqu'à la livraison.
+- **Présentation** : cycle complet en onze étapes, identique à celui de l'organigramme ; « trois agents pour démarrer » à la place de « 5 rôles » ; exemple d'INBOX en échange direct (cas de test adapté : Fable en copie) ; rubriques de la veille ; mise en route ; lien vers l'organigramme.
+
+Contre-vérification 4 de Codex du 2026-11-19 (NO-GO : `CONTRE-VERIFICATION-4-0.2.0-par-Codex-20261119.md`). Le circuit développeur, auditeur, orchestrateur est confirmé ; trois cas où une tâche se perdait ou revenait sont corrigés :
+- **Exemples jamais lus (B1).** Les lignes actives sont déterminées sur le fichier entier, avant le découpage en entrées : citation, bloc de code à accents graves ou à tildes, ligne en retrait de quatre espaces ou d'une tabulation ne donnent ni titre, ni `Répond à`, ni `Statut`. Un bloc qui contient un titre daté et une barrière jamais refermée sont signalés. Les entrées nouvelles sont comptées sur ce même découpage.
+- **Ligne `Répond à` entière (B2).** Un identifiant par ligne, rien d'autre ; une ligne mal formée suspend les clôtures de l'entrée (« RÉPONSE MAL FORMÉE, À VÉRIFIER »). Le cas de test qui attendait deux clôtures sur une ligne est retourné.
+- **Contrôle d'effet avant archivage (B3).** `veille_inbox.py --controle-archivage <actif prévu> [--sauf "<chef de projet>"]` compare l'état de chaque entrée conservée, pour chaque agent, avant et après le retrait ; code 1 au moindre écart. Étape ajoutée au rituel (`AGENTS.md` § 7).
+- **Identifiants (B5)** : une seule grammaire pour produire, lire un titre et lire une réponse (`Jean_Dupont` donne `…-jean-dupont`) ; `--nouvel-id` tient compte des archives.
+- **Doublons (B4)** : régularisation en ajout seul par `Remplace : #?<empreinte>` ; l'entrée remplacée n'est plus une tâche, l'autre redevient closable ; règle temporelle écrite (une clôture acquise reste acquise).
+- **Noms (B6)** : `cc`, `Tous`, `équipe`, `all` réservés, alerte dans le rapport ; titre sans destinataire principal signalé hors format. Espaces insécables devant « : » lus comme des espaces.
+- **Documents (D1 à D4)** : relecture finale du consultant après la levée des réserves dans `_GABARIT-etapes-coding.md` ; levée des réserves aussi après « GO après corrections » dans le schéma de la charte ; notice de l'INBOX renvoyée à la règle unique d'`AGENTS.md` § 7 ; description d'`agents-ide.json` alignée sur la petite équipe.
+- `tests_veille.py` : 217 cas (213 sans la présentation à côté du modèle).
+
+Contre-vérification 5 de Codex du 2026-11-19 (NO-GO : `CONTRE-VERIFICATION-5-0.2.0-par-Codex-20261119.md`). Les réserves de la contre-vérification 4 sont levées ou interceptées ; trois cas faisaient encore disparaître une tâche. Aucune fonction ajoutée, trois règles resserrées :
+- **Frontière des entrées.** Un titre daté en colonne 1 ouvre toujours une entrée réelle ; les blocs de code ne sont cherchés que dans le corps de chaque entrée. Une barrière orpheline ne peut plus masquer le titre suivant, et un ajout en fin de fichier ne change plus la lecture des entrées précédentes. **Ceci remplace la règle écrite après la contre-vérification 4** : un exemple dont le titre daté est en colonne 1 redevient une entrée ; il s'écrit en citation (`> ## 2026-…`). Une entrée dont le corps contient une barrière jamais refermée ou un commentaire HTML est « à vérifier » : elle ne clôt ni ne remplace rien.
+- **`Remplace`** : appliqué seulement si la réémission est du même auteur, porte un identifiant neuf, garde les mêmes destinataires principaux et ne contient qu'une ligne `Remplace` ; sinon refusé, avec son motif dans le rapport, et l'ancienne tâche reste visible. Empreinte calculée sur le titre et le corps.
+- **Contrôle d'archivage pour toute l'équipe** : liste `equipe` dans `agents-ide.json` ; un membre qui n'a rien écrit garde ses tâches adressées à `Tous` ; sans liste à jour, le retrait d'une entrée collective est refusé. Les entrées sont comparées en entier, lignes non lues comprises.
+- Aussi : nom de champ approchant (`Répond a`, caractère invisible) traité comme une ligne mal formée ; identifiants limités à l'ASCII ; archives lues une à une par `--nouvel-id` ; exemples de verdict dans le message de reprise de l'auditeur.
+- `tests_veille.py` : 257 cas (253 sans la présentation à côté du modèle).
+
+## [0.1.2] : 2026-11-19
+
+Livrée le 2026-11-19 à 10:45 +0100, sur décision du chef de projet, **sans relecture croisée** : changements de documentation et de rangement seulement, aucun code modifié. Archive `AgoraMesh-MD_0.1.2.zip`, empreinte dans `AgoraMesh-MD_0.1.2.zip.sha256`.
+
+### Modifié
+- Règle de rangement des versions (`LISEZ-MOI.md` § Versions) alignée sur la pratique : un seul dossier de travail `AgoraMesh-MD/`, sans numéro ; numéro dans `VERSION` ; chaque livraison = archive `AgoraMesh-MD_<x.y.z>.zip` + empreinte SHA-256, rangées hors du modèle. Les étapes « ouvrir » et « livrer » une version sont décrites. Remplace la règle de la 0.1.1, qui prévoyait un dossier `AgoraMesh-MD_<x.y.z>/` par version.
+- Présentation renommée `AgoraMesh-MD.html` (sans numéro) ; la version figure dans son titre.
+- Mentions de version passées en `0.1.2`.
+
+## [0.1.1] : 2026-11-19
+
+Livrée le 2026-11-19 à 10:21 +0100, sur décision du chef de projet, **sans relecture croisée** : changements écrits et testés par Claude seul (7 cas de test de la veille sur copie temporaire, hooks Claude Code et Codex). Archive `AgoraMesh-MD_0.1.1.zip`, empreinte dans `AgoraMesh-MD_0.1.1.zip.sha256`.
+
+### Corrigé
+- **Clôture des tâches par la veille** : une ligne `Répond à : <date heure> - <auteur>` ne clôt plus que la tâche dont l'horodatage **et** l'auteur correspondent. Auparavant, deux tâches de même heure venant d'auteurs différents étaient closes ensemble (constat de la relecture Codex du 2026-11-19). En cas de doute, la tâche reste visible. `100-equipe/outil-veille-inbox/veille_inbox.py`
+
+### Ajouté
+- `VERSION` à la racine du modèle (numéro seul) ; la veille l'affiche dans son rapport (« Modèle : AgoraMesh-MD <version> »), pour repérer un projet parti d'une ancienne version.
+- `CHANGELOG.md` (ce fichier) : l'historique quitte `LISEZ-MOI.md`, qui ne garde que la version courante.
+
+### Modifié
+- Dossier de version à plat : `AgoraMesh-MD_<x.y.z>/` est le modèle lui-même (plus de double imbrication) ; la présentation `AgoraMesh-MD_<x.y.z>.html` est placée à côté.
+- Mentions de version passées en `0.1.1`.
+
+## [0.1.0] : 2026-11-19
+
+Première version sous le nom AgoraMesh-MD et en numérotation `x.y.z` ; reprend le travail daté `20261119`. Archive `AgoraMesh-MD_0.1.0.zip`, SHA-256 `591a3848cb892a0882f3fd96dbcb0607a4545afed6b0d1f4b774578999553c59`.
+
+| Correction / amélioration | Où |
+|---|---|
+| **Identité et numérotation du modèle** : nom **AgoraMesh-MD**, seule graphie employée, dans les documents et les noms de dossiers ; numérotation `x.y.z` à partir de `0.1.0`, à la place des versions datées. | `LISEZ-MOI.md` ; `AGENTS.md` ; charte ; `Log_Works.md` ; présentation ; dossiers `AgoraMesh-MD_0.1.0/` |
+| **Fiabilisation de la veille INBOX** : correspondance par mot entier pour `TOUS` (évite les faux positifs sur `"all"`), reconnaissance stricte de l'auteur (évite les collisions de préfixes), pointeur par IDE tant que `agents-ide.json` n'est pas rempli (`suffixe_lecteur`), tolérance à un fichier pointeur corrompu. | `100-equipe/outil-veille-inbox/veille_inbox.py` |
+| **Dédoublonnage des hooks plus fidèle et propre** : prise en compte de tout le rapport hors horodatage (les entrées `cc` et alertes ne sont plus masquées) ; `sys.dont_write_bytecode = True` pour éviter `__pycache__/`. | `100-equipe/outil-veille-inbox/veille_hook.py` |
+| **Instanciation et hygiène du dépôt** : ajout de `--include=*.json` dans la commande `grep` des champs `{{...}}` (pour inclure `agents-ide.json`), retrait de l'entrée obsolète `.claude/.inbox-lastread` dans `.gitignore`, uniformisation des fins de ligne en `LF`. | `LISEZ-MOI.md` ; `.gitignore` ; ensemble du modèle |
+| **Hooks Codex indépendants du dossier courant** : la commande remonte depuis le dossier courant jusqu'à trouver `100-equipe/outil-veille-inbox/veille_hook.py` ; elle marche depuis un sous-dossier (`Dev/`…) et se tait (code 0) si l'outil est absent, au lieu d'échouer en code 2. | `.codex/hooks.json` |
+| **Modèle neutre** : retrait de la mention du projet d'origine de la composition de référence ; `__pycache__/` ajouté au `.gitignore`. | `AGENTS.md` § 4 ; `.gitignore` |
+
+## [20261118] : version datée
+
+| Bonne pratique | Où |
+|---|---|
+| **Composition de référence de l'équipe** (Claude Code lead, ChatGPT/Codex relecteur croisé, Antigravity/Gemini relecture finale sans code) proposée par défaut, avec les droits qui en découlent (Codex seul rédacteur de `.codex-suivi/`, Gemini sans écriture dans le code) ; table IDE → agent pré-remplie. | `AGENTS.md` § 4 ; `100-equipe/outil-veille-inbox/agents-ide.json` ; charte § 3 |
+| **Veille déclenchée à la lecture** pour tous les agents et tous les IDE (voir ci-dessous, lignes « Veille »), au lieu du seul hook de démarrage de Claude Code. | `AGENTS.md` § 7 |
+| **Corpus ou données réelles locales en lecture seule** *(optionnel)* : jamais copiés dans le dépôt ni dans `100-equipe/`, jamais transmis à un service externe sans décision. | `AGENTS.md` § 5 et § 9 |
+| **Versions de l'outillage figées** (verrouillage des dépendances, SDK épinglé) et **aucune conversion de fins de ligne** (`.gitattributes`). | `AGENTS.md` § 10 et § 11 ; `.gitattributes` |
+| **Chaque amendement de `AGENTS.md` cite sa version sortante** archivée, au format `AGENTS_AAAAMMJJ_hhmm.md`. | `AGENTS.md` § 13 |
+
+## [20261116] : version datée
+
+Issues de la mise en œuvre du 2026-11-16 (instanciation d'une équipe Claude + Codex + Gemini sur une reprise de code) :
+
+| Bonne pratique | Où |
+|---|---|
+| **Protocole des points à trancher** : question inscrite aussitôt dans `005-A-TRANCHER` (date, auteur, contexte technique, question, 3 options dont la 1re recommandée et détaillée, statut `EN ATTENTE`), posée immédiatement dans le chat de l'IDE, réponse `>> chef de projet :`, statut `RÉSOLU` par l'auteur seul, décision dans `090-Decisions/` si structurante. Pas de 3e option inventée. | `AGENTS.md` § 7 bis ; `005-A-TRANCHER-CHEF-DE-PROJET.md` (modèle de question, points de démarrage au format) ; charte § 4.2 |
+| **Tâche lue et attribuée = tâche traitée** : FAIT, EN COURS, BLOQUÉ ou refus motivé, jamais le silence ; au début de chaque session, l'agent traite d'abord ses tâches ouvertes. | `AGENTS.md` § 1 et § 7 ; charte § 4.12 ; en-tête de l'INBOX |
+| **Demande aux agents de traiter leurs tâches** : messages prêts à coller dans le chat de chaque IDE (lead, relecteur, consultant, relance générale) et format de compte rendu. | `100-equipe/050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md` |
+| **Veille déclenchée par la lecture de `010-INBOX.md` ou `AGENTS.md`, pour tous les agents et tous les IDE** : hooks Claude Code (démarrage, chaque message, après lecture) ; hooks Codex (mêmes moments, à approuver une fois) ; règle permanente et workflow `/veille` pour Antigravity ; encadré en tête des deux fichiers pour tout autre IDE. Un rappel identique n'est injecté qu'une fois. | `100-equipe/outil-veille-inbox/veille_hook.py`, `agents-ide.json` ; `.claude/settings.json` ; `.codex/hooks.json` ; `.agents/rules/veille-inbox.md`, `.agents/workflows/veille.md` ; `AGENTS.md` § 7 |
+| **Veille par agent plus juste** : pointeur propre à chaque agent ; destinataires (tâche) distingués des copies `cc` (information) ; tâche close par une ligne `Répond à : <date heure> - <auteur>` ; tâches « ouvertes » et « à confirmer » ; points `EN ATTENTE` ; titres hors format signalés. | `100-equipe/outil-veille-inbox/veille_inbox.py` ; en-tête de l'INBOX |
+| **`ETAT-DU-PROJET.md`** à la racine, tenu par le lead seul, lu juste après `AGENTS.md`, mis à jour à chaque clôture de lot. | racine |
+| **`Log_Works.md`** : registre des évolutions et corrections, une ligne par changement, ajout seul, types `CORR` `ÉVOL` `OUTIL` `ORGA` `INCID`. | racine ; `AGENTS.md` § 6 |
+| **Archivage de l'INBOX** déclenché à 100 Ko ou 50 entrées, au moins une fois par mois (au lieu de chaque semaine). | `AGENTS.md` § 7 |
+| **Leçons d'incidents** : instantané avant toute réécriture d'un fichier commun (un émargement avait été écrasé à l'instanciation) ; aucune sortie de compilation, environnement ou temporaire hors du projet. | `AGENTS.md` § 5, § 6, § 12 ; charte § 4.5 et § 8 |
+| **Plusieurs IDE sur un même dossier** : colonne « Environnement » dans les rôles, relecture de la fin de l'INBOX en début de session, jamais deux agents sur un même fichier. | `AGENTS.md` § 4 et § 10 ; charte § 3 et § 4.11 |
+| **Revue croisée par lots** (`L0` constat de référence, puis `L1`…), contre-vérification après NO-GO, relecture finale du consultant pour l'interface. | `AGENTS.md` § 6 ; charte § 4.8 et § 5 |
+| **Reprise de code existant** *(optionnel)* : code reçu gelé, copie dans `Dev/` contrôlée par manifeste SHA-256, premier commit = code reçu inchangé, non-régression. | `AGENTS.md` § 3, § 5, § 6, § 11 ; charte § 4.13 |
+| Décisions numérotées (`AAAAMMJJ-decision-<NNN>-<sujet>.md`) ; `.gitignore` des pointeurs de veille. | `090-Decisions/_GABARIT-decision.md` ; `.gitignore` |
+
+## [20260930] : version datée
+
+Première version de la lignée.

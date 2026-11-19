@@ -1,0 +1,13 @@
+# Dépôt limité au modèle et à ses deux pages. Tout le reste du dossier de travail est ignoré.
+/*
+!/.gitignore
+!/.gitattributes
+!/AgoraMesh-MD/
+!/AgoraMesh-MD.html
+!/ORGANIGRAMME-AgoraMesh-MD.html
+
+# Traces locales de la veille et de Python
+.inbox-lastread*
+derniere-detection*
+.dernier-rappel*
+__pycache__/

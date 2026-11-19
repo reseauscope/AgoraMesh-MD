@@ -1,0 +1,125 @@
+# Consigne 002 : reprise de session et traitement des tâches attribuées
+
+> Gabarit. Copier en `AAAAMMJJ-consigne-002-reprise-session-agents.md` à la création du projet. Les messages de la section 2 se collent tels quels dans le chat de l'IDE de chaque agent, par le chef de projet, au début d'une session ou à tout moment pour relancer l'équipe.
+
+- **Date :** {{DATE_CREATION}}
+- **Rédigée par :** {{ORCHESTRATEUR}}, à valider par {{CHEF_DE_PROJET}}
+- **Statut :** brouillon
+- **Règles appliquées :** `AGENTS.md` § 7 (« tâche lue et attribuée = tâche traitée », veille de l'INBOX) et § 7 bis (points à trancher).
+
+## 1. Ce que fait l'agent à chaque reprise
+
+1. **Veille.** Elle se déclenche d'elle-même à la lecture de `AGENTS.md` ou de l'INBOX (hooks Claude Code et Codex, règle Antigravity) ; sinon lancer `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Puis relire dans `100-equipe/010-INBOX.md` chaque entrée signalée : le rapport de veille n'est qu'un index.
+2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu.
+3. **Traitement, une tâche après l'autre, dans l'ordre du fichier :**
+   - l'exécuter et déposer le livrable au chemin convenu ;
+   - ajouter une entrée INBOX signée, avec, en début de ligne, `Répond à : #<identifiant de la tâche>` et `Statut : FAIT`, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
+   - s'il ne peut pas finir : entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque et à qui ; la tâche reste dans sa veille jusqu'à une réponse au statut final ;
+   - si la tâche sort de son périmètre : refus motivé dans l'INBOX (`Statut : REFUS`), jamais le silence.
+4. **Questions au chef de projet.** Toute ambiguïté rencontrée suit le protocole § 7 bis : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md`, question posée aussitôt dans le chat avec trois options (la première recommandée et détaillée).
+5. **Registre.** Une ligne dans `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation.
+6. **Fin de session.** Dernière entrée INBOX : ce qui est FAIT, EN COURS, BLOQUÉ. Relancer la veille pour vérifier qu'aucune tâche n'est arrivée entre-temps.
+
+## 2. Messages à coller dans le chat de chaque session
+
+Une session par agent. Si plusieurs agents partagent un IDE, lancer chaque session depuis son propre terminal, avec sa variable `AGENT_NOM` (PowerShell : `$env:AGENT_NOM = "<Nom>"` avant de lancer l'IDE ; bash : `AGENT_NOM="<Nom>"` devant la commande) : les hooks de veille relèvent alors les tâches du bon agent. Contrôle : la première ligne du rapport de veille porte le nom de l'agent (`# Veille INBOX : <Nom>`). Les onglets d'une même fenêtre d'application portent tous le même nom. Marche à suivre complète : `LISEZ-MOI.md`, « Plusieurs agents dans le même IDE ». Petite équipe : l'orchestrateur reçoit le premier message ci-dessous, qui remplace les deux suivants.
+
+### Pour {{ORCHESTRATEUR}}, orchestrateur d'une petite équipe ({{IDE_ORCHESTRATEUR}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{ORCHESTRATEUR}}, orchestrateur, et tu tiens aussi le rôle de superviseur-planificateur.
+Relis AGENTS.md et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{ORCHESTRATEUR}}"
+Traite d'abord tes tâches ouvertes dans l'ordre de l'INBOX (FAIT / EN COURS / BLOQUÉ avec preuve).
+Cadre le besoin, découpe en lots, et pose-moi aussitôt dans le chat chaque point à trancher EN ATTENTE
+(3 options, la 1re recommandée). Rédige les handoffs, dispatche dans l'INBOX, mets à jour ETAT-DU-PROJET.md et Log_Works.md.
+Tu ne fixes ni priorité ni date, tu n'écris pas le code. Tu ne commites qu'après le GO de l'auditeur et mon feu vert.
+```
+
+Équipe complète : les deux messages suivants, un par agent.
+
+### Pour {{SUPERVISEUR}}, superviseur-planificateur ({{IDE_SUPERVISEUR}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{SUPERVISEUR}}, superviseur-planificateur. Relis AGENTS.md et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{SUPERVISEUR}}"
+Traite d'abord tes tâches ouvertes dans l'ordre de l'INBOX (FAIT / EN COURS / BLOQUÉ avec preuve).
+Cadre le besoin, découpe en lots, et pose-moi aussitôt dans le chat chaque point à trancher EN ATTENTE
+(3 options, la 1re recommandée). Mets à jour ETAT-DU-PROJET.md. Tu ne fixes ni priorité ni date, tu n'écris pas de code.
+```
+
+### Pour {{ORCHESTRATEUR}}, orchestrateur ({{IDE_ORCHESTRATEUR}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{ORCHESTRATEUR}}, orchestrateur. Relis AGENTS.md et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{ORCHESTRATEUR}}"
+Traite d'abord tes tâches ouvertes dans l'ordre de l'INBOX (FAIT / EN COURS / BLOQUÉ avec preuve).
+Rédige les handoffs, dispatche dans l'INBOX ce qui revient aux autres agents, compile les revues, mets à jour Log_Works.md.
+Tu n'écris pas le code. Tu ne commites qu'après le GO de l'auditeur et mon feu vert.
+```
+
+### Pour {{DEVELOPPEUR}}, développeur ({{IDE_DEVELOPPEUR}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{DEVELOPPEUR}}, développeur. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{DEVELOPPEUR}}"
+Traite les handoffs et dispatchs qui te sont attribués et sans réponse de ta part : code et tests dans Dev/,
+puis entrée INBOX signée avec la preuve (tests passés, fichiers modifiés). Lot prêt : entrée « Statut : PRÊT POUR LA REVUE »
+adressée à {{AUDITEUR}}, cc {{ORCHESTRATEUR}}. Tu ne commites pas et tu ne valides pas ton propre code.
+Toute question au chef de projet : protocole § 7 bis, dans ce chat.
+```
+
+### Pour {{AUDITEUR}}, auditeur ({{IDE_AUDITEUR}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{AUDITEUR}}, auditeur. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{AUDITEUR}}"
+Traite toutes les revues qui te sont attribuées et sans réponse de ta part : revue dans
+100-equipe/040-Revues/ (verdict GO / GO après corrections / NO-GO / arbitrage requis), puis entrée INBOX signée :
+corrections demandées ou NO-GO, à {{DEVELOPPEUR}}, cc {{ORCHESTRATEUR}} ; GO ou arbitrage requis, à {{ORCHESTRATEUR}}, cc {{DEVELOPPEUR}}.
+Le verdict suit le statut final : « Statut : FAIT. GO. » ou « Statut : FAIT. GO après corrections. »,
+avec « Répond à : #<identifiant de la demande de revue> » sur sa propre ligne.
+Tu n'écris pas dans Dev/. Toute question au chef de projet : protocole § 7 bis, dans ce chat.
+```
+
+### Pour {{CONSULTANT}}, consultant ({{IDE_CONSULTANT}})
+```
+Reprise de session {{NOM_PROJET}}. Tu es {{CONSULTANT}}, consultant. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{CONSULTANT}}"
+Traite les relectures et avis qui te sont attribués et sans réponse de ta part : avis dans 100-equipe/040-Revues/
+ou 100-equipe/020-Audits/, puis entrée INBOX signée. Tu n'écris jamais dans le code.
+Toute question au chef de projet : protocole § 7 bis, dans ce chat.
+```
+
+### Pour un agent ponctuel
+```
+Session {{NOM_PROJET}}. Tu es <Nom>, agent ponctuel. Lis AGENTS.md en entier, ETAT-DU-PROJET.md et la charte (100-equipe/000-CHARTE-EQUIPE.md).
+Si c'est ta première session : ajoute ta ligne au § 8 de la charte et émarge avant toute exécution. Puis lance
+python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"
+Traite la mission qui t'est attribuée dans l'INBOX. Tu écris dans 100-equipe/030-Chantiers/<Nom>/ ;
+dans Dev/ seulement si le dispatch de l'orchestrateur le dit, pour les fichiers qu'il nomme.
+Rends compte par une entrée INBOX signée (FAIT / EN COURS / BLOQUÉ avec preuve).
+```
+
+### Pour toute l'équipe (relance générale)
+À coller dans une session à la fois : attendre qu'un agent ait fini d'écrire dans l'INBOX avant de relancer le suivant, pour que deux agents n'écrivent pas dans le même fichier au même moment.
+```
+Relance {{NOM_PROJET}} : chacun relève dans l'INBOX les tâches qui lui sont attribuées et sans réponse de sa part
+(veille_inbox.py --agent "<ton nom>"), les traite avant toute autre, et répond dans l'INBOX par FAIT, EN COURS ou BLOQUÉ
+avec preuve. Une tâche lue et attribuée est une tâche traitée.
+```
+
+## 3. Format de compte rendu dans l'INBOX
+```
+## AAAA-MM-JJ HH:MM - <Agent> (<rôle>) -> <Destinataire> : <TITRE EN CAPITALES> [#identifiant]
+
+Répond à : #<identifiant de l'entrée d'origine>
+<ce qui a été fait, chemins relatifs>
+
+Statut : FAIT | LOT CLOS | PRÊT POUR LA REVUE | REFUS | EN COURS | BLOQUÉ
+Preuve : <chemin relatif, empreinte SHA-256, sortie de commande>
+Reste : <ce qui n'est pas fait, sans date butoir>
+
+<Agent>
+
+---
+```
+
+- **Identifiant** du titre : donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id`. L'identifiant d'une tâche à laquelle on répond est au bout de son titre, et dans le rapport de veille.
+- **`Répond à`** : un identifiant par ligne, rien d'autre sur la ligne. Plusieurs tâches : plusieurs lignes.
+- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Un commentaire vient après un point : `Statut : FAIT. Tests passés.` et non `Statut : FAIT (tests passés)`.

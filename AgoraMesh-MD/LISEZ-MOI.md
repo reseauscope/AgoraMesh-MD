@@ -1,0 +1,165 @@
+# AgoraMesh-MD 0.2.0 — Modèle de projet piloté par une équipe d'agents
+
+**AgoraMesh-MD** est un modèle neutre d'orchestration agentique autonome, multi-IDE, piloté par fichiers Markdown et INBOX, pour un projet mené par un chef de projet et une équipe d'agents IA (un superviseur-planificateur, un orchestrateur, un développeur, un auditeur, un consultant optionnel, des agents ponctuels), chacun dans sa session d'IDE. Il fixe les règles de travail, les droits par répertoire, le canal d'échange (INBOX), le protocole des points à trancher, la veille de l'INBOX et les gabarits de handoff, revue et décision. Il ne contient aucune donnée d'un projet particulier.
+
+## Nouveautés de la version 0.2.0 (par rapport à 0.1.2)
+
+**Changement d'organisation, incompatible avec les projets instanciés en 0.1.x** (rôles, droits et champs `{{...}}` renommés).
+
+| Correction / amélioration | Où |
+|---|---|
+| **Équipe à six rôles** : chef de projet, superviseur-planificateur, orchestrateur, développeur, auditeur, consultant (optionnel), plus les agents ponctuels. L'ancien « lead » est réparti entre superviseur-planificateur, orchestrateur et développeur ; le « relecteur croisé » devient l'auditeur, qui ne code plus. | `AGENTS.md` § 4 ; charte § 3 |
+| **Petite équipe à trois agents par défaut** : l'orchestrateur tient aussi le rôle de superviseur-planificateur ; l'auditeur est de préférence chez un autre éditeur que le développeur. Superviseur séparé et consultant en équipe complète. | `AGENTS.md` § 4 ; charte § 3 |
+| **Échange direct entre développeur et auditeur**, orchestrateur en copie : demande de revue, corrections, contre-vérification. | `AGENTS.md` § 4 ; charte § 3 ; consigne 002 |
+| **Répartition des tâches** écrite : qui fait, qui valide. | charte § 3.1 |
+| **Droits par rôle** : le développeur écrit dans `Dev/` ; seul l'orchestrateur commite, après le GO de l'auditeur et le feu vert du chef de projet ; agents ponctuels dans `Dev/` sur dispatch tracé seulement (contradiction des versions précédentes levée). | `AGENTS.md` § 4, § 5, § 11, § 12 ; consigne 001 |
+| **Un nom unique par agent, une session par agent** ; plusieurs agents dans un même IDE grâce à `AGENT_NOM` ; auditeur indépendant du développeur (autre session, autre éditeur de préférence). | `AGENTS.md` § 4 et § 7 ; `agents-ide.json` |
+| **Un message de reprise par rôle**, et un message unique pour l'orchestrateur d'une petite équipe ; émargement avec IDE et modèle. | consigne 002 ; charte § 8 |
+| **Veille refondue** après six relectures croisées : chaque entrée de l'INBOX porte un **identifiant unique et stable** au bout de son titre (`--nouvel-id`), et une réponse la désigne par `Répond à : #<identifiant>` ; clôture par statut final seulement (`FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`) ; noms comparés en entier ; pointeurs sans collision ; un bloc de code ne masque jamais une entrée ; contrôle d'effet avant tout archivage, pour toute l'équipe (`--controle-archivage`) ; 257 cas de test. **Format de l'INBOX incompatible avec les versions 0.1.x.** | `100-equipe/outil-veille-inbox/veille_inbox.py`, `tests_veille.py` ; `AGENTS.md` § 7 ; `010-INBOX.md` |
+| **Règle de numérotation précisée** pour les versions `0.x`. | `LISEZ-MOI.md` § Versions |
+
+Historique complet : `CHANGELOG.md`.
+
+## Ce que le modèle apporte
+- `VERSION` : numéro de la version du modèle dont part le projet (la version du projet lui-même est dans `ETAT-DU-PROJET.md`).
+- `CHANGELOG.md` : historique des versions du modèle.
+- `AGENTS.md` : source de vérité unique (rôles, droits, méthode, INBOX, points à trancher, interdictions).
+- `ETAT-DU-PROJET.md` : état courant (version, code, équipe, chantiers, attente du chef de projet).
+- `Log_Works.md` : registre des changements.
+- `100-equipe/000-CHARTE-EQUIPE.md` : fonctionnement de l'équipe, cycle d'un chantier, émargement.
+- `100-equipe/010-INBOX.md` : canal d'échange en ajout seul.
+- `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` : ce qui attend une décision, au format du protocole.
+- Gabarits : `030-Handoffs/`, `040-Revues/`, `050-Consignes/` (accueil, reprise de session), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
+- `100-equipe/outil-veille-inbox/` : veille de l'INBOX par agent (`veille_inbox.py`), adaptateur de hooks (`veille_hook.py`), table IDE → agent (`agents-ide.json`), cas de test (`tests_veille.py`).
+- `.claude/`, `.codex/`, `.agents/` : déclencheurs de veille pour Claude Code, Codex (ChatGPT) et Antigravity.
+- `Dev/` : arborescence de code théorique et adaptable.
+
+## Utilisation
+
+### Phase A : le chef de projet seul, avant d'ouvrir les IDE
+
+1. Copier le **contenu** du dossier `AgoraMesh-MD/` à la racine du nouveau projet : `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` et `100-equipe/` doivent se trouver directement à la racine, sinon les déclencheurs de veille ne sont pas trouvés.
+2. Choisir l'équipe : pour chaque agent, un **nom unique**, un rôle et un IDE. Par défaut, trois agents : orchestrateur, développeur, et auditeur chez un autre éditeur que le développeur (exemples dans `AGENTS.md` § 4). Noms réservés, à ne pas donner à un agent : `cc`, `Tous`, `équipe`, `all`. Petite équipe : donner le même nom à `{{SUPERVISEUR}}` et `{{ORCHESTRATEUR}}`, et ne garder qu'une ligne pour cet agent dans les tableaux d'équipe (`AGENTS.md` § 4, charte § 3 et § 8, `ETAT-DU-PROJET.md`).
+3. Copier chaque gabarit de consigne et de brief vers un fichier daté (`AAAAMMJJ-...`), dans le même dossier. Les fichiers `_GABARIT-*` restent tels quels : ils servent de modèles pendant tout le projet.
+4. Renseigner les champs `{{...}}` (tableau ci-dessous) dans tous les fichiers, sauf les `_GABARIT-*`, `LISEZ-MOI.md` et `CHANGELOG.md`. Pour les repérer :
+
+   PowerShell :
+   ```powershell
+   Get-ChildItem -Recurse -File -Include *.md,*.json | Where-Object { $_.Name -notlike '_GABARIT-*' -and $_.Name -notin 'LISEZ-MOI.md','CHANGELOG.md' } | Select-String -SimpleMatch '{{'
+   ```
+   bash :
+   ```bash
+   grep -rn "{{" --include=*.md --include=*.json --exclude="_GABARIT-*" --exclude=LISEZ-MOI.md --exclude=CHANGELOG.md .
+   ```
+   Une fois les champs remplis, la commande ne doit plus afficher que des `{{A_RENSEIGNER}}`, qui se complètent pendant la phase B.
+5. Retirer les sections marquées *(optionnel)* qui ne concernent pas le projet (consultant, reprise de code, plusieurs postes). Sans agent ponctuel prévu au démarrage : retirer leurs lignes, ou écrire « aucun pour l'instant ».
+6. Renseigner `100-equipe/outil-veille-inbox/agents-ide.json` : l'agent par défaut de chaque IDE, et la liste `equipe` de tous les membres (à compléter à l'arrivée d'un agent ponctuel). Si plusieurs agents partagent un IDE, suivre « Plusieurs agents dans le même IDE » ci-dessous. Dans Codex, approuver les hooks du projet (`/hooks` en ligne de commande, « Review hooks » dans l'application). Dans Antigravity, vérifier que la règle `veille-inbox` est active et autoriser l'exécution automatique de la commande de veille.
+
+### Phase B : avec les agents
+
+7. Démarrer chaque agent avec son message de la consigne 002. Chacun lit `AGENTS.md`, `ETAT-DU-PROJET.md` et la charte, puis émarge dans la charte (§ 8) avant toute mission.
+8. Arbitrer les points `EN ATTENTE` de `005-A-TRANCHER` (périmètre, dépôt git, choix techniques, seuils…), que les agents posent dans le chat selon le protocole § 7 bis.
+9. L'orchestrateur consigne l'instanciation dans `090-Decisions/AAAAMMJJ-decision-001-instanciation.md` et dans la première ligne de `Log_Works.md`.
+10. Le superviseur-planificateur rédige la note de cadrage à partir de `100-equipe/000-Cadrage/_GABARIT-note-de-cadrage.md`, puis met à jour `ETAT-DU-PROJET.md`.
+11. Le développeur adapte `Dev/` à la pile technique choisie (ou y copie le code reçu, avec manifeste SHA-256).
+
+### Plusieurs agents dans le même IDE
+
+La veille reconnaît l'agent d'une session à la variable `AGENT_NOM`, lue au lancement de la session. Sans elle, la session prend l'agent par défaut de l'IDE (`agents-ide.json`) : deux agents du même IDE partageraient alors le même pointeur de lecture, et la lecture de l'un masquerait les nouveautés à l'autre.
+
+1. Ouvrir **un terminal par agent**, dans le dossier du projet.
+2. Dans chaque terminal, donner le nom de l'agent puis lancer l'IDE en ligne de commande. PowerShell :
+   ```powershell
+   $env:AGENT_NOM = "<Nom>"; claude
+   ```
+   bash :
+   ```bash
+   AGENT_NOM="<Nom>" claude
+   ```
+3. Vérifier le nom, dans le même terminal avant de lancer l'IDE, ou en demandant à l'agent de lancer la commande :
+   ```
+   python 100-equipe/outil-veille-inbox/veille_inbox.py --ide claude --sans-maj
+   ```
+   La première ligne doit porter le nom de l'agent : `# Veille INBOX : <Nom>`. Sans nom après les deux-points, la session n'a ni `AGENT_NOM` ni agent par défaut.
+4. Après le premier démarrage, `100-equipe/outil-veille-inbox/` contient un pointeur par agent (fichiers cachés) : `.inbox-lastread-<nom en minuscules>` pour un nom simple (`.inbox-lastread-fable`). Un fichier `.inbox-lastread-ide-claude` signale une session lancée sans nom alors que `agents-ide.json` n'est pas renseigné.
+
+Limites :
+
+- **La variable appartient au terminal.** Elle se définit avant de lancer l'IDE ; une session déjà ouverte ne la prend pas. Dans un nouveau terminal, elle est à redéfinir.
+- **Les onglets ou conversations d'une même fenêtre d'application portent tous le même nom** `[supposé]` : ils héritent de l'environnement de l'application, où la variable n'a qu'une valeur. Pour plusieurs agents d'un même éditeur, utiliser des terminaux séparés.
+- `[vérifié]` le 2026-11-19 sous Windows avec Claude Code en ligne de commande, au démarrage de la session : un pointeur par nom, pointeur de l'IDE sans nom. `[supposé]` pour Codex et Antigravity (même variable, non essayé) : remplacer `claude` par la commande et le nom de l'IDE.
+
+## Champs à renseigner
+
+| Champ | Sens |
+|---|---|
+| `{{NOM_PROJET}}` | Nom du projet |
+| `{{DATE_CREATION}}` | Date et heure lues sur l'horloge à la création, au format `AAAA-MM-JJ HH:MM +zzzz` |
+| `{{CHEF_DE_PROJET}}` | Personne qui arbitre |
+| `{{SUPERVISEUR}}` | Agent superviseur-planificateur : cadrage, lots, état du projet. Petite équipe : même nom que `{{ORCHESTRATEUR}}`, et même IDE |
+| `{{ORCHESTRATEUR}}` | Agent orchestrateur : handoffs, INBOX, git |
+| `{{DEVELOPPEUR}}` | Agent développeur : code et tests |
+| `{{AUDITEUR}}` | Agent auditeur : revue croisée, sans écriture de code |
+| `{{CONSULTANT}}` | Agent conseil ou relecture finale, sans écriture de code (optionnel) |
+| `{{IDE_SUPERVISEUR}}`, `{{IDE_ORCHESTRATEUR}}`, `{{IDE_DEVELOPPEUR}}`, `{{IDE_AUDITEUR}}`, `{{IDE_CONSULTANT}}` | Environnement de chaque agent (ex. Claude Code, ChatGPT, Antigravity) |
+| `{{AGENT_PONCTUEL_1}}`, `{{AGENTS_PONCTUELS}}` | Agents appelés à la demande (optionnel : retirer la ligne, ou écrire « aucun pour l'instant ») |
+| `{{SEUIL_FICHIERS}}` | Nombre de fichiers modifiés par script au-delà duquel l'accord du chef de projet est requis. Valeur provisoire à l'instanciation, confirmée par le point 4 de `005-A-TRANCHER` |
+| `{{SEUIL_INBOX}}` | Déclencheur de l'archivage de l'INBOX (par défaut 100 Ko ou 50 entrées), confirmé par le point 5 de `005-A-TRANCHER` |
+| `{{DOSSIER_CODE_RECU}}` | Dossier du code reçu, gelé (reprise de code, optionnel) |
+| `{{CORPUS_LOCAL}}` | Dossier de données réelles locales, en lecture seule (optionnel) |
+| `{{DESCRIPTION_DU_PROJET_EN_TROIS_LIGNES}}`, `{{DESCRIPTION_DU_PROJET_EN_CINQ_LIGNES}}`, `{{MISSION_DU_PROJET}}` | Description du projet |
+| `{{DONNEES_SENSIBLES_DU_PROJET}}` | Données à ne pas sortir du projet |
+| `{{DESCRIPTION_DES_POSTES_ET_SUPPORTS}}` | Postes et supports utilisés |
+| `{{A_RENSEIGNER}}` | Point qui se complète pendant le projet, après un arbitrage ou le cadrage (phase B). N'empêche pas l'émargement |
+
+## Vocabulaire
+
+| Mot | Sens dans ce modèle |
+|---|---|
+| **Chantier**, **lot** | Un chantier est un travail à mener ; il se découpe en lots courts (`L0`, `L1`…), relus un par un. |
+| **Handoff** | Fiche de passage de relais : ce qu'il faut faire, sur quels fichiers, avec quelles contraintes. |
+| **Dispatch** | Entrée de l'INBOX par laquelle l'orchestrateur attribue un travail à un agent. |
+| **INBOX** | Fichier `100-equipe/010-INBOX.md` : le canal d'échange de l'équipe, complété par ajout seulement. |
+| **Veille** | Outil qui indique à chaque agent ses tâches ouvertes et les nouveautés de l'INBOX. |
+| **Hook** | Réglage d'un IDE qui lance la veille tout seul, au démarrage ou à la lecture de l'INBOX. |
+| **Émargement** | Ligne que chaque agent coche dans la charte pour dire qu'il a lu les règles. |
+| **Régime L, C, D** | Niveau de risque d'une action : réversible, visible hors du dépôt, irréversible (`AGENTS.md` § 6). |
+
+## Prérequis
+- Veille et hooks : Python 3.9 ou plus, accessible par la commande `python`, lancés depuis la racine du projet (dossier qui contient `AGENTS.md`).
+- Claude Code : hooks de `.claude/settings.json`. Codex (ligne de commande, application ChatGPT) : hooks de `.codex/hooks.json`, chargés seulement si le projet est approuvé ; **vérifier sur le poste que l'extension IDE les exécute** (la documentation d'OpenAI ne cite que la ligne de commande et l'application). Antigravity : pas de hook, règle `.agents/rules/` (ne pas créer de `GEMINI.md` à la racine : il primerait sur `AGENTS.md`).
+- Les hooks ne bloquent jamais l'agent : en cas d'erreur, ils se taisent ; l'encadré en tête de `AGENTS.md` et de l'INBOX reste le filet de sécurité.
+- Pour que la veille relève bien les tâches, chaque entrée de l'INBOX respecte le titre `## AAAA-MM-JJ HH:MM - <Auteur> (<rôle>) -> <Destinataires>[, cc <Copies>] : TITRE [#identifiant]`, et chaque réponse porte `Répond à : #<identifiant>`.
+
+## Principes à conserver
+Ajout seul sur les fichiers communs, un fichier par agent, exécutant différent de l'auditeur, un nom unique et une session par agent, faits marqués `[vérifié]` ou `[supposé]`, dates lues sur l'horloge, échéances jamais imposées, chemins relatifs, tâche attribuée toujours traitée, question au chef de projet toujours posée dans le chat avec trois options, décisions du chef de projet consignées dans `090-Decisions/`.
+
+## Versions
+- `0.2.0` : cette version (équipe à six rôles tenus par défaut par trois agents, répartition des tâches, droits par rôle, un nom et une session par agent).
+- `0.1.2` (2026-11-19) : (règle de rangement des versions, présentation sans numéro).
+- `0.1.1` (2026-11-19) : (clôture des tâches fiabilisée, `VERSION`, `CHANGELOG.md`, dossier de version à plat).
+- `0.1.0` (2026-11-19) : première version sous le nom AgoraMesh-MD et en numérotation `x.y.z` (correctifs veille INBOX / hooks, `grep` JSON, `.gitignore`, fins de ligne `LF`).
+- Versions datées antérieures, archivées hors de ce dossier :
+  - `20261118` : veille multi-IDE, composition de référence, `.gitattributes` ;
+  - `20261116` : hook de démarrage seul pour Claude Code ;
+  - `20260930` : première version de la lignée.
+
+### Règle de numérotation
+
+Numéro `MAJEUR.MINEUR.CORRECTIF`, décidé par le chef de projet à chaque livraison du modèle :
+
+| Changement | Exemple | Numéro |
+|---|---|---|
+| **Correctif** : bug ou coquille, sans effet sur un projet déjà instancié | erreur de la veille, faute dans un gabarit | `0.1.0` → `0.1.1` |
+| **Mineure** : ajout compatible, qu'un projet instancié peut reprendre sans migration | nouveau gabarit, nouvelle règle, nouvel IDE pris en charge | `0.1.1` → `0.2.0` |
+| **Majeure** : changement qui oblige à migrer un projet instancié | format des titres de l'INBOX, droits par répertoire, chemins, hooks | `0.2.0` → `1.0.0` |
+
+- Tant que le numéro commence par `0.`, le modèle est en mise au point. La `1.0.0` est livrée après une recette complète sur un projet réel. Avant elle, un changement qui oblige à migrer un projet instancié incrémente le chiffre du milieu (`0.1.2` → `0.2.0`) et est signalé comme incompatible dans `CHANGELOG.md`.
+- **Rangement.** Le modèle de travail est le dossier `AgoraMesh-MD/`, sans numéro dans son nom ; le numéro de la version en cours est dans le fichier `VERSION`. La présentation `AgoraMesh-MD.html` est placée à côté du dossier du modèle.
+- **Ouvrir une version** : passer `VERSION` au numéro suivant et ouvrir son entrée « non livrée » en tête de `CHANGELOG.md`.
+- **Livrer une version** : dater son entrée dans `CHANGELOG.md`, réunir le modèle et sa présentation dans une archive `AgoraMesh-MD_<x.y.z>.zip`, produire son empreinte SHA-256 (`AgoraMesh-MD_<x.y.z>.zip.sha256`), puis vérifier l'archive contre les fichiers. Archives et empreintes sont rangées hors du modèle, dans le dossier d'archives du chef de projet : elles ne sont jamais copiées dans un projet instancié.
+- **Une version livrée n'est plus modifiée** : son archive fait foi ; toute correction ultérieure produit une nouvelle version.
+- Un projet instancié note la version du modèle dont il part (décision 001 et première ligne de `Log_Works.md`).
+
+## Langue
+Le modèle est rédigé en français.

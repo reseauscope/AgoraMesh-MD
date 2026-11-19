@@ -1,0 +1,276 @@
+# AGENTS.md : {{NOM_PROJET}}
+
+> **Modèle neutre AgoraMesh-MD, version 0.2.0.** Les champs `{{...}}` sont à renseigner à la création du projet (voir `LISEZ-MOI.md`). Les sections marquées *(optionnel)* peuvent être retirées si elles ne concernent pas le projet.
+
+> **Déclencheur de veille, pour tout agent et tout IDE.** Dès que vous lisez ce fichier, lancez :
+> `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<votre nom>"` (ou `--ide claude|codex|antigravity`),
+> puis traitez vos tâches ouvertes avant toute autre et posez dans le chat vos points `EN ATTENTE` (§ 7 et § 7 bis).
+> Dans Claude Code et Codex, un hook le fait déjà ; dans Antigravity, la règle `.agents/rules/veille-inbox.md`.
+
+Source de vérité unique de l'équipe. Un seul fichier `AGENTS.md` fait foi. Avant toute mise à jour, la version sortante est copiée dans `100-equipe/009-Archives-AGENTS/` (nom `AGENTS_AAAAMMJJ_hhmm.md`).
+
+- **Créé :** {{DATE_CREATION}}
+- **Chef de projet (arbitre) :** {{CHEF_DE_PROJET}}
+- **Équipe :** {{SUPERVISEUR}} (superviseur-planificateur), {{ORCHESTRATEUR}} (orchestrateur), {{DEVELOPPEUR}} (développeur), {{AUDITEUR}} (auditeur), {{CONSULTANT}} (consultant, optionnel), {{AGENTS_PONCTUELS}}
+
+## 1. À chaque agent qui lit ce fichier
+
+1. Lire ce fichier en entier.
+2. Lire `ETAT-DU-PROJET.md` (racine, état courant, tenu par le superviseur-planificateur seul), puis `100-equipe/000-CHARTE-EQUIPE.md`, puis `100-equipe/010-INBOX.md` en entier.
+3. Lire `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` pour savoir ce qui attend une décision.
+4. Lire les documents de cadrage de `100-equipe/000-Cadrage/` (note de cadrage en premier, dès qu'elle existe) et les états des lieux de `100-equipe/060-Etats-des-lieux/`.
+5. Émarger dans la charte (§ 8) avant toute mission.
+6. **Relever les tâches qui lui sont attribuées et sans réponse de sa part, et les traiter avant toute autre (§ 7).** La veille se déclenche à la lecture de ce fichier ou de l'INBOX (voir l'encadré en tête) ; à défaut : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`.
+
+Un agent qui n'a pas émargé n'exécute aucune mission. Un dispatch peut déjà l'attendre dans l'INBOX : il émarge d'abord, puis le traite.
+
+## 2. Hiérarchie des sources de vérité
+
+1. `AGENTS.md`
+2. Décisions écrites du chef de projet (`100-equipe/090-Decisions/`)
+3. `100-equipe/000-CHARTE-EQUIPE.md` et `100-equipe/050-Consignes/`
+4. Documents de cadrage (`100-equipe/000-Cadrage/`)
+5. Handoffs, revues, notes
+
+`ETAT-DU-PROJET.md` donne l'état réel du moment ; il ne crée pas de règle. En cas de doute, la décision datée la plus récente prime sur tout résumé. Si deux documents se contredisent, l'agent le signale dans l'INBOX et ne tranche pas.
+
+## 3. Le projet
+
+{{DESCRIPTION_DU_PROJET_EN_TROIS_LIGNES}}
+
+*(optionnel, reprise de code existant)* **Reprise d'une application déjà avancée.** Le code reçu est conservé intact dans `{{DOSSIER_CODE_RECU}}/` ; il sert de référence et n'est jamais modifié. Le développement se fait dans `Dev/`, copie contrôlée par empreintes SHA-256 (voir § 5, § 6 et § 11).
+
+**Le projet est encadré dans `100-equipe/000-Cadrage/`** : note de cadrage, architecture, puis une fiche par domaine. Tout développement, avis ou revue se réfère à ces documents ; en cas d'écart, l'agent le signale dans l'INBOX au lieu de s'en éloigner.
+
+Décisions structurantes (une ligne chacune, avec renvoi vers `090-Decisions/`) :
+- **Équipe, rôles et emplacement du code :** {{A_RENSEIGNER}} (`090-Decisions/AAAAMMJJ-decision-001-instanciation.md`).
+- **Périmètre de la première version :** {{A_RENSEIGNER}}
+- **Choix techniques :** {{A_RENSEIGNER}}. Tout changement de pile ou de version passe par une décision.
+- Les points encore ouverts sont dans `005-A-TRANCHER-CHEF-DE-PROJET.md`.
+
+## 4. Équipe et rôles
+
+Six rôles, tenus **par défaut par trois agents** (petite équipe) : l'orchestrateur, qui tient aussi le rôle de superviseur-planificateur, le développeur et l'auditeur. Le superviseur-planificateur séparé et le consultant s'ajoutent quand le projet le demande (équipe complète). Adapter les noms et retirer les rôles optionnels. La répartition détaillée des tâches est dans la charte (§ 3). Les agents ponctuels n'interviennent que sur demande.
+
+| Agent | Environnement | Rôle | Limites |
+|---|---|---|---|
+| **{{CHEF_DE_PROJET}}** | | **Chef de projet**, arbitre exclusif : fixe les priorités et les jalons, décide, valide, lève les contraintes, donne le feu vert avant chaque commit. Seul à poser des dates butoir. Relance les sessions des agents (§ 7). | |
+| **{{SUPERVISEUR}}** | {{IDE_SUPERVISEUR}} | **Superviseur-planificateur.** Cadre le besoin (`100-equipe/000-Cadrage/`), découpe les chantiers en lots, prépare les points à trancher, tient `ETAT-DU-PROJET.md`. | Ne fixe ni priorité ni date. N'écrit pas de code, ne commite pas. |
+| **{{ORCHESTRATEUR}}** | {{IDE_ORCHESTRATEUR}} | **Orchestrateur.** Tient `100-equipe/` (INBOX, charte, handoffs, consignes, archivage), distribue les tâches dans l'INBOX, compile les revues, responsable du dépôt git (seul à commiter et pousser). | N'écrit pas le code. Ne commite qu'après le verdict GO de l'auditeur et le feu vert du chef de projet. |
+| **{{DEVELOPPEUR}}** | {{IDE_DEVELOPPEUR}} | **Développeur.** Écrit le code et les tests dans `Dev/`, selon le handoff. | Ne commite pas. Ne relit ni ne valide son propre code. |
+| **{{AUDITEUR}}** | {{IDE_AUDITEUR}} | **Auditeur** : revue croisée (code, cohérence, sécurité, tests), verdict écrit dans `100-equipe/040-Revues/`. | Lecture seule sur `Dev/` : il ne code pas. Il peut exécuter les tests, sans modifier le code versionné. |
+| **{{CONSULTANT}}** | {{IDE_CONSULTANT}} | **Consultant** *(optionnel)* : conseille dans son domaine (interface, ergonomie, textes affichés, failles, métier) ; relecture finale des lots qui touchent l'interface ou le comportement visible. | **Conseille sans modifier le code** *(règle à conserver ou retirer ; la retirer suppose aussi d'ajouter le consultant aux droits de `Dev/`, § 5, de retirer l'interdiction du § 12, et de reporter ce choix partout où la règle est rappelée : charte § 3, consignes 001 et 002, `_GABARIT-etapes-coding.md`, `ETAT-DU-PROJET.md`)*. Avis dans `100-equipe/040-Revues/` ou `100-equipe/020-Audits/`. |
+| **{{AGENT_PONCTUEL_1}}** | | **Agent ponctuel**, sur demande du chef de projet ou de l'orchestrateur. | Lecture seule sur `Dev/` ; code dans son propre dossier `100-equipe/030-Chantiers/{{AGENT_PONCTUEL_1}}/` ; écriture dans `Dev/` seulement sur dispatch de l'orchestrateur tracé dans l'INBOX. |
+
+**Compositions de référence** (exemples de noms ; toute autre composition est possible).
+
+Petite équipe, par défaut :
+
+| Rôle | Développeur dans Claude Code | Développeur dans ChatGPT (Codex) |
+|---|---|---|
+| Orchestrateur, et superviseur-planificateur | Fable, Claude Code | Astra, ChatGPT |
+| Développeur | Opus, Claude Code | Terra, ChatGPT |
+| Auditeur | Sol, ChatGPT | Sonnet, Claude Code |
+
+`{{SUPERVISEUR}}` et `{{ORCHESTRATEUR}}` reçoivent alors le même nom et le même IDE ; leurs deux lignes n'en font plus qu'une dans les tableaux d'équipe (ci-dessus, charte § 3 et § 8, `ETAT-DU-PROJET.md`, consigne 001), et la consigne 002 donne un message de reprise unique.
+
+Variante chez un seul éditeur : les trois agents dans le même IDE, un terminal par agent (`AGENT_NOM`, § 7). Elle se lance plus vite, mais l'auditeur partage alors les angles morts du développeur : le chef de projet la choisit en connaissance de cause.
+
+Équipe complète :
+
+| Rôle | Développeur dans Claude Code | Développeur dans ChatGPT (Codex) |
+|---|---|---|
+| Superviseur-planificateur | Fable, Claude Code | Astra, ChatGPT |
+| Orchestrateur | Sonnet, Claude Code | Sol, ChatGPT |
+| Développeur | Opus, Claude Code | Terra, ChatGPT |
+| Auditeur | Sol, ChatGPT | Sonnet, Claude Code |
+| Consultant | Gemini, Antigravity | Gemini, Antigravity |
+
+Règles de rôle :
+- **Un nom unique par agent.** La veille reconnaît les agents par leur nom dans les titres de l'INBOX : deux agents ne portent jamais le même nom, même dans deux IDE différents. Les noms sont comparés en entier, sans tenir compte de la casse (« Sol » n'est pas « Sol Nord ») ; préférer un nom simple : lettres, chiffres, tiret. Un nom ne contient ni virgule, ni point-virgule, ni parenthèse, ni deux-points, qui servent à lire les titres de l'INBOX. Noms réservés, qu'aucun agent ne porte : `cc`, `Tous`, `équipe`, `all` et leurs variantes (« tous les agents », « toute l'équipe »). Le nom, l'IDE et le modèle de chaque agent sont notés dans la charte (§ 8).
+- **Une session, un agent.** Plusieurs agents peuvent partager un IDE ; chaque session est alors lancée avec sa propre variable `AGENT_NOM` (§ 7).
+- **Indépendance de l'auditeur.** L'auditeur n'est jamais l'exécutant du lot qu'il relit. Il travaille dans une autre session que le développeur et, de préférence, chez un autre éditeur. Un sous-agent interne d'un IDE n'est pas un membre de l'équipe : il peut donner un avis, jamais une revue croisée (§ 6).
+- **Échange direct entre développeur et auditeur.** Le développeur adresse sa demande de revue à l'auditeur, par une entrée `Statut : PRÊT POUR LA REVUE` qui répond au dispatch, avec l'orchestrateur en copie (`cc`). L'auditeur adresse son verdict : au développeur, orchestrateur en copie, s'il demande des corrections (« GO après corrections », NO-GO) ; à l'orchestrateur, développeur en copie, pour un GO ou un « arbitrage requis ». Corrections et contre-vérification suivent le même chemin. L'orchestrateur ne relaie pas ces messages ; il garde le dispatch, tout changement de périmètre et le commit. Tout passe par l'INBOX.
+- **Sous-traitance.** L'orchestrateur peut confier du code à un agent ponctuel. Chaque dispatch est tracé dans l'INBOX (agent, périmètre, fichiers concernés) avant l'exécution ; le chef de projet n'a pas à le valider au préalable. Dès que le dispatch touche `Dev/`, le développeur est en copie (`cc`) et les fichiers confiés sont ceux qu'il ne modifie pas au même moment. Le code d'un agent ponctuel est relu par l'auditeur, comme celui du développeur. S'il est resté dans `030-Chantiers/<agent>/`, c'est le développeur qui l'intègre dans `Dev/`, sur une entrée INBOX de l'orchestrateur, et l'auditeur relit la version intégrée.
+- **Commit.** Réservé à l'orchestrateur, après le verdict GO de l'auditeur et le feu vert du chef de projet. Après un verdict « GO après corrections » ou NO-GO, le même auditeur constate la levée des réserves par une entrée INBOX : le commit attend ce constat.
+- **Cumul.** Dans la petite équipe, l'orchestrateur tient aussi le rôle de superviseur-planificateur. Il garde le nom de rôle « orchestrateur » : il signe ses entrées `(orchestrateur)`, émarge sur une seule ligne (« Orchestrateur et superviseur-planificateur ») et reste tenu par les limites des deux rôles : ni priorité ni date, pas de code. Aucun autre cumul : orchestrateur, développeur et auditeur sont toujours trois agents distincts.
+- **Relance.** Un IDE ne peut pas en réveiller un autre : c'est le chef de projet qui relance chaque session (consigne 002).
+- La fiche de mission (`090-Decisions/_GABARIT-mission-agent-ponctuel.md`) est facultative.
+- Les rôles sont à jour dans la charte ; toute modification est tracée par une décision du chef de projet.
+
+## 5. Droits par répertoire
+
+Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S** suppression. `S` est interdite partout sauf décision explicite du chef de projet.
+
+| Répertoire | Droits | Note |
+|---|---|---|
+| `{{DOSSIER_CODE_RECU}}/` *(optionnel)* | **L seul pour tous** | Code reçu, référence gelée. Jamais modifié, jamais déplacé. |
+| `Dev/` | Développeur : L A M ; agents ponctuels : L, et A M sur dispatch tracé ; autres : L | Code du projet, sous git. Arborescence théorique adaptable par le développeur, en accord avec l'orchestrateur ; toute réorganisation est tracée dans l'INBOX. |
+| `.claude/`, `.codex/`, `.agents/` | Orchestrateur : L A M ; autres : L | Déclencheurs de veille de Claude Code, Codex et Antigravity. |
+| `.<agent>-suivi/` *(optionnel)* | L'agent nommé : L A M ; autres : L | Suivi propre à un agent, s'il en tient un (ex. `.codex-suivi/`, dont Codex est le seul rédacteur). |
+| `{{CORPUS_LOCAL}}/` *(optionnel)* | **L seul pour tous** | Données réelles locales (corpus de recette). Jamais modifiées, jamais copiées dans `Dev/`, git ni `100-equipe/`, jamais transmises à un service externe sans décision. Les traitements et captures vont dans un dossier de sortie du projet hors git ; seuls des résultats chiffrés, sans extrait de donnée réelle, vont dans `100-equipe/`. |
+| `AGENTS.md`, `100-equipe/009-Archives-AGENTS/` | Orchestrateur : L A M sur décision du chef de projet ; autres : L | Amendements (§ 13) ; la version sortante est archivée avant toute modification. |
+| `100-equipe/000-CHARTE-EQUIPE.md` | Orchestrateur : L A M sur décision du chef de projet ; chaque agent : sa propre ligne d'émargement (§ 8) | Un agent ponctuel ajoute sa ligne à son arrivée. |
+| `ETAT-DU-PROJET.md` | Superviseur-planificateur : L A M ; autres : L | État courant, mis à jour à chaque clôture de lot. |
+| `Log_Works.md` | L ; A en fin de tableau, pour tous | Registre des évolutions et corrections, une ligne par changement (§ 6). |
+| `000-Cadrage/` | L ; A ; M par le superviseur-planificateur seul | Documents fonctionnels. Toute modification de fond est tracée dans l'INBOX. |
+| `005-A-TRANCHER-CHEF-DE-PROJET.md`, `010-INBOX.md` | L ; A en fin de fichier | Voir § 7 et § 7 bis. Jamais réécrit. Deux exceptions : l'auteur d'une question met à jour sa ligne de statut dans `005-A-TRANCHER` ; l'orchestrateur retire de l'INBOX les entrées closes lors de l'archivage (§ 7). |
+| `010-chef-de-projet/` | L seul pour les agents | Notes personnelles du chef de projet. |
+| `020-Audits/` | L ; A | Avis et audits (un fichier par agent, nom portant l'agent et la date). |
+| `030-Chantiers/` | L ; A | Supports, données de travail et un dossier de code par agent, chacun écrit dans le sien seulement. |
+| `030-Handoffs/`, `040-Revues/`, `050-Consignes/`, `070-Briefs/` | L ; A | Un fichier par agent et par livrable. Handoffs et consignes : orchestrateur ; revues : auditeur et consultant. |
+| `060-Etats-des-lieux/` | L ; A | Bilans, constats et références. Brief d'accueil : orchestrateur. |
+| `090-Decisions/` | L ; A | Décisions du chef de projet, consignées par l'orchestrateur. |
+| `099-INBOX-snapshots/` | L ; A | Instantanés avant archivage ou réécriture d'un fichier commun. |
+| `100-Confidentiel/` | L restreinte | Voir § 9. |
+| `110-Communications/` | L ; A | Présentations et points d'avancement. |
+| `outil-veille-inbox/` | L ; exécution pour tous ; `agents-ide.json` M par l'orchestrateur | Chaque agent n'a que son propre pointeur de lecture. Les scripts ne sont modifiés que par une nouvelle version du modèle, ou sur décision du chef de projet : par le développeur, avec revue de l'auditeur (`tests_veille.py` rejoué). |
+
+**Périmètre de travail.** Tout le travail de l'équipe se fait dans le dossier du projet, exclusivement, **y compris les sorties de compilation, environnements virtuels, fichiers temporaires et paquets**. Les autres projets du dossier parent peuvent être lus comme référence ; aucun agent n'y écrit.
+
+## 6. Méthode de travail
+
+- **Fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer.
+- **Cycle d'un chantier.** Besoin (chef de projet) → découpage en lots (superviseur-planificateur) → handoff (orchestrateur) → exécution (développeur) → revue croisée (auditeur ; demande, verdict et corrections s'échangent directement entre eux, orchestrateur en copie, § 4) → relecture finale si l'interface est touchée (consultant, s'il y en a un) → feu vert du chef de projet → commit et clôture (orchestrateur) → mise à jour de `ETAT-DU-PROJET.md` (superviseur-planificateur).
+- **Découpage en lots.** Un chantier important se découpe en lots courts (`L0`, `L1`…), chacun relu séparément (GO / NO-GO). `L0` constate l'état de référence avant toute modification.
+- *(optionnel)* **Reprise de code existant.** Avant de modifier un comportement existant, constater et consigner le comportement actuel (test, capture, sortie de commande). Une régression sur une fonction existante est un constat bloquant.
+- **Sauvegarde avant toute modification importante**, par l'orchestrateur : archive datée, ou commit s'il a reçu le feu vert (§ 11). Puis vérification de l'état réel avant de commencer.
+- **Modification automatique de fichiers.** Au-delà de {{SEUIL_FICHIERS}} fichiers modifiés par script, autorisation ponctuelle du chef de projet. Jusque-là : script idempotent, dry-run, sauvegarde.
+- **Non-modification du travail d'autrui.** Un fichier signé par un agent n'est modifié que par lui ou par le chef de projet. Pour contredire un document, créer son propre fichier et renvoyer vers l'original. Avant de réécrire un fichier commun (charte, A-TRANCHER), en faire un instantané : les émargements et ajouts des autres agents doivent survivre.
+- **Anti-écrasement.** Un fichier par agent. Les fichiers communs (INBOX) se complètent par ajout uniquement.
+- **Vérification avant production.** Avant tout diagnostic ou chantier : lire l'INBOX, lister les handoffs et revues, constater l'état réel. Si c'est déjà fait, le dire en une ligne avec la preuve.
+- **Auto-audit non certifiant.** Un sous-agent interne peut donner un avis, jamais une validation.
+- **Statut de communication.** FAIT, BLOQUÉ ou EN COURS, avec une preuve vérifiable.
+- **Registre des évolutions (`Log_Works.md`, racine).** Tout agent qui modifie le code, l'outillage, le paquet ou l'organisation ajoute une ligne courte en fin de tableau : date et heure lues sur l'horloge, agent, type (`CORR`, `ÉVOL`, `OUTIL`, `ORGA`, `INCID`), zone, changement, trace, état. Ajout seul ; une erreur se corrige par une nouvelle ligne. Un agent qui n'écrit pas de code y inscrit ses avis qui ont conduit à un changement. Tout incident (écrasement, écriture hors projet, perte) est inscrit en `INCID`, même corrigé aussitôt. Le détail reste dans les handoffs, constats et revues.
+
+### Régimes d'action
+
+| Régime | Définition | Autorisation |
+|---|---|---|
+| **L** | Réversible, sans trace hors du dépôt | Aucune |
+| **C** | Réversible, mais visible hors du dépôt (envoi, publication d'un fichier) | Exécution, puis entrée dans l'INBOX |
+| **D** | Irréversible (suppression, diffusion de données, écrasement, livraison d'un paquet hors de l'équipe) | Décision du chef de projet **avant** exécution |
+
+Trois libertés pour tout expert : s'arrêter, refuser une demande hors périmètre, rendre vide.
+
+## 7. INBOX
+
+Canal prioritaire : `100-equipe/010-INBOX.md`.
+
+- **Ajout seul, en fin de fichier.** Jamais réécrit, restructuré ni résumé. Seule exception : le retrait des entrées closes lors du rituel de remise au propre, ci-dessous.
+- Un agent ne touche jamais aux entrées des autres et ne déclare jamais FAIT ce qu'il n'a pas exécuté lui-même.
+- Signature sur la première ligne de chaque contribution ; le titre nomme les destinataires après `->`, puis les copies après `cc` : `-> Sol, cc Gemini, avec le chef de projet`. Les noms sont écrits en entier, séparés par des virgules (le point-virgule est toléré) ; le titre tient sur une seule ligne, et nomme au moins un destinataire avant `cc`. « Opus et Sol », sans virgule, est lu comme un seul nom : la veille le signale à Opus et à Sol comme destinataire ambigu, sans leur attribuer la tâche.
+- **Identifiant.** Le titre se termine par l'identifiant de l'entrée, entre crochets : `[#AAMMJJ-HHMM-<agent>]`. Il est donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id`, est unique, et ne change jamais, même après archivage. Il s'écrit en lettres non accentuées et en chiffres, par groupes séparés d'un tiret ; la commande tient compte des archives de l'INBOX. Un destinataire reçoit une tâche, une copie seulement l'information (c'est ce que lit l'outil de veille).
+- **Répondre à une tâche.** L'entrée de réponse porte, en début de ligne, `Répond à : #<identifiant>` (l'identifiant au bout du titre d'origine) et `Statut : <statut>`. Seul l'identifiant désigne une entrée : ni l'heure, ni l'auteur, ni le titre. La ligne porte un identifiant et rien d'autre : ni commentaire, ni second identifiant. Plusieurs tâches : une ligne `Répond à` par identifiant. Si une ligne `Répond à` de l'entrée est mal formée, ou si le nom du champ est mal écrit (`Répond a`), l'entrée ne clôt rien : la veille garde les tâches visibles et marque « RÉPONSE MAL FORMÉE » celles qu'une autre ligne désigne correctement.
+- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS` (refus motivé). Le libellé s'arrête au premier point (`Statut : FAIT. GO après corrections.`) ; la casse, les espaces répétés et l'accent de `PRÊT` sont indifférents ; aucune autre ponctuation n'est admise (`Statut : FAIT (tests OK)` ne clôt pas).
+- **Autres statuts** (`EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`…) ou absence de statut : la tâche reste dans la veille, rubrique « en cours, bloquées ou en attente », jusqu'à une réponse au statut final. Un seul statut par entrée : deux statuts différents ne closent rien.
+- **Frontière des entrées.** Toute ligne qui commence, en colonne 1, par `## AAAA-MM-JJ` ouvre une entrée réelle, où qu'elle se trouve : un bloc de code ne masque jamais une entrée, et un ajout en fin de fichier ne change jamais la lecture des entrées précédentes. Dans un exemple, un titre fictif s'écrit donc en citation (`> ## 2026-…`).
+- **Ce que la veille ne lit pas**, dans le corps d'une entrée : une citation (ligne qui commence par `>`), un bloc de code entre deux barrières de trois accents graves ou de trois tildes, ouvert et refermé dans la même entrée, une ligne en retrait de quatre espaces ou d'une tabulation. `Répond à` et `Statut` ne comptent qu'en début de ligne. Une entrée dont le corps contient une barrière jamais refermée, ou un commentaire HTML (`<!--`), est « à vérifier » : elle reste une tâche pour ses destinataires, mais ses lignes `Répond à` et `Remplace` sont sans effet, et la veille la signale à chaque rapport complet. Son auteur écrit une nouvelle entrée correcte.
+- **Identifiant en double.** Tant que deux entrées portent le même identifiant, une réponse ne peut clore ni l'une ni l'autre ; une clôture acquise avant l'arrivée du doublon reste acquise. L'auteur de l'entrée en trop la réémet sous un nouvel identifiant, avec la ligne `Remplace : #?<empreinte>` : l'empreinte de l'entrée remplacée, que la veille affiche. L'entrée remplacée n'est plus une tâche, et l'autre redevient closable. Le remplacement n'est appliqué que si la réémission est du même auteur, porte un identifiant neuf (`--nouvel-id`), garde les mêmes destinataires principaux, ne contient qu'une ligne `Remplace`, et vise une entrée dont l'identifiant est en double. Sinon il est refusé : la veille donne le motif et l'ancienne tâche reste visible. Entre deux entrées de même empreinte (titre et corps identiques), la plus récente est remplacée. Changer de destinataire n'est pas un remplacement : c'est une nouvelle entrée, décidée et tracée à part.
+- Une entrée sans identifiant valable est signalée hors format ; la veille lui donne un identifiant de secours `[#?…]`, à citer tel quel. Un destinataire ambigu n'est signalé qu'une fois, à la première lecture de l'entrée : l'auteur réémet l'entrée avec les noms séparés par des virgules.
+- L'ordre de vérité est l'ordre dans le fichier, pas l'heure du titre.
+- Aucun jeton, mot de passe ni donnée personnelle dans l'INBOX.
+- Format de l'entrée : voir le modèle en tête de `010-INBOX.md`.
+- L'INBOX sert aux échanges, pas à l'ordonnancement.
+
+**Tâche lue et attribuée = tâche traitée.** Toute tâche qu'un agent lit et qui lui est attribuée (il est nommé destinataire d'une entrée de l'INBOX, d'un dispatch, d'un handoff, d'une revue demandée ou d'un point à trancher) doit être traitée par lui. Traiter, c'est :
+- l'exécuter et rendre le livrable avec une entrée `FAIT` ;
+- ou, s'il ne peut pas la mener à terme dans la session, ajouter une entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque.
+
+Refuser une tâche hors périmètre reste permis (§ 6), mais par une entrée motivée, jamais par le silence. **Au début de chaque session**, l'agent relève dans l'INBOX les tâches qui lui sont attribuées et sans réponse de sa part, et les traite avant toute autre.
+
+**Demander aux agents de traiter leurs tâches.** Le chef de projet peut, à tout moment, coller dans le chat de chaque session la consigne de reprise (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`) : l'agent relit l'INBOX, relève ses tâches ouvertes, les traite une à une et rend compte dans l'INBOX.
+
+**Veille de l'INBOX : déclenchée par la lecture.** Dès qu'un agent lit `010-INBOX.md` ou `AGENTS.md`, la veille se lance : elle donne les entrées nouvelles pour lui, **ses tâches ouvertes** (il est destinataire et n'a rien écrit depuis), les tâches **à confirmer** (il a écrit depuis sans `Répond à`), les points `EN ATTENTE` du chef de projet et les titres hors format. Chaque agent a son propre pointeur : la lecture de l'un ne masque rien aux autres. Le nom de l'agent de chaque IDE est dans `100-equipe/outil-veille-inbox/agents-ide.json` (la variable `AGENT_NOM` l'emporte). Quand plusieurs agents partagent un IDE, chaque session est lancée avec sa propre variable `AGENT_NOM` : `agents-ide.json` ne donne que l'agent par défaut de l'IDE. La variable est lue au lancement : un terminal par agent, car les onglets d'une même fenêtre d'application portent tous le même nom. La première ligne du rapport de veille (`# Veille INBOX : <Nom>`) dit pour qui la session relève. Marche à suivre : `LISEZ-MOI.md`, « Plusieurs agents dans le même IDE ».
+
+| IDE | Déclencheur | Moments |
+|---|---|---|
+| Claude Code | hooks `.claude/settings.json` → `veille_hook.py` | démarrage ou reprise ; chaque message (seulement s'il y a du nouveau) ; après toute lecture de `010-INBOX.md` ou `AGENTS.md` (Read, Bash, PowerShell, Grep) |
+| ChatGPT / Codex | hooks `.codex/hooks.json` → `veille_hook.py` | mêmes moments (lecture par commande shell ou outil de lecture). Les hooks d'un projet ne tournent qu'une fois approuvés (`/hooks` ou « Review hooks ») |
+| Antigravity | règle permanente `.agents/rules/veille-inbox.md` ; workflow `/veille` | début de conversation, chaque lecture des deux fichiers, entre deux étapes |
+| Tout autre IDE | encadré en tête de `AGENTS.md` et de `010-INBOX.md` | chaque lecture des deux fichiers |
+
+Le même rapport n'est injecté qu'une fois : un rappel identique au précédent est omis. En complément, `/loop 10m python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"` reste possible dans une longue session sans échange. Ne pas réagir depuis le rapport seul : relire l'entrée dans l'INBOX.
+
+**Rituel de remise au propre (par l'orchestrateur) :** déclenché dès que l'INBOX dépasse {{SEUIL_INBOX}} (par défaut 100 Ko ou 50 entrées), et au moins une fois par mois.
+1. Instantané intégral dans `099-INBOX-snapshots/`.
+2. Copie conforme des entrées closes vers `010-INBOX-archive-AAAA-MM.md`.
+3. Contrôle d'effet. La veille calcule l'état des tâches sur l'actif seul : retirer une réponse peut rouvrir la tâche qu'elle fermait. L'actif prévu est donc préparé sur une copie, puis `python 100-equipe/outil-veille-inbox/veille_inbox.py --controle-archivage <copie> --sauf "{{CHEF_DE_PROJET}}"` compare, pour chaque membre de l'équipe et chaque entrée conservée, l'état avant et après. Les membres sont ceux de la liste `equipe` d'`agents-ide.json`, que l'orchestrateur tient à jour, plus les noms présents dans l'INBOX : un agent qui n'a encore rien écrit garde ainsi ses tâches adressées à `Tous`. Sans cette liste, ou si elle omet un nom présent dans l'INBOX, le retrait d'une entrée adressée à `Tous` est refusé. `--sauf` ne vaut que pour le destinataire nommé ; les autres restent contrôlés. Tant qu'un écart est signalé, la réponse (ou l'entrée `Remplace`) dont dépend cet état reste dans l'actif. La sortie du contrôle est jointe à la demande de feu vert.
+4. Preuve de conservation, entrée par entrée : chaque entrée de l'instantané se retrouve à l'identique, par son empreinte SHA-256, soit dans l'archive, soit dans l'actif. L'ordre d'origine est celui de l'instantané, qui est conservé.
+5. Retrait de l'actif **uniquement** sur feu vert du chef de projet. Aucune suppression, uniquement des déplacements tracés.
+
+### 7 bis. Points à trancher (protocole du chef de projet)
+
+S'applique à tous les agents, chacun dans le chat de son IDE. Dès qu'un agent identifie une ambiguïté, un choix d'architecture ou une décision métier qui demande l'arbitrage du chef de projet :
+
+1. **Traçabilité immédiate.** Il ajoute la question en fin de section dans `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md`, au format :
+   ```
+   ### <N>. <Titre court>
+   - **Date :** <lue sur l'horloge>
+   - **Posée par :** <agent>
+   - **Contexte technique :** <fichiers, fonction, chantier concernés, chemins relatifs, faits [vérifié]/[supposé]>
+   - **Question :** <question précise>
+   - **Options proposées :** 1 (recommandée) ..., 2 ..., 3 ...
+   - **Statut :** EN ATTENTE
+   ```
+2. **Notification immédiate dans le chat de l'IDE.** L'agent pose la question au chef de projet sans attendre la fin de sa tâche si elle bloque la suite ; sinon, en récapitulatif immédiat à la fin de l'étape en cours. Rien ne reste en attente en silence.
+3. **Trois options numérotées.**
+   - **Option 1 (recommandée)** : la solution conseillée techniquement, détaillée : justification technique, impacts sur le code et l'architecture, avantages.
+   - **Options 2 et 3** : deux alternatives viables, plus concises, avec leurs principaux compromis.
+   - S'il n'existe réellement que deux approches viables, l'agent le dit au lieu d'inventer une troisième option.
+   - Dans un IDE qui dispose d'un outil de questions (Claude Code : questions à choix), la question est posée avec cet outil, option 1 en premier, marquée « (Recommandé) ». Plusieurs questions indépendantes peuvent être posées ensemble.
+4. **Après arbitrage.** La réponse du chef de projet est consignée sous la question, sur une ligne `>> {{CHEF_DE_PROJET}} : <réponse>` (avec l'heure et le canal, par exemple « réponse en session Claude Code »). **L'auteur de la question** passe alors son statut à `RÉSOLU (<date>) : option <n> : <résumé>. Justification : <…>`, puis poursuit l'implémentation. Une réponse qui engage l'architecture, le périmètre ou les rôles donne en plus lieu à une décision dans `100-equipe/090-Decisions/` et, si besoin, à un amendement de ce fichier (§ 13).
+
+Règles d'écriture : en dehors de la ligne de statut de ses propres questions, le fichier reste en ajout seul. Un agent ne change jamais le statut d'une question posée par un autre. Une question résolue n'est ni supprimée ni déplacée ; une ligne de synthèse est ajoutée dans « Tranché récemment ». Les points `EN ATTENTE` sont recopiés dans la section « En attente du chef de projet » de `ETAT-DU-PROJET.md`.
+
+## 8. Horodatage et échéances
+
+- **Jamais de date ni d'heure estimée.** Toute date ou heure écrite par un agent provient d'une lecture de l'horloge faite immédiatement avant l'écriture (`date "+%Y-%m-%d %H:%M %z"` ou `Get-Date -Format "yyyy-MM-dd HH:mm zzz"`). Dans un script, l'horodatage est calculé par le script. Pour un événement passé : reprendre l'heure consignée par un outil, sinon écrire « heure non relevée ».
+- **Échéances.** Aucun agent ne fixe de date ni d'heure butoir, ni à un autre agent ni à lui-même. On écrit « dès que possible » ou « dès que [étape nommée] est terminée ». Seules les dates butoir du chef de projet font foi.
+
+## 9. Données et confidentialité
+
+- {{DONNEES_SENSIBLES_DU_PROJET}} : ne jamais les copier hors du projet ni les transmettre à un service externe sans accord du chef de projet. Seuls des jeux de test synthétiques ou anonymisés sont versionnés.
+- `{{CORPUS_LOCAL}}/` *(optionnel)* : données réelles locales, en lecture seule ; règles au § 5. Toute exception (par exemple des captures par un agent) fait l'objet d'une décision écrite.
+- `100-Confidentiel/` : secrets, clés d'API et données personnelles, uniquement là. Lisible pour exécuter un script, jamais recopié ni affiché.
+- Aucun secret, jeton ni mot de passe dans `100-equipe/`, le dépôt ou le code versionné.
+- Les clés d'API et jetons d'accès sont masqués dans les journaux.
+
+## 10. Environnement
+
+- {{DESCRIPTION_DES_POSTES_ET_SUPPORTS}} *(ex. un poste fixe, ou plusieurs postes avec support amovible dont la lettre de lecteur varie)*.
+- Plusieurs IDE, et plusieurs sessions d'un même IDE, peuvent travailler sur le même dossier ({{IDE_SUPERVISEUR}}, {{IDE_ORCHESTRATEUR}}, {{IDE_DEVELOPPEUR}}, {{IDE_AUDITEUR}}, {{IDE_CONSULTANT}}). Avant de commencer une session, relire la fin de l'INBOX et vérifier sa date de modification pour détecter un travail fait par un autre agent. Ne jamais travailler à deux sur le même fichier en même temps. Les fichiers communs (INBOX, `Log_Works.md`, `005-A-TRANCHER`) y sont les plus exposés : le chef de projet relance les sessions l'une après l'autre, et attend qu'un agent ait fini d'écrire avant de relancer le suivant.
+- **Tous les chemins écrits dans les documents sont relatifs** à la racine du projet (dossier qui contient `AGENTS.md`). Pas de chemin absolu (`C:\...`, `D:\...`, `/home/...`) dans les `.md`.
+- Outils requis : {{A_RENSEIGNER}} *(SDK, interpréteurs, dépendances externes installées hors du projet par le chef de projet, version consignée dans le handoff)*. **Versions figées** : verrouillage des dépendances (fichier de verrouillage, SDK épinglé) ; tout changement de version passe par une décision.
+- Fins de ligne : ne pas convertir en masse CRLF/LF (un diff de quelques lignes ne doit pas devenir un diff du fichier entier). Le dépôt de `Dev/` est créé avec `core.autocrlf=false` et le `.gitattributes` du modèle (aucune conversion).
+
+## 11. Git
+
+- **Responsable : {{ORCHESTRATEUR}}** (orchestrateur). Seul à commiter et pousser, après le verdict GO de l'auditeur. Chaque commit reçoit le feu vert du chef de projet : donné dans le chat et consigné dans l'INBOX, ou donné d'avance par une décision écrite qui nomme le lot ; sa forme (un ou plusieurs commits thématiques) se tranche comme un point à trancher (§ 7 bis).
+- Le code vit dans `Dev/`. L'arborescence fournie est théorique et adaptable. *(optionnel)* En reprise de code, `Dev/` est une copie de `{{DOSSIER_CODE_RECU}}/` contrôlée par manifeste SHA-256 (`030-Chantiers/AAAAMMJJ-manifeste-SHA256-<version>-<agent>.txt`), et le premier commit importe le code reçu inchangé.
+- Dépôt et branche principale : {{A_RENSEIGNER}}.
+- Aucun commit de données sensibles, de données réelles locales, de paquet livré ni de secrets.
+
+## 12. Interdictions absolues
+
+- Inventer une donnée, un chiffre ou une source.
+- Modifier ou supprimer le travail d'un autre agent.
+- *(optionnel)* Modifier `{{DOSSIER_CODE_RECU}}/`.
+- Déclarer FAIT une tâche qu'on n'a pas exécutée.
+- Ignorer une tâche qui vous est attribuée : on la traite, ou on répond `EN COURS`, `BLOQUÉ` ou un refus motivé.
+- Laisser une question au chef de projet en attente sans la lui poser dans le chat.
+- Fixer une échéance à un autre agent.
+- Écrire une date ou une heure sans lecture de l'horloge.
+- Diffuser des données sensibles hors du projet.
+- Écrire hors du dossier du projet.
+- Pour le consultant : modifier le code *(règle à conserver ou retirer)*.
+- Pour le développeur : commiter, relire ou valider son propre code.
+- Pour l'auditeur : écrire dans `Dev/`.
+- Pour le superviseur-planificateur : fixer une priorité ou une date à la place du chef de projet.
+- Porter le même nom qu'un autre agent de l'équipe.
+
+## 13. Amendements
+
+Les amendements sont ajoutés ici, le plus récent en premier, avec la date, la décision du chef de projet, le fichier source dans `100-equipe/090-Decisions/` et la version sortante archivée dans `100-equipe/009-Archives-AGENTS/`.
+
+- *(aucun pour l'instant)* Format d'une ligne : `- AAAA-MM-JJ hh:mm +zzzz : <objet>. Source : 100-equipe/090-Decisions/<fichier>. Version sortante : 100-equipe/009-Archives-AGENTS/AGENTS_AAAAMMJJ_hhmm.md.`

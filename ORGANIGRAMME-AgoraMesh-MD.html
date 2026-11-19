@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AgoraMesh-MD — Organigramme</title>
+<style>
+:root{
+  --fond:#f6f7f9; --carte:#ffffff; --texte:#1c2330; --doux:#5b6678; --trait:#cfd6e0;
+  --accent:#1f5fbf; --chef:#1c2330; --chef-texte:#ffffff; --non:#a23b3b; --oui:#22734a;
+}
+@media (prefers-color-scheme: dark){
+  :root{ --fond:#13171d; --carte:#1c222b; --texte:#e7ebf1; --doux:#9aa6b8; --trait:#374050;
+         --accent:#7fb0ff; --chef:#e7ebf1; --chef-texte:#13171d; --non:#ff9a9a; --oui:#7ed6a5; }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font:15px/1.45 system-ui,"Segoe UI",Arial,sans-serif}
+main{max-width:1080px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:1.5rem;margin:0 0 4px}
+h2{font-size:1.05rem;margin:32px 0 10px}
+.sous{color:var(--doux);margin:0 0 18px}
+.choix{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+.choix button{font:inherit;padding:7px 12px;border-radius:8px;border:1px solid var(--trait);background:var(--carte);color:var(--texte);cursor:pointer}
+.choix button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+.organi{display:flex;flex-direction:column;align-items:center}
+.boite{background:var(--carte);border:1px solid var(--trait);border-radius:10px;padding:12px}
+.boite h3{margin:0 0 2px;font-size:.98rem}
+.boite .qui{color:var(--accent);font-weight:600;font-size:.88rem;margin-bottom:6px}
+.boite p{margin:0;font-size:.86rem;color:var(--doux)}
+.chef{background:var(--chef);color:var(--chef-texte);border-color:var(--chef);text-align:center;min-width:280px}
+.chef .qui,.chef p{color:var(--chef-texte);opacity:.85}
+.fil{width:2px;height:22px;background:var(--trait)}
+.rang{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;width:100%;border-top:2px solid var(--trait);padding-top:14px}
+.ponctuel{border-style:dashed;margin-top:14px;width:100%;text-align:center}
+table{width:100%;border-collapse:collapse;background:var(--carte);border:1px solid var(--trait);border-radius:10px;overflow:hidden;font-size:.88rem}
+th,td{padding:8px 10px;text-align:left;vertical-align:top;border-bottom:1px solid var(--trait)}
+th{font-size:.8rem;color:var(--doux);font-weight:600}
+tr:last-child td{border-bottom:0}
+.non{color:var(--non)} .oui{color:var(--oui)}
+.cycle{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:.86rem}
+.cycle span{background:var(--carte);border:1px solid var(--trait);border-radius:8px;padding:6px 9px}
+.cycle b{color:var(--accent);font-weight:600}
+.cycle i{color:var(--doux);font-style:normal}
+ul{margin:0;padding-left:20px} li{margin:5px 0}
+.tablewrap{overflow-x:auto}
+footer{margin-top:28px;color:var(--doux);font-size:.8rem}
+a{color:var(--accent)}
+.grp{display:contents}
+body[data-eq="p"] .eq-c, body[data-eq="c"] .eq-p{display:none}
+.variante{font-size:.86rem;color:var(--doux);margin:12px 0 0;text-align:center}
+dl{margin:0;display:grid;grid-template-columns:max-content 1fr;gap:6px 14px;font-size:.9rem}
+dt{font-weight:600} dd{margin:0;color:var(--doux)}
+@media (min-width:821px){ body[data-eq="p"] .rang{grid-template-columns:repeat(3,1fr)} }
+@media (max-width:820px){ .rang{grid-template-columns:1fr 1fr} .chef{min-width:0;width:100%} }
+@media (max-width:480px){ dl{grid-template-columns:1fr;gap:2px} dd{margin-bottom:8px} }
+@media (max-width:480px){ .rang{grid-template-columns:1fr} }
+</style>
+</head>
+<body data-eq="p">
+<main>
+<h1>AgoraMesh-MD — Organigramme</h1>
+<p class="sous">Qui fait quoi dans une équipe d'agents IA coordonnée par des fichiers. Trois agents suffisent pour démarrer ; le chef de projet arbitre. Vue d'ensemble du modèle : <a href="AgoraMesh-MD.html">présentation</a>.<br>Version 0.2.0 non livrée : contre-vérification de l'auditeur en cours.</p>
+
+<div class="choix" role="group" aria-label="Composition">
+  <button type="button" data-c="p" aria-pressed="true">Petite équipe · par défaut</button>
+  <button type="button" data-c="1" aria-pressed="false">Équipe complète · développeur dans Claude Code</button>
+  <button type="button" data-c="2" aria-pressed="false">Équipe complète · développeur dans ChatGPT</button>
+</div>
+
+<div class="organi">
+  <div class="boite chef">
+    <h3>Chef de projet</h3>
+    <div class="qui">Vous — exemple : Marcel Durant</div>
+    <p>Priorités, jalons, arbitrage, feu vert avant chaque commit.</p>
+  </div>
+  <div class="fil"></div>
+  <div class="rang">
+    <div class="boite eq-c"><h3>Superviseur-Planificateur</h3><div class="qui" data-r="sup"></div><p>Cadre le besoin, découpe en lots, prépare les points à trancher, tient l'état du projet.</p></div>
+    <div class="boite"><h3>Orchestrateur</h3><div class="qui" data-r="orc"></div><p class="eq-c">Rédige les handoffs, distribue les tâches dans l'INBOX, compile les revues. Seul à commiter.</p><p class="eq-p">Cadre le besoin, découpe en lots, rédige les handoffs, distribue les tâches dans l'INBOX. Seul à commiter.</p></div>
+    <div class="boite"><h3>Développeur</h3><div class="qui" data-r="dev"></div><p>Écrit le code et les tests du lot, selon le handoff.</p></div>
+    <div class="boite"><h3>Auditeur</h3><div class="qui" data-r="aud"></div><p>Relit le code du Développeur, rend un verdict : GO, corrections, NO-GO.</p></div>
+    <div class="boite eq-c"><h3>Consultant</h3><div class="qui">Gemini · Antigravity</div><p>Conseille, relit en dernier ce qui touche l'interface. Optionnel.</p></div>
+  </div>
+  <div class="boite ponctuel"><h3>Agents ponctuels</h3><p>Sur demande, pour une mission ciblée. Travaillent dans leur propre dossier ; dans <code>Dev/</code> seulement sur dispatch tracé.</p></div>
+  <p class="variante eq-p">L'Orchestrateur tient aussi le rôle de Superviseur-Planificateur. Autre exemple : Astra et Terra dans ChatGPT, Sonnet auditeur dans Claude Code. Les trois agents peuvent aussi tourner chez un seul éditeur, un terminal par agent ; l'Auditeur est alors moins indépendant.</p>
+  <p class="variante eq-c">Le Superviseur-Planificateur séparé et le Consultant s'ajoutent à la petite équipe quand le projet le demande.</p>
+</div>
+
+<h2>Qui écrit où</h2>
+<div class="tablewrap">
+<table>
+<tr><th>Rôle</th><th>Écrit dans</th><th>Code (<code>Dev/</code>)</th><th>Git</th><th>Ne fait jamais</th></tr>
+<tr><td>Chef de projet</td><td>Tout ; décisions dans <code>090-Decisions/</code></td><td class="oui">oui</td><td class="oui">oui, en dernier recours</td><td>—</td></tr>
+<tr class="eq-c"><td>Superviseur-Planificateur</td><td><code>000-Cadrage/</code>, <code>ETAT-DU-PROJET.md</code></td><td class="non">lecture</td><td class="non">non</td><td>Fixer une priorité ou une date ; coder</td></tr>
+<tr><td>Orchestrateur</td><td><span class="eq-p"><code>000-Cadrage/</code>, <code>ETAT-DU-PROJET.md</code>, </span><code>030-Handoffs/</code>, <code>050-Consignes/</code>, <code>090-Decisions/</code>, archivage de l'INBOX</td><td class="non">lecture</td><td class="oui">commit et push, seul</td><td>Écrire le code ; commiter sans GO ni feu vert<span class="eq-p"> ; fixer une priorité ou une date</span></td></tr>
+<tr><td>Développeur</td><td><code>Dev/</code>, <code>030-Chantiers/</code> ; intègre dans <code>Dev/</code> le code des agents ponctuels</td><td class="oui">écriture</td><td class="non">non</td><td>Commiter ; relire son propre code</td></tr>
+<tr><td>Auditeur</td><td><code>040-Revues/</code></td><td class="non">lecture</td><td class="non">non</td><td>Écrire dans <code>Dev/</code> ; coder le lot qu'il relit</td></tr>
+<tr class="eq-c"><td>Consultant</td><td><code>040-Revues/</code>, <code>020-Audits/</code></td><td class="non">lecture</td><td class="non">non</td><td>Modifier le code</td></tr>
+<tr><td>Agents ponctuels</td><td><code>030-Chantiers/&lt;agent&gt;/</code></td><td>sur dispatch tracé seulement</td><td class="non">non</td><td>Écrire dans <code>Dev/</code> sans dispatch</td></tr>
+</table>
+</div>
+<p class="sous" style="margin-top:8px">Tous ajoutent en fin de <code>010-INBOX.md</code>, <code>005-A-TRANCHER</code> et <code>Log_Works.md</code>.</p>
+
+<h2>Cycle d'un lot</h2>
+<div class="cycle">
+  <span><b>Besoin</b> <i>Chef de projet</i></span>→
+  <span><b>Lots</b> <i class="eq-c">Superviseur</i><i class="eq-p">Orchestrateur</i></span>→
+  <span><b>Handoff</b> <i>Orchestrateur</i></span>→
+  <span><b>Code</b> <i>Développeur</i></span>→
+  <span><b>Revue</b> <i>Auditeur, sollicité par le Développeur</i></span>→
+  <span><b>Corrections</b> <i>Développeur</i></span>→
+  <span><b>Levée des réserves</b> <i>le même Auditeur</i></span>→
+  <div class="grp eq-c"><span><b>Relecture finale</b> <i>Consultant, si interface</i></span>→</div>
+  <span><b>Feu vert</b> <i>Chef de projet</i></span>→
+  <span><b>Commit et clôture</b> <i>Orchestrateur</i></span>→
+  <span><b>État du projet</b> <i class="eq-c">Superviseur</i><i class="eq-p">Orchestrateur</i></span>
+</div>
+<p class="sous" style="margin-top:8px">Demande de revue, corrections et levée des réserves s'échangent directement entre le Développeur et l'Auditeur, dans l'INBOX, avec l'Orchestrateur en copie. Un GO revient à l'Orchestrateur.</p>
+
+<h2>Règles</h2>
+<ul>
+  <li><b>Un nom unique par agent.</b> La veille reconnaît les agents par leur nom, écrit en entier : « Sol » n'est pas « Sol Nord ».</li>
+  <li><b>Une session = un agent.</b> Plusieurs agents dans un même IDE : un terminal par agent, chacun lancé avec son propre <code>AGENT_NOM</code>.</li>
+  <li><b>L'Auditeur est indépendant du Développeur</b> : autre session, et de préférence autre éditeur.</li>
+  <li><b>Feu vert de commit :</b> donné par le chef de projet dans le chat et consigné dans l'INBOX, ou d'avance par une décision écrite qui nomme le lot.</li>
+  <li><b>Une tâche reste visible</b> tant que la réponse n'a pas un statut final (FAIT, LOT CLOS, PRÊT POUR LA REVUE, REFUS) : EN COURS, BLOQUÉ ou EN ATTENTE ne la ferment pas.</li>
+  <li><b>Un IDE n'en réveille pas un autre.</b> Le chef de projet relance chaque session.</li>
+  <li><b>Petite équipe, par défaut :</b> l'Orchestrateur tient aussi le rôle de Superviseur-Planificateur et émarge sur une seule ligne. Orchestrateur, Développeur et Auditeur sont toujours trois agents distincts.</li>
+  <li><b>Développeur et Auditeur s'écrivent directement</b> dans l'INBOX, Orchestrateur en copie. L'Orchestrateur garde le dispatch, le périmètre et le commit.</li>
+</ul>
+
+<h2>Vocabulaire</h2>
+<dl>
+  <dt>INBOX</dt><dd>Le fichier <code>010-INBOX.md</code> : seul canal d'échange de l'équipe, complété par ajout seulement.</dd>
+  <dt>Lot</dt><dd>Un morceau court d'un chantier, relu séparément.</dd>
+  <dt>Handoff</dt><dd>Fiche de passage de relais : quoi faire, sur quels fichiers, avec quelles contraintes.</dd>
+  <dt>Dispatch</dt><dd>Entrée de l'INBOX par laquelle l'Orchestrateur attribue un travail.</dd>
+  <dt>Veille</dt><dd>Outil qui rappelle à chaque agent ses tâches ouvertes et les nouveautés de l'INBOX.</dd>
+  <dt><code>AGENT_NOM</code></dt><dd>Variable donnée à une session pour dire quel agent elle est.</dd>
+</dl>
+
+<footer>AgoraMesh-MD 0.2.0 · règles complètes dans <code>AGENTS.md</code> § 4 et la charte § 3.</footer>
+</main>
+<script>
+const compo = {
+  p:{orc:"Fable · Claude Code", dev:"Opus · Claude Code", aud:"Sol · ChatGPT"},
+  1:{sup:"Fable · Claude Code", orc:"Sonnet · Claude Code", dev:"Opus · Claude Code", aud:"Sol · ChatGPT"},
+  2:{sup:"Astra · ChatGPT",     orc:"Sol · ChatGPT",        dev:"Terra · ChatGPT",   aud:"Sonnet · Claude Code"}
+};
+function afficher(c){
+  document.body.dataset.eq = c === "p" ? "p" : "c";
+  document.querySelectorAll("[data-r]").forEach(e => e.textContent = compo[c][e.dataset.r] || "");
+  document.querySelectorAll(".choix button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === String(c)));
+}
+document.querySelectorAll(".choix button").forEach(b => b.addEventListener("click", () => afficher(b.dataset.c)));
+afficher("p");
+</script>
+</body>
+</html>

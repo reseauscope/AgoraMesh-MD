@@ -1,0 +1,45 @@
+{
+  "description": "Veille de l'INBOX (AGENTS.md § 7) : au démarrage, à chaque message, et après toute lecture de 010-INBOX.md ou AGENTS.md. À approuver une fois avec /hooks (CLI) ou « Review hooks » (application). La commande cherche veille_hook.py depuis le dossier courant en remontant vers la racine : elle marche depuis un sous-dossier du projet et se tait (code 0) si l'outil est absent.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','demarrage'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "commandWindows": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','demarrage'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "timeout": 15,
+            "statusMessage": "Veille INBOX"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','message'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "commandWindows": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','message'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "timeout": 15,
+            "statusMessage": "Veille INBOX"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|.*[Rr]ead.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','lecture'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "commandWindows": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','lecture'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
