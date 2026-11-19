@@ -34,12 +34,17 @@ Une entrée dont le corps contient une barrière jamais refermée, ou un comment
 (« <!-- », « --> »), est « à vérifier » : elle reste une tâche pour ses destinataires,
 mais ses lignes « Répond à » et « Remplace » ne closent ni ne remplacent rien. Elle est
 signalée à chaque rapport complet ; son auteur écrit une nouvelle entrée correcte.
+Il en va de même des entrées situées entre une entrée qui laisse un bloc ou un commentaire
+ouvert et la suivante dans le même cas : un exemple mal écrit peut s'étendre sur plusieurs
+titres. Cette règle peut faire réapparaître une tâche, jamais en faire disparaître une.
 
 Titre d'une entrée, sur une seule ligne :
   ## AAAA-MM-JJ HH:MM - <Auteur> (<rôle>) -> <Destinataires>[, cc <Copies>][, avec le chef de projet] : TITRE [#identifiant]
 - Destinataires (avant « cc »), séparés par des virgules (le point-virgule est toléré) :
   chacun reçoit une tâche.
-- Copies (après « cc ») : information seule, aucune tâche.
+- Copies (après « cc ») : information seule, aucune tâche. « cc » n'ouvre les copies que s'il
+  suit une virgule, un point-virgule ou un espace : « Sol-cc-Nord » est un nom.
+- L'auteur d'une entrée n'en reçoit pas la tâche, même s'il se nomme ou écrit à « Tous ».
 - « Tous », « équipe », « all » et leurs variantes (TOUS) : tâche pour chaque agent.
 - Les noms sont comparés en entier, sans tenir compte de la casse : « Sol » n'est pas
   « Sol Nord ». « Opus et Sol » est un seul nom : la veille le signale à Opus et à Sol
@@ -87,9 +92,11 @@ Archivage. L'état des tâches est calculé sur l'actif seul. Retirer une répon
 rouvrir la tâche qu'elle fermait. Avant tout retrait, « --controle-archivage » compare,
 pour chaque membre de l'équipe et chaque entrée conservée, l'état avant et après : toute
 réponse dont dépend l'état d'une entrée conservée reste dans l'actif. Les membres sont
-ceux de la liste « equipe » d'agents-ide.json, plus tous les noms présents dans l'INBOX.
-Sans cette liste, ou si elle omet un nom présent dans l'INBOX, le retrait d'une entrée
-adressée à « Tous » est refusé. Le contrôle porte sur l'état des tâches ; la conservation
+ceux de la liste « equipe » d'agents-ide.json, plus tous les noms présents dans l'INBOX
+(auteurs, destinataires, copies). Sans cette liste, si elle contient une valeur qui ne nomme
+personne, ou si elle omet un nom présent dans l'INBOX, le retrait d'une entrée adressée à
+« Tous » est refusé. Un agent absent à la fois de la liste et de l'INBOX reste invisible du
+contrôle : tenir la liste à jour est une obligation de l'orchestrateur. Le contrôle porte sur l'état des tâches ; la conservation
 des entrées, octet pour octet, se prouve à part (AGENTS.md § 7).
 """
 import argparse
@@ -123,6 +130,8 @@ REMPLACE = re.compile(CHAMP.format(nom="Remplace"), re.I)
 REF_ENTIERE = re.compile(rf"^[ \t]*#({ID}|{SECOURS})[ \t]*$", ASCII_SANS_CASSE)  # un identifiant, rien d'autre
 EMPREINTE_ENTIERE = re.compile(rf"^[ \t]*#({SECOURS})[ \t]*$", ASCII_SANS_CASSE)
 BARRIERE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# « cc » ouvre le champ des copies seulement s'il est un mot à part : « Sol-cc-Nord » est un nom.
+COPIE = re.compile(r"(?:^\s*|\s*[,;]\s*|\s+)cc(?:\s*:\s*|\s+|\s*$)", re.I)
 INVISIBLES = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
 MAX_NOUVELLES = 15
 MAX_A_CONFIRMER = 5
@@ -136,6 +145,7 @@ MAL_FORMEE = "RÉPONSE MAL FORMÉE, À VÉRIFIER"
 A_VERIFIER = "ENTRÉE DE RÉPONSE À VÉRIFIER"
 BARRIERE_OUVERTE = "barrière de bloc de code jamais refermée dans l'entrée"
 COMMENTAIRE_HTML = "commentaire HTML"
+ENTRE_DEUX = "située entre deux entrées qui laissent un bloc de code ou un commentaire ouvert : exemple possible"
 
 
 def empreinte(octets: bytes) -> str:
@@ -202,6 +212,15 @@ def equipe_declaree() -> list[str]:
     return [n.strip() for n in noms if isinstance(n, str) and n.strip() and "{{" not in n and not nom_reserve(n)]
 
 
+def equipe_non_resolue() -> list[str]:
+    """Valeurs de la liste « equipe » qui ne nomment personne : champ {{...}} non renseigné, nom
+    réservé, valeur vide ou qui n'est pas un texte. Tant qu'il en reste, la liste est incomplète."""
+    noms = _table_ide().get("equipe", [])
+    if not isinstance(noms, list):
+        return ["« equipe » n'est pas une liste"]
+    return [str(n) for n in noms if not isinstance(n, str) or not n.strip() or "{{" in n or nom_reserve(n)]
+
+
 def _ligne(brute: str) -> str:
     """Ligne comparable : NFC, sans retour chariot ; les espaces insécables (devant « : » en
     typographie française) sont lus comme des espaces."""
@@ -214,14 +233,16 @@ def _plat(ligne: str) -> str:
     return sans.lower()
 
 
-def _corps_actif(lignes: list[str]) -> tuple[list[str], list[str]]:
-    """(lignes lues, motifs « à vérifier ») du corps d'une entrée. Ne sont pas lues : les
+def _corps_actif(lignes: list[str]) -> tuple[list[str], list[str], bool]:
+    """(lignes lues, motifs « à vérifier », ouvert) du corps d'une entrée. `ouvert` : le corps
+    laisse une barrière sans fermeture, ou un commentaire HTML déséquilibré. Ne sont pas lues : les
     citations, les lignes en retrait de quatre espaces ou d'une tabulation, et les blocs de
     code ouverts et refermés dans ce corps. Une barrière sans fermeture dans le corps
     n'ouvre pas de bloc. Motifs : barrière jamais refermée, commentaire HTML."""
     actives: list[str] = []
     motifs: list[str] = []
     n, i = len(lignes), 0
+    ouvertures = fermetures = 0
     while i < n:
         l = lignes[i]
         m = BARRIERE.match(l)
@@ -238,9 +259,11 @@ def _corps_actif(lignes: list[str]) -> tuple[list[str], list[str]]:
         if not (re.match(r"^ {0,3}>", l) or (re.match(r"^( {4}|\t)", l) and l.strip())):
             if "<!--" in l or "-->" in l:
                 motifs.append(COMMENTAIRE_HTML)
+                ouvertures += l.count("<!--")
+                fermetures += l.count("-->")
             actives.append(l)
         i += 1
-    return actives, list(dict.fromkeys(motifs))
+    return actives, list(dict.fromkeys(motifs)), BARRIERE_OUVERTE in motifs or ouvertures != fermetures
 
 
 def entrees(texte: str) -> list[dict]:
@@ -259,10 +282,8 @@ def entrees(texte: str) -> list[dict]:
             m = re.match(r"^(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)(?: [+-]\d{2}:?\d{2})?\s*-\s*(.*)$", gauche.strip())
             horo, auteur = (m.group(1), m.group(2).strip()) if m else (titre[:16], gauche.strip())
             droite = re.sub(r",?\s*avec le chef de projet", "", droite, flags=re.I)
-            if re.search(r"\bcc\b", droite, flags=re.I):
-                dest, cc = re.split(r",?\s*\bcc\b\s*:?", droite, maxsplit=1, flags=re.I)
-            else:
-                dest, cc = droite, ""
+            coupe = COPIE.search(droite)
+            dest, cc = (droite[:coupe.start()], droite[coupe.end():]) if coupe else (droite, "")
             ident = ID_TITRE.search(titre)
             res.append({
                 "id": ident.group(1).lower() if ident else "", "explicite": bool(ident),
@@ -275,7 +296,7 @@ def entrees(texte: str) -> list[dict]:
         position += len(brute) + 1
     for e in res:
         brut = e.pop("brut")
-        actives, e["a_verifier"] = _corps_actif(brut)
+        actives, e["a_verifier"], e["ouvre"] = _corps_actif(brut)
         e["corps"] = "\n".join(actives)
         # Empreinte : titre et corps, sans les lignes vides ni le séparateur « --- » de la fin,
         # pour qu'un séparateur ajouté ensuite par l'entrée suivante ne la change pas.
@@ -285,6 +306,12 @@ def entrees(texte: str) -> list[dict]:
         e["marque"] = "?" + hashlib.sha256(contenu.encode("utf-8")).hexdigest()[:8]
         if not e["explicite"]:
             e["id"] = e["marque"]
+    # Un exemple mal écrit peut s'étendre sur plusieurs titres : entre une entrée qui laisse un
+    # bloc ou un commentaire ouvert et la suivante dans le même cas, rien ne clôt ni ne remplace.
+    ouvrantes = [k for k, e in enumerate(res) if e["ouvre"]]
+    for i, j in zip(ouvrantes[0::2], ouvrantes[1::2]):
+        for k in range(i + 1, j):
+            res[k]["a_verifier"] = res[k]["a_verifier"] + [ENTRE_DEUX]
     return res
 
 
@@ -370,7 +397,7 @@ def _remplacements(corps: str) -> tuple[list[str], bool]:
             res.append(ref.group(1).lower())
         else:
             mal = True
-    return list(dict.fromkeys(res)), mal
+    return res, mal        # sans dédoublonnage : deux lignes, même identiques, sont deux lignes
 
 
 def _statut(corps: str) -> tuple[bool, str]:
@@ -511,11 +538,12 @@ def etats(liste: list[dict], agent: str) -> dict[int, str]:
 
 
 def agents_connus(liste: list[dict]) -> list[str]:
-    """Noms (en minuscules) de tous les auteurs et destinataires de l'INBOX, hors noms réservés."""
+    """Noms (en minuscules) de tous les auteurs, destinataires et copies de l'INBOX, hors noms réservés."""
     noms = set()
     for e in liste:
         noms.add(e["auteur_nom"])
         noms.update(_noms(e["dest"]))
+        noms.update(_noms(e["cc"]))
     return sorted(n for n in noms if n and n not in NOMS_RESERVES)
 
 
@@ -529,14 +557,16 @@ def remplacements_refuses(liste: list[dict]) -> list[tuple[int, str]]:
     return [(k, f"{_affiche(liste[k])} : {motif}") for k, motif in _retraits(liste)[1]]
 
 
-def controle_archivage(avant: str, apres: str, sauf: tuple[str, ...] = (), equipe: tuple[str, ...] = ()) -> list[str]:
+def controle_archivage(avant: str, apres: str, sauf: tuple[str, ...] = (), equipe: tuple[str, ...] = (),
+                       non_resolus: tuple[str, ...] = ()) -> list[str]:
     """Écarts entre l'INBOX actuelle (avant) et l'actif prévu après archivage (apres).
     Liste vide : le retrait ne change l'état d'aucune tâche, pour aucun membre de l'équipe.
     Les membres sont ceux de `equipe`, plus tous les noms présents dans l'INBOX.
     Sont signalés : une entrée de l'actif prévu absente, modifiée ou déplacée ; une entrée
     retirée qui est encore une tâche non close pour un membre ; une entrée conservée dont
     l'état change pour un membre ; le retrait d'une entrée adressée à « Tous » quand la
-    liste de l'équipe est absente, ou omet un nom présent dans l'INBOX.
+    liste de l'équipe est absente, contient une valeur non résolue (`non_resolus`), ou omet un
+    nom présent dans l'INBOX (auteur, destinataire ou copie).
     `sauf` : destinataires qui ne répondent pas dans l'INBOX (le chef de projet). Le retrait
     d'une entrée qui leur est adressée n'est pas signalé pour eux ; les autres destinataires
     restent contrôlés."""
@@ -562,7 +592,10 @@ def controle_archivage(avant: str, apres: str, sauf: tuple[str, ...] = (), equip
         if not declares:
             ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe est absente "
                           "(agents-ide.json, « equipe ») : " + " ; ".join(_affiche(e) for e in collectives))
-        elif oublies:
+        elif non_resolus:
+            ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe contient des valeurs "
+                          f"qui ne nomment personne ({', '.join(non_resolus)}) : renseigner « equipe » dans agents-ide.json.")
+        if declares and oublies:
             ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe omet des noms présents "
                           f"dans l'INBOX ({', '.join(oublies)}) : compléter « equipe » dans agents-ide.json, ou les nommer dans --sauf.")
     for agent in sorted(presents | declares):
@@ -608,9 +641,10 @@ def nouvel_id(agent: str, texte: str, maintenant: datetime | None = None, autres
 
 
 def textes_des_archives() -> list[str]:
-    """Contenu de chaque archive de l'INBOX (010-INBOX-archive-*.md). Lève OSError si l'une
-    d'elles est illisible : l'unicité d'un nouvel identifiant ne serait plus garantie."""
-    return [f.read_text(encoding="utf-8", errors="replace") for f in sorted(INBOX.parent.glob("010-INBOX-archive-*.md"))]
+    """Contenu de chaque archive de l'INBOX (010-INBOX-archive-*.md). Lève OSError ou ValueError
+    si l'une d'elles est illisible ou n'est pas de l'UTF-8 valide : l'unicité d'un nouvel
+    identifiant ne serait plus garantie."""
+    return [f.read_bytes().decode("utf-8") for f in sorted(INBOX.parent.glob("010-INBOX-archive-*.md"))]
 
 
 def taches(texte: str, agent: str) -> tuple[list[str], list[str]]:
@@ -677,7 +711,7 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
         taille = -1
     prefixe_ok = not vu or (len(vu) == 2 and 0 <= taille <= len(octets) and empreinte(octets[:taille]) == vu[1])
     # Sont nouvelles les entrées qui commencent après la partie déjà lue. Le découpage ne dépend
-    # que des titres : un ajout en fin de fichier ne change jamais les entrées déjà lues.
+    # que des titres : l'ajout d'une nouvelle entrée ne change jamais le découpage des précédentes.
     liste = entrees(texte)
     deja_lu = len(octets[:taille].decode("utf-8", errors="replace")) if (prefixe_ok and taille >= 0) else 0
     rang_nouvelles = [k for k, e in enumerate(liste) if e["debut"] >= deja_lu]
@@ -756,7 +790,8 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     douteuses = entrees_a_verifier(liste)
     if douteuses:
         lignes += ["", f"## Entrées à vérifier dans l'INBOX : {len(douteuses)}",
-                   "Leur corps contient une barrière de bloc de code jamais refermée, ou un commentaire HTML. Elles restent "
+                   "Leur corps contient une barrière de bloc de code jamais refermée ou un commentaire HTML, ou elles se "
+                   "trouvent entre deux entrées qui en laissent un ouvert. Elles restent "
                    "des tâches pour leurs destinataires, mais leurs lignes « Répond à » et « Remplace » sont sans effet. "
                    "Leur auteur écrit une nouvelle entrée correcte. Dans un exemple, un titre daté s'écrit en citation "
                    "(« > ## 2026-… ») : en colonne 1, il ouvre une entrée réelle.", ""]
@@ -801,7 +836,8 @@ def main() -> int:
             print(f"Lecture impossible : {erreur}", file=sys.stderr)
             return 2
         equipe = equipe_declaree()
-        ecarts = controle_archivage(avant, apres, tuple(n for n in args.sauf.split(",") if n.strip()), tuple(equipe))
+        ecarts = controle_archivage(avant, apres, tuple(n for n in args.sauf.split(",") if n.strip()), tuple(equipe),
+                                    tuple(equipe_non_resolue()))
         print("Équipe contrôlée (agents-ide.json, « equipe ») : " + (", ".join(equipe) if equipe else "non déclarée")
               + " ; plus les noms présents dans l'INBOX.")
         if not ecarts:
@@ -817,9 +853,9 @@ def main() -> int:
             print("Agent inconnu : --nouvel-id demande --agent \"<Nom>\" (ou AGENT_NOM).", file=sys.stderr)
             return 2
         try:
-            texte = INBOX.read_text(encoding="utf-8", errors="replace") if INBOX.exists() else ""
+            texte = INBOX.read_bytes().decode("utf-8") if INBOX.exists() else ""
             archives = textes_des_archives()
-        except OSError as erreur:
+        except (OSError, ValueError) as erreur:
             print(f"Lecture impossible, identifiant non garanti unique : {erreur}", file=sys.stderr)
             return 2
         print(f"[#{nouvel_id(agent, texte, autres=tuple(archives))}]")

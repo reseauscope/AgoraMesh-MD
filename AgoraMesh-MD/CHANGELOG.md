@@ -92,6 +92,16 @@ Contre-vérification 5 de Codex du 2026-11-19 (NO-GO : `CONTRE-VERIFICATION-5-0.
 - Aussi : nom de champ approchant (`Répond a`, caractère invisible) traité comme une ligne mal formée ; identifiants limités à l'ASCII ; archives lues une à une par `--nouvel-id` ; exemples de verdict dans le message de reprise de l'auditeur.
 - `tests_veille.py` : 257 cas (253 sans la présentation à côté du modèle).
 
+Contre-vérification 6 de Codex du 2026-11-19 (NO-GO : `CONTRE-VERIFICATION-6-0.2.0-par-Codex-20261119.md`). Les trois réserves de la contre-vérification 5 sont levées ; six constats traités, sans fonction nouvelle :
+- **Réponse fictive entre deux titres d'exemple (C-01)** : les entrées situées entre deux entrées qui laissent un bloc de code ou un commentaire HTML ouvert sont « à vérifier » et ne closent ni ne remplacent rien. La règle peut faire réapparaître une tâche, jamais en faire disparaître une.
+- **Agent seulement en copie (C-02)** : les noms en copie comptent parmi les personnes contrôlées avant archivage.
+- **Nom contenant « -cc- » (C-04)** : `cc` n'ouvre les copies qu'après une virgule, un point-virgule ou un espace.
+- **Liste d'équipe partiellement renseignée (C-03)** : un champ `{{...}}` ou un nom réservé dans `equipe` fait refuser le retrait d'une entrée collective.
+- **Deux lignes `Remplace` identiques (C-05)** : refusées comme deux lignes.
+- **Archive indécodable (C-06)** : `--nouvel-id` échoue (code 2) si l'INBOX ou une archive n'est pas de l'UTF-8 valide.
+- Documents : l'auteur d'une entrée n'en reçoit pas la tâche ; stabilité du découpage formulée pour « l'ajout d'une nouvelle entrée » ; notice de l'INBOX corrigée.
+- `tests_veille.py` : 290 cas (286 sans la présentation à côté du modèle).
+
 ## [0.1.2] : 2026-11-19
 
 Livrée le 2026-11-19 à 10:45 +0100, sur décision du chef de projet, **sans relecture croisée** : changements de documentation et de rangement seulement, aucun code modifié. Archive `AgoraMesh-MD_0.1.2.zip`, empreinte dans `AgoraMesh-MD_0.1.2.zip.sha256`.

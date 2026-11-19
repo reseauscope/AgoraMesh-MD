@@ -38,7 +38,7 @@ Statut : <ÉTAT EN CAPITALES>. <réserves>.
 ---
 ```
 
-Statuts usuels : `LOT CLOS`, `PRÊT POUR LA REVUE`, `FAIT`, `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`. **Statuts finaux**, les seuls qui closent une tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` ou `REFUS`. Le libellé s'arrête au premier point (`Statut : FAIT. GO après corrections.`) ; aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas) ; un seul statut par entrée, en début de ligne. La ligne `Répond à` ne figure que si l'entrée répond à une tâche ; elle porte l'identifiant et rien d'autre. Règle complète (tolérances, exemples et blocs de code jamais lus, identifiants en double, destinataires ambigus) : `AGENTS.md` § 7.
+Statuts usuels : `LOT CLOS`, `PRÊT POUR LA REVUE`, `FAIT`, `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`. **Statuts finaux**, les seuls qui closent une tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` ou `REFUS`. Le libellé s'arrête au premier point (`Statut : FAIT. GO après corrections.`) ; aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas) ; un seul statut par entrée, en début de ligne. La ligne `Répond à` ne figure que si l'entrée répond à une tâche ; elle porte l'identifiant et rien d'autre. Règle complète (tolérances, exemples, blocs de code, identifiants en double, destinataires ambigus) : `AGENTS.md` § 7.
 
 > **Destinataires et tâches**
 > - Le titre nomme les destinataires après `->` (noms d'agents écrits en entier et séparés par des virgules, jamais par « et », ou `Tous`), puis les copies après `cc`. Un destinataire reçoit une tâche ; une copie, l'information seule. L'outil de veille s'en sert pour relever les tâches ouvertes de chacun.

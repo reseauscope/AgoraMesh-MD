@@ -167,6 +167,21 @@ cas("réponse dont le corps contient une barrière orpheline : ne clôt rien",
 cas("puis réponse correcte : close",
     J("A", "j1") + R("09:05", "", corps="Répond à : #j1\nStatut : FAIT\n```") + R("09:10", "j1"), "Codex")
 note(v.entrees_a_verifier(v.entrees(J("A", "j1", corps="```\nprint(1)\n```"))) == [], "bloc de code ordinaire : rien à vérifier")
+# Réponse fictive entre deux titres d'exemple (bloc ou commentaire ouvert dans une entrée, refermé dans une autre)
+for nom, ouvre, ferme in (("tildes", "~~~", "~~~"), ("accents graves", "```", "```"), ("commentaire HTML", "<!--", "-->")):
+    entre = ("## 2026-11-19 09:00 - Jean (agent) -> Codex : Lot [#a]\nExemple :\n" + ouvre + "\n"
+             "## 2026-11-19 09:01 - Codex (agent) -> Marc : Exemple [#f]\nRépond à : #a\nStatut : FAIT\n"
+             "## 2026-11-19 09:02 - Marc (agent) -> Jean : Suite [#g]\n" + ferme + "\n")
+    cas(f"réponse fictive entre deux titres d'exemple, {nom} : la vraie tâche reste visible", entre, "Codex", [], [],
+        ["Codex : Lot [#a] [ENTRÉE DE RÉPONSE À VÉRIFIER]"])
+    note(len(v.entrees_a_verifier(v.entrees(entre))) == 3, f"réponse fictive entre deux titres, {nom} : les trois entrées sont signalées")
+    cas(f"puis vraie réponse après la fermeture, {nom} : close",
+        entre + E("09:10", "Codex (agent)", "Jean", "RÉPONSE", "Répond à : #a\nStatut : FAIT", "h"), "Codex")
+seul = J("A", "j1", corps="~~~") + R("09:05", "j1")
+cas("une seule entrée laisse un bloc ouvert : les réponses suivantes agissent normalement", seul, "Codex")
+note(len(v.entrees_a_verifier(v.entrees(seul))) == 1, "une seule entrée laisse un bloc ouvert : elle seule est signalée")
+cas("commentaire HTML complet sur une ligne, dans une entrée antérieure : pas de suspension des suivantes",
+    J("A", "j1", corps="<!-- note -->") + J("B", "j2", heure="09:01", corps="~~~") + R("09:05", "j1|j2"), "Codex")
 # Commentaire HTML : signalé, sans effet de tâche
 html_faux = J("A", "j1", corps="<!--\n" + FAUX + "\nRépond à : #j1\nStatut : FAIT\n-->")
 cas("commentaire HTML autour d'un faux titre : la demande n'est pas close", html_faux, "Codex", [], [],
@@ -229,6 +244,13 @@ note(v.controle_archivage(clos, reste, ("Chef",), EQUIPE) == [], "archivage d'un
      str(v.controle_archivage(clos, reste, ("Chef",), EQUIPE)))
 note(any("omet des noms" in x for x in v.controle_archivage(clos, reste, ("Chef",), ("Orch", "Sol"))),
      "archivage d'une entrée « Tous » : liste d'équipe incomplète (Dev écrit dans l'INBOX), refusé")
+avis = E("09:00", "Orch (orchestrateur)", "Chef, cc Sol", "INFORMATION", ident="t6")
+copie = v.controle_archivage(avis + tous, avis, ("Chef",), ("Orch",))
+note(any(x.startswith("Pour sol : entrée retirée alors qu'elle est « à traiter »") for x in copie) and any("omet des noms" in x for x in copie),
+     "archivage d'une entrée « Tous » : Sol, seulement en copie ailleurs et absent de la liste, garde sa tâche", str(copie))
+for nom, valeurs in (("un champ non renseigné", ("{{SOL}}",)), ("un nom réservé", ("cc",))):
+    note(any("ne nomment personne" in x for x in v.controle_archivage(tous, "", ("Chef",), ("Orch",), valeurs)),
+         f"archivage d'une entrée « Tous » : liste d'équipe avec {nom}, refusé")
 deux = E("09:00", "Orch (orchestrateur)", "Chef, Alice", "POINT", ident="t5")
 note(any(x.startswith("Pour alice :") for x in v.controle_archivage(deux, "", ("Chef",), EQUIPE)),
      "archivage : « sauf » ne dispense pas de contrôler les autres destinataires")
@@ -279,6 +301,7 @@ for nom, reemission, motif in (
         ("sous l'identifiant déjà en double", J("B", "d1", corps=f"Remplace : #{M2}"), "déjà utilisé"),
         ("sans identifiant", J("B", None, corps=f"Remplace : #{M2}"), "pas d'identifiant valable"),
         ("avec deux lignes « Remplace »", J("B", "d2", corps=f"Remplace : #{M1}\nRemplace : #{M2}"), "une seule ligne"),
+        ("avec deux lignes « Remplace » identiques", J("B", "d2", corps=f"Remplace : #{M2}\nRemplace : #{M2}"), "une seule ligne"),
         ("avec une empreinte mal écrite", J("B", "d2", corps=f"Remplace : #{M2} (la seconde)"), "une seule ligne"),
         ("avec une empreinte inconnue", J("B", "d2", corps="Remplace : #?12345678"), "empreinte inconnue"),
         ("dans une entrée à vérifier", J("B", "d2", corps=f"Remplace : #{M2}\n~~~"), "entrée à vérifier")):
@@ -359,6 +382,16 @@ note(v.nouvel_id("Sol", actif_ouvert, quand, (archive,)) == "261119-0900-sol-2",
      "nouvel identifiant : archive lue à part, une barrière ouverte dans l'actif n'y masque rien")
 hors = J("A", "x_y")
 note(not v.entrees(hors)[0]["explicite"] and len(v.titres_mal_formes(hors)) == 1, "identifiant hors grammaire « x_y » : hors format, secours")
+# « cc » au milieu d'un nom n'est pas un séparateur
+for dest, pour, copies in (("Sol-cc-Nord", "Sol-cc-Nord", []), ("Sol-cc-Nord, cc Luc", "Sol-cc-Nord", ["luc"]),
+                           ("Sol, cc Sol-cc-Nord", "Sol", ["sol-cc-nord"]), ("Sol cc Luc", "Sol", ["luc"]),
+                           ("Sol; cc: Luc, Marc", "Sol", ["luc", "marc"]), ("Occ, Accc", "Accc", [])):
+    lot = E("09:00", "Orch (agent)", dest, "LOT", ident="n9")
+    cas(f"« -> {dest} » : tâche pour « {pour} », au nom exact", lot, pour, [f"{dest} : LOT [#n9]"])
+    note(v._noms(v.entrees(lot)[0]["cc"]) == copies, f"« -> {dest} » : copies {copies}", str(v._noms(v.entrees(lot)[0]["cc"])))
+cas("« -> Sol-cc-Nord » : aucune tâche pour un agent « Sol »", E("09:00", "Orch (agent)", "Sol-cc-Nord", "LOT", ident="n9"), "Sol")
+cas("« -> Sol-cc-Nord, cc Luc » : Luc, en copie, n'a pas de tâche", E("09:00", "Orch (agent)", "Sol-cc-Nord, cc Luc", "LOT", ident="n9"), "Luc")
+cas("auteur qui se nomme destinataire : pas de tâche pour lui (règle écrite)", E("09:00", "Sol (agent)", "Sol", "LOT", ident="n9"), "Sol")
 # Noms réservés et destinataire principal vide
 note(all(v.nom_reserve(n) for n in ("cc", "CC", "Tous", "équipe", "all")) and not any(v.nom_reserve(n) for n in ("Sol", "Gallo", "Accc")),
      "noms réservés : cc, Tous, équipe, all")
@@ -440,6 +473,11 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     code, second = lancer([veille, "--agent", "Archi", "--nouvel-id"])
     note(code == 0 and second.strip() != premier.strip(), "commande --nouvel-id : un identifiant présent dans une archive n'est pas redonné",
          f"{premier.strip()} {second.strip()}")
+    # Archive qui n'est pas de l'UTF-8 valide : pas d'identifiant
+    (outil.parent / "010-INBOX-archive-2026-12.md").write_bytes(b"\xff\xfe\xff")
+    code, sortie = lancer([veille, "--agent", "Archi", "--nouvel-id"])
+    note(code == 2 and sortie.strip() == "", "commande --nouvel-id : archive indécodable, code 2 et aucun identifiant", sortie)
+    (outil.parent / "010-INBOX-archive-2026-12.md").unlink()
     # Exemple complet dans l'INBOX réelle, titre fictif en citation : ni entrée nouvelle, ni clôture
     with inbox.open("a", encoding="utf-8") as fh:
         fh.write(J("EXEMPLE", "p7", "Zed", heure="09:20",
@@ -480,7 +518,12 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
     code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
     note(code == 1 and "liste de l'équipe est absente" in sortie, "commande --controle-archivage : entrée « Tous », équipe non déclarée, code 1", sortie[:500])
-    table["equipe"] = ["Orch", "Sol", "Dev", "{{CONSULTANT}}"]
+    table["equipe"] = ["Orch", "{{SOL}}"]
+    (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
+    code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
+    note(code == 1 and "ne nomment personne" in sortie and "{{SOL}}" in sortie,
+         "commande --controle-archivage : entrée « Tous », liste d'équipe avec un champ non renseigné, code 1", sortie[:500])
+    table["equipe"] = ["Orch", "Sol", "Dev"]
     (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
     code, sortie = lancer([veille, "--controle-archivage", str(prevu), "--sauf", "Chef"])
     note(code == 1 and "Pour sol : entrée retirée" in sortie and "Orch, Sol, Dev ;" in sortie,
