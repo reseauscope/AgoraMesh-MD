@@ -1,0 +1,61 @@
+# AgoraMesh-MD
+
+**AgoraMesh-MD** est un modèle léger pour **orchestrer plusieurs LLM en équipe** afin de mener à bien un projet.
+
+Il fonctionne aussi bien avec **plusieurs agents d'un même fournisseur** qu'avec **des fournisseurs différents** (**Anthropic / Claude**, **OpenAI / Codex**, **Google / Gemini**, etc.), chacun dans sa propre session. Toute la coordination passe par de simples fichiers **Markdown** et une boîte d'échanges partagée (`INBOX`), sans dépendre d'un outil propriétaire.
+
+## Pourquoi ?
+
+Un seul agent qui planifie, code et se relit seul finit souvent par manquer de recul.
+
+**AgoraMesh-MD** sépare les responsabilités, comme dans une vraie équipe projet, pour garder le contrôle, tracer les décisions et fiabiliser les livrables grâce à une revue croisée indépendante.
+
+## Exemple simple d'organigramme
+
+Vous (le **Chef de projet**) arbitrez les décisions ; les LLM exécutent, contrôlent et se passent le relais :
+
+```text
+                    ┌─────────────────────────┐
+                    │     Chef de projet      │  Humain : objectifs, arbitrages, feu vert
+                    └────────────┬────────────┘
+                                 │
+                    ┌────────────▼────────────┐
+                    │      Orchestrateur      │  ex. Claude (Anthropic)
+                    │  Cadrage, lots, INBOX,  │  Tient aussi le rôle de superviseur
+                    │         commits         │  en petite équipe
+                    └─────┬─────────────┬─────┘
+                          │             │
+            ┌─────────────▼───┐     ┌───▼──────────────┐
+            │   Développeur   │◄───►│     Auditeur     │
+            │  Code et tests  │     │  Revue croisée   │
+            │ ex. Claude /    │     │  (ne code pas)   │
+            │     Codex       │     │ ex. Codex /      │
+            └─────────────────┘     │     Gemini       │
+                                    └──────────────────┘
+
+                    ┌─────────────────────────┐
+                    │       Consultant        │  Optionnel, ex. Gemini (Google)
+                    │    Avis, relecture      │  Conseille et relit en dernier ce qui
+                    │        finale           │  touche l'interface, sans modifier le code
+                    └─────────────────────────┘
+```
+
+> **Mono-fournisseur ou multi-fournisseurs :** chaque rôle peut être assuré par le LLM de votre choix. En pratique, confier l'**audit** à un autre fournisseur que le **développement** renforce la qualité des revues.
+
+## Comment ça marche en 4 étapes
+
+1. **Cadrer** : le chef de projet fixe le besoin et valide les arbitrages clés.
+2. **Découper** : l'orchestrateur prépare des lots courts et passe le relais via l'`INBOX`.
+3. **Réaliser et relire** : le développeur implémente dans `Dev/` et demande la revue à l'auditeur, qui contrôle sans modifier le code.
+4. **Valider** : après le `GO` de l'auditeur et votre accord, l'orchestrateur commite et met à jour l'état du projet.
+
+## Pour démarrer
+
+- **Guide d'installation et de démarrage** : [`LISEZ-MOI.md`](AgoraMesh-MD/LISEZ-MOI.md)
+- **Règles de travail et droits par rôle** : [`AGENTS.md`](AgoraMesh-MD/AGENTS.md)
+- **Version et historique** : [`VERSION`](AgoraMesh-MD/VERSION), [`CHANGELOG.md`](AgoraMesh-MD/CHANGELOG.md)
+- **Vue d'ensemble, à ouvrir dans un navigateur** : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html)
+
+Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
+
+Le modèle à copier dans un projet est le contenu du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) ; ce `README.md` décrit le dépôt et n'en fait pas partie.
