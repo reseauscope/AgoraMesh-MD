@@ -24,6 +24,7 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Identifiant d'entrée** : chaque titre de l'INBOX se termine par `[#AAMMJJ-HHMM-<agent>]`, donné par `veille_inbox.py --nouvel-id`.
 - `tests_veille.py` : 149 cas de test de la veille (destinataires et noms composés, références par identifiant, archivage, statuts finaux et non finaux, clés de fichiers, exemple de la présentation, appels réels de la commande et du hook dans un dossier temporaire), à rejouer avant toute modification des scripts.
 - Émargement avec IDE et modèle (charte § 8) ; table d'équipe avec IDE et agents ponctuels (`ETAT-DU-PROJET.md`).
+- **Feu vert « dans le doute, c'est non »** (« fail closed », repris de l'approbation humaine de l'OpenAI Agents SDK) : une autorisation du régime D, de commit ou d'archivage ne vaut que si elle vient du chef de projet, désigne la demande par son identifiant, porte sur une demande lisible sans doute et ne couvre que ce qu'elle nomme. `AGENTS.md` § 6 et § 11 ; gabarit de décision (demande d'origine, régime, portée).
 
 ### Corrigé
 Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
