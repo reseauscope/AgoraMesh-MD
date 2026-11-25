@@ -1216,6 +1216,9 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(refus2(ecrit_dev, "Sol", "lecture seule sur le code"), "auditeur : écriture dans Dev/ refusée (AGENTS.md § 4)")
     note(refus2(ecrit_rel, "sol", "Fichier visé : Dev/a.py"), "auditeur : chemin relatif et casse du nom ignorée, refus qui nomme le fichier")
     note(refus2(ecrit_outil, "Sol", "auditeur"), "auditeur : écriture dans outil-veille-inbox/ refusée")
+    note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "100-equipe" / "Outil-Veille-Inbox" / "x.py"),
+                                                      "content": "x"}}, "Sol", "auditeur"),
+         "auditeur : casse du chemin ignorée (disque insensible à la casse)")
     note(refus2(patch_dev, "Sol", "auditeur"), "auditeur : correctif apply_patch sur Dev/ refusé")
     note(passe2(ecrit_revue, "Sol"), "auditeur : écriture de sa revue dans 040-Revues/ permise")
     note(passe2(ecrit_hors, "Sol"), "auditeur : copie jetable hors du projet permise (sonde de régression)")
@@ -1232,11 +1235,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     # Arrêt d'urgence : STOP.md à la racine du projet.
     note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "STOP.md"), "content": "x"}}, "Opus", "frein d'urgence"),
          "arrêt : un agent ne crée pas STOP.md")
-    for cmd in ("touch STOP.md", "echo stop > ./STOP.md", "New-Item STOP.md"):
+    for cmd in ("touch STOP.md", "echo stop > ./STOP.md", "New-Item STOP.md", "find . -name STOP.md -delete",
+                "python3 -c \"open('STOP.md','w')\""):
         note(refus2({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, "Opus", "frein d'urgence"),
              f"arrêt : commande qui écrit STOP.md refusée ({cmd})")
     note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat STOP.md; echo x > Dev/NOSTOP.md"}, "cwd": tmp}, "Opus"),
          "arrêt : lire STOP.md et écrire un autre fichier passent")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat x > /tmp/STOP.md"}, "cwd": tmp}, "Opus"),
+         "arrêt : un STOP.md hors du projet n'est pas le frein")
     (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
     for nom, entree in (("Write", ecrit_dev), ("Bash", {"tool_name": "Bash", "tool_input": {"command": "ls"}}),
                         ("apply_patch", patch_dev)):
@@ -1266,6 +1272,9 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
          "fin : tâche ouverte et aucune entrée signée, un rappel (format commun Claude Code / Codex)", sortie[:300])
     code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
     note(code == 0 and sortie == "", "fin : rappel donné une seule fois par session")
+    crochet2("demarrage", {"session_id": "s1", "source": "compact"}, "Fable")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : une compaction de la même session ne rouvre pas le rappel")
     crochet2("demarrage", {"session_id": "s2"}, "Fable")
     with inbox.open("a", encoding="utf-8") as f:
         f.write(F("09:30", "Fable (développeur)", "Opus", "REPONSE", ident="a2", repond="#a1", statut="EN COURS"))

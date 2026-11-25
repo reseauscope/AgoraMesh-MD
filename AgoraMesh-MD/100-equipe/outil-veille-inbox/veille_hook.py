@@ -95,7 +95,9 @@ FIN = ("Rappel de fin de tour, une seule fois dans cette session (veille AgoraMe
 ECRIT_STOP = re.compile(
     r"(?:>>?\s*[\"']?[^\s|;&\"']*|\b(?:touch|rm|del|erase|unlink|mv|cp|move|copy|ren|rename|truncate|tee|"
     r"New-Item|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|Rename-Item|Clear-Content)\b"
-    r"[^|;&\n]*?|\b(?:sed|perl)\b[^|;&\n]*?)(?<![\w-])STOP\.md\b", re.I)
+    r"[^|;&\n]*?|\b(?:sed|perl)\b[^|;&\n]*?)(?:(?<=^)|(?<=[\s\"'=(])|(?<=[\s\"'=(]\./)|(?<=[\s\"'=(]\.\\))STOP\.md\b"
+    r"|(?:(?<=^)|(?<=[\s\"'=(]))(?:\./|\.\\)?STOP\.md\b[^|;&\n]*?\s-delete\b"
+    r"|\bopen\(\s*[\"'](?:\./)?STOP\.md[\"']\s*,\s*[\"'][wax+]", re.I | re.M)
 
 
 def lire_stdin() -> dict:
@@ -278,7 +280,7 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
         for r in relatifs:
             if r is None:
                 continue  # hors du projet : copie jetable de la sonde de régression
-            if any(r == z or r.startswith(z + "/") for z in ZONES_AUDITEUR):
+            if any(r.lower() == z.lower() or r.lower().startswith(z.lower() + "/") for z in ZONES_AUDITEUR):
                 return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé : {r}."))
     return ""
 
@@ -385,6 +387,13 @@ def noter_debut_session(agent: str, lecteur: str, donnees: dict) -> None:
         return
     marque = _marque_session(lecteur)
     try:
+        if marque.is_file() and v.ecriture_sure(marque):
+            try:
+                ancien = json.loads(marque.read_text(encoding="utf-8"))
+            except ValueError:
+                ancien = None
+            if isinstance(ancien, dict) and ancien.get("session") == session:
+                return  # compaction ou reprise de la même session : le rappel reste unique
         if v.ecriture_sure(marque):
             v.ecrire_sur(marque, json.dumps({"session": session, "signees": _signees(agent), "rappel": False}))
     except OSError:
