@@ -81,10 +81,12 @@ Un test qui passe quand même est un constat (origine « test »).
 ## 5. Verdict
 GO | GO après corrections | NO-GO | Arbitrage requis
 
+- **Revues NO-GO déjà rendues sur ce lot :** <0 ou 1>. S'il y en a déjà une et que celle-ci conclurait encore au NO-GO, le verdict est « arbitrage requis » (skill `revue-croisee`).
+
 - **NO-GO** : au moins un constat bloquant `[vérifié]`. Citer son numéro.
 - **GO après corrections** : aucun bloquant, mais des constats importants à corriger avant le commit. Citer leurs numéros. La contre-vérification porte sur eux seuls, plus tout ce que les corrections ont touché, et nomme le nouveau candidat relu.
 - **GO** : aucun constat bloquant ni important, et **tous les critères du § 1 conformes** ; les mineurs et les remarques peuvent attendre.
-- **Arbitrage requis** : un constat dépend d'un choix qui revient au chef de projet (`AGENTS.md` § 7 bis), ou un critère est non rejoué ou impossible à rejouer. Citer les numéros.
+- **Arbitrage requis** : un constat dépend d'un choix qui revient au chef de projet (`AGENTS.md` § 7 bis), ou un critère est non rejoué ou impossible à rejouer, ou le lot aurait un deuxième NO-GO. Citer les numéros.
 
 Un NO-GO ou un « GO après corrections » qui ne cite aucun constat numéroté est incomplet : l'exécutant demande à l'auditeur de le compléter, sans corriger à l'aveugle.
 
