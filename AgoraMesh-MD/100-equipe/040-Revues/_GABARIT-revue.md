@@ -46,7 +46,7 @@ Points du handoff qui ne sont pas des critères (périmètre, interdits, livrabl
 **Preuves et sessions.** Le journal, l'INBOX et `Log_Works.md` sont écrits par l'exécutant ; sa session d'IDE est la seule trace qu'il n'écrit pas. Quand elle est fournie, l'auditeur y retrouve chaque preuve citée au journal : la commande a bien tourné, avec cette sortie. Une preuve introuvable dans la session est `[supposé]` et ne peut pas fonder un GO. L'auditeur lit la session sur le poste où elle se trouve et ne cite qu'un extrait, clés masquées, avec l'empreinte SHA-256 du fichier (`AGENTS.md` § 9). Une session non fournie ne bloque pas : la revue le dit au § 4.
 
 ## 3. Constats
-Un constat par ligne. La gravité dépend de la conséquence, pas de l'effort de correction :
+Un constat par ligne. La gravité dépend de la conséquence, pas de l'effort de correction ni de la certitude du constat, qui la plafonne sans jamais l'élever (`REVIEW.md` § 2) :
 - **Bloquant** : la conséquence touche une fonction existante (régression), les données, la sécurité, ou une règle de `AGENTS.md` (droits, ajout seul, horodatage, confidentialité). Il doit être `[vérifié]`.
 - **Important** : la conséquence est réelle mais limitée (cas rare, contournement simple, documentation fausse), ou le constat reste `[supposé]`.
 - **Mineur** : la conséquence est cosmétique.
