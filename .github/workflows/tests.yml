@@ -79,6 +79,12 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_reglages_bac_a_sable.py
+      # Discipline de la CI (par contraste avec anthropics/devcontainer-features, dont la CI ne peut pas être rouge) :
+      # chaque suite lancée, aucun continue-on-error, actions et paquets épinglés, canari présent.
+      - name: Discipline de la CI (suites lancées, échecs visibles, versions figées)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_ci.py
       # Partie mécanique de l'essai à blanc (outils/essai-a-blanc/) : aucun modèle appelé, aucun service payant.
       - name: Essai à blanc (projet fictif et corrigé)
         env:
