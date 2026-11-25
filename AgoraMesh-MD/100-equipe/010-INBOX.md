@@ -43,7 +43,7 @@ Squelette prêt à remplir, avec l'heure lue sur l'horloge et un identifiant neu
 ---
 ```
 
-> **Ce que lit la veille : le bloc de champs, et lui seul.** Il commence juste sous le titre et s'arrête à la première ligne vide. Le corps n'est jamais lu : on y écrit librement, citations et blocs de code compris.
+> **Ce que lit la veille : le bloc de champs, et lui seul.** Il commence juste sous le titre et s'arrête à la première ligne qui n'est pas un champ (une ligne vide, en pratique) : pas de ligne vide au milieu. Le corps ne clôt rien : on y écrit librement, mais tout bloc de code ou commentaire HTML s'y referme, sinon l'entrée est à vérifier.
 > - `à` : chaque destinataire reçoit une tâche ; `cc` : information seule. Noms écrits en entier, séparés par des virgules, jamais par « et ». L'auteur ne reçoit pas la tâche de sa propre entrée.
 > - **Tâche lue et attribuée = tâche traitée** (`AGENTS.md` § 7) : le destinataire répond par une entrée dont le champ `répond à` cite l'identifiant de la tâche, et dont le `statut` dit où il en est.
 > - **Statuts finaux**, les seuls qui closent une tâche : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Commentaire après un point (`FAIT. GO après corrections.`), aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas). Autres statuts usuels : `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`.

@@ -453,9 +453,32 @@ cas("champs : clés sans accents ni casse (« Repond_a », « STATUT »)",
 cas("champs : le corps n'est jamais lu (« Répond à » et « Statut » dans le corps)",
     demande + F("10:00", "Sol", "Fable", corps="Répond à : #d1\nStatut : FAIT"), "Sol", [], [TACHE_D1])
 libre = F("09:00", "Fable", "Sol", ident="l1", corps="```\nnon refermé\n<!-- commentaire -->")
-note(v.entrees_a_verifier(v.entrees(libre)) == [], "champs : bloc non refermé ou commentaire HTML dans le corps : rien à vérifier")
-cas("champs : une barrière ouverte dans le corps n'empêche pas la clôture",
-    libre + F("10:00", "Sol", "Fable", repond="#l1", statut="FAIT", corps="~~~"), "Sol")
+note(len(v.entrees_a_verifier(v.entrees(libre))) == 1, "champs : bloc non refermé dans le corps : entrée à vérifier, comme à l'ancien format")
+note(v.entrees_a_verifier(v.entrees(F("09:00", "Fable", "Sol", corps="```\nprint(1)\n```\n<!-- note -->"))) == [],
+     "champs : bloc de code refermé et commentaire complet dans le corps : rien à vérifier")
+cas("champs : une barrière ouverte dans le corps d'une réponse : rien ne se ferme",
+    demande + F("10:00", "Sol", "Fable", repond="#d1", statut="FAIT", corps="~~~"), "Sol", [], [], [TACHE_D1 + " [" + v.A_VERIFIER + "]"])
+# Revue de l'auditeur (PR #10) : cas qui fermaient une tâche à tort ou la faisaient disparaître
+EXEMPLE_CHAMPS = (demande + "## 2026-11-25 10:00 +0100 : GUIDE\n\n- id : #g1\n- de : Fable\n- à : Tous\n\nExemple :\n\n```\n"
+                  "## 2026-11-25 10:05 +0100 : EXEMPLE\n- id : #ex1\n- de : Sol\n- à : Fable\n- répond à : #d1\n- statut : FAIT\n```\n\n---\n")
+cas("champs : exemple à champs dans un bloc de code : la fausse réponse ne clôt rien", EXEMPLE_CHAMPS, "Sol",
+    [], ["Tous : GUIDE [#g1]"], [TACHE_D1 + " [" + v.A_VERIFIER + "]"])
+note(len(v.entrees_a_verifier(v.entrees(EXEMPLE_CHAMPS))) == 2, "champs : exemple dans un bloc : le guide et l'exemple sont à vérifier")
+for puce in ("- de : la part du client", "- statut : urgent"):
+    cas(f"ancien format, corps commençant par « {puce} » : la tâche reste ouverte",
+        J("A", "j1", corps=puce + "\n- détail : y"), "Codex", UN)
+    note(v.entrees_a_verifier(v.entrees(J("A", "j1", corps=puce))) == [], f"ancien format, corps « {puce} » : rien à vérifier")
+melange = J("A", "j1") + "## 2026-11-19 10:00 - Opus -> Jean : R [#r1]\n\n- de : Codex\n- répond à : #j1\n- statut : FAIT\n\n---\n"
+cas("titre à flèche suivi d'un bloc de champs : rien ne se ferme", melange, "Codex", UN)
+note(any(v.CHAMPS_SOUS_TITRE_FLECHE in x for x in v.entrees_a_verifier(v.entrees(melange))), "titre à flèche suivi d'un bloc de champs : signalé")
+isole = F("09:30", "Opus", "Fable", ident="n1", corps="Ne pas écrire « <!-- » dans un titre.")
+deux_faux = ("## 2026-11-19 10:00 - Jean -> Tous : GUIDE [#g2]\n\nExemple :\n\n```\n"
+             "## 2026-11-19 10:05 - Codex -> Jean : EXEMPLE [#ex2]\nRépond à : #j1\nStatut : FAIT\n\n"
+             "## 2026-11-19 10:06 - Codex -> Jean : EXEMPLE 2 [#ex3]\nStatut : EN COURS\n```\n\n---\n")
+cas("un « <!-- » isolé plus haut ne décale pas l'appariement des exemples", J("A", "j1") + isole + deux_faux, "Codex",
+    [], ["Tous : GUIDE [#g2]"], ["Codex : A [#j1] [" + v.A_VERIFIER + "]"])
+trou = demande + "## 2026-11-25 10:00 +0100 : R\n\n- id : #r9\n- de : Sol\n- à : Fable\n\n- répond à : #d1\n- statut : FAIT\n\n---\n"
+note(any(v.CHAMP_HORS_BLOC in x for x in v.entrees_a_verifier(v.entrees(trou))), "champs : ligne vide dans le bloc : champs suivants signalés")
 cas("champs : le bloc s'arrête à la première ligne qui n'est pas un champ",
     demande + "## 2026-11-25 10:00 : R\n\n- id : #r2\n- de : Sol\n- à : Fable\nTexte\n- répond à : #d1\n- statut : FAIT\n\n", "Sol",
     [], [TACHE_D1])

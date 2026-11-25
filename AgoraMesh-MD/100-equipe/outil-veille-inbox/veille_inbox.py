@@ -41,10 +41,13 @@ tout ce que lit la veille est dans un bloc de champs, juste sous le titre :
   - répond à : #261125-0930-fable
   - statut : PRÊT POUR LA REVUE
 
-  <corps libre, jamais lu par la veille>
+  <corps libre : il ne clôt rien>
 
 - Le bloc commence à la première ligne non vide sous le titre, si elle est un champ connu
-  (« - <clé> : <valeur> »), et s'arrête à la première ligne qui n'est pas un champ.
+  (« - <clé> : <valeur> »), et s'arrête à la première ligne qui n'est pas un champ. Un champ
+  connu placé plus bas (après une ligne vide, par exemple) n'est pas lu et rend l'entrée
+  « à vérifier ». Le bloc n'est lu que si le titre n'a ni « -> » ni « [#id] » ; sous un titre à
+  l'ancien format, un bloc qui porte « répond à » ou « remplace » rend l'entrée « à vérifier ».
 - Clés : id, de, à, cc, répond à, statut, remplace (CLES). Casse, accents, espaces et soulignés
   indifférents dans la clé (« Repond_a » vaut « répond à »).
 - Obligatoires : id, de, à. « répond à » prend un ou plusieurs identifiants séparés par des
@@ -53,8 +56,10 @@ tout ce que lit la veille est dans un bloc de champs, juste sous le titre :
 - Dans le doute, rien ne se ferme : une clé inconnue ou répétée rend l'entrée « à vérifier »
   (elle reste une tâche pour ses destinataires, mais ses champs « répond à » et « remplace »
   sont sans effet) ; un identifiant mal écrit dans « répond à » rend la réponse mal formée.
-- Le corps n'est jamais lu : citations, blocs de code et commentaires y sont libres. La règle
-  des entrées « situées entre deux entrées qui laissent un bloc ouvert » reste appliquée à toutes.
+- Le corps ne clôt ni ne remplace rien. Un bloc de code ou un commentaire HTML qu'il laisse
+  ouvert rend l'entrée « à vérifier », comme dans l'ancien format (un titre en colonne 1 placé
+  dedans ouvre quand même une entrée), et la règle des entrées « situées entre deux entrées qui
+  laissent un bloc ouvert » s'applique à toutes.
 - Les deux formats se lisent ensemble : une réponse à champs peut clore une tâche de l'ancien
   format, et inversement. Une entrée sans bloc de champs est lue selon l'ancien format.
 
@@ -175,6 +180,8 @@ CLES = ("id", "de", "a", "cc", "repond a", "statut", "remplace")
 ID_CHAMP = re.compile(rf"^(?:\[#({ID})\]|#?({ID}))$", ASCII_SANS_CASSE)   # « #id », « id » ou « [#id] » (sortie de --nouvel-id)
 CHAMP_SUSPECT = "champ inconnu ou répété dans le bloc de champs"
 CHAMP_NON_REMPLI = "champ non rempli (valeur « <…> » du squelette)"
+CHAMP_HORS_BLOC = "champ « - clé : » hors du bloc qui suit le titre (non lu)"
+CHAMPS_SOUS_TITRE_FLECHE = "bloc de champs sous un titre à l'ancien format (non lu)"
 # « cc » ouvre le champ des copies seulement s'il est un mot à part : « Sol-cc-Nord » est un nom.
 COPIE = re.compile(r"(?:^\s*|\s*[,;]\s*|\s+)cc(?:\s*:\s*|\s+|\s*$)", re.I)
 INVISIBLES = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
@@ -316,9 +323,10 @@ def _cle(brute: str) -> str:
     return " ".join(_plat(brute).replace("_", " ").split())
 
 
-def _bloc_champs(brut: list[str]) -> list[tuple[str, str]] | None:
-    """Champs (clé, valeur) du bloc qui suit le titre, ou None si l'entrée n'en a pas : la
-    première ligne non vide du corps doit être un champ dont la clé est connue."""
+def _bloc_champs(brut: list[str]) -> tuple[list[tuple[str, str]], list[str]] | None:
+    """(champs, reste) : les champs (clé, valeur) du bloc qui suit le titre et les lignes du corps
+    après ce bloc, ou None si l'entrée n'en a pas : la première ligne non vide du corps doit être
+    un champ dont la clé est connue."""
     i = next((k for k, l in enumerate(brut) if l.strip()), None)
     if i is None:
         return None
@@ -326,12 +334,12 @@ def _bloc_champs(brut: list[str]) -> list[tuple[str, str]] | None:
     if not m or _cle(m.group(1)) not in CLES:
         return None
     champs = []
-    for l in brut[i:]:
-        m = LIGNE_CHAMP.match(l)
+    for k in range(i, len(brut)):
+        m = LIGNE_CHAMP.match(brut[k])
         if not m:
-            break
+            return champs, brut[k:]
         champs.append((_cle(m.group(1)), m.group(2)))
-    return champs
+    return champs, []
 
 
 def _lire_champs(e: dict, champs: list[tuple[str, str]]) -> None:
@@ -399,12 +407,21 @@ def entrees(texte: str) -> list[dict]:
         actives, e["a_verifier"], e["ouvre"] = _corps_actif(brut)
         e["corps"] = "\n".join(actives)
         e["format"] = "titre"
-        champs = _bloc_champs(brut)
-        if champs is not None:
-            # Format à champs : seul le bloc est lu. Le corps ne rend pas l'entrée « à vérifier » ;
-            # il compte seulement pour la règle des entrées situées entre deux blocs ouverts.
+        bloc = _bloc_champs(brut)
+        if bloc is not None and "->" not in e["titre"] and not ID_TITRE.search(e["titre"]):
+            # Format à champs : seul le bloc est lu. Le corps ne clôt rien, mais un bloc de code ou
+            # un commentaire qu'il laisse ouvert rend l'entrée « à vérifier » (un titre placé
+            # dedans ouvre quand même une entrée), comme à l'ancien format.
+            champs, reste = bloc
             _lire_champs(e, champs)
-            e["a_verifier"] = e["suspect"]
+            hors_bloc = [CHAMP_HORS_BLOC] if any(
+                (m := LIGNE_CHAMP.match(l)) and _cle(m.group(1)) in CLES for l in reste) else []
+            e["a_verifier"] = list(dict.fromkeys(
+                e["suspect"] + hors_bloc + (e["a_verifier"] if e["ouvre"] else [])))
+        elif bloc is not None and any(c in ("repond a", "remplace") for c, _ in bloc[0]):
+            # Titre à l'ancien format suivi d'un bloc de champs : le bloc n'est pas lu (le corps à
+            # l'ancien format reste lu à l'identique), mais l'intention de répondre est signalée.
+            e["a_verifier"] = e["a_verifier"] + [CHAMPS_SOUS_TITRE_FLECHE]
         # Empreinte : titre et corps, sans les lignes vides ni le séparateur « --- » de la fin,
         # pour qu'un séparateur ajouté ensuite par l'entrée suivante ne la change pas.
         while brut and (not brut[-1].strip() or re.fullmatch(r"\s*-{3,}\s*", brut[-1])):
@@ -415,8 +432,10 @@ def entrees(texte: str) -> list[dict]:
             e["id"] = e["marque"]
     # Un exemple mal écrit peut s'étendre sur plusieurs titres : entre une entrée qui laisse un
     # bloc ou un commentaire ouvert et la suivante dans le même cas, rien ne clôt ni ne remplace.
+    # Toutes les paires consécutives : un « <!-- » isolé ne décale pas l'appariement, et la règle
+    # ne peut qu'ajouter des « à vérifier », jamais clore une tâche.
     ouvrantes = [k for k, e in enumerate(res) if e["ouvre"]]
-    for i, j in zip(ouvrantes[0::2], ouvrantes[1::2]):
+    for i, j in zip(ouvrantes, ouvrantes[1:]):
         for k in range(i + 1, j):
             res[k]["a_verifier"] = res[k]["a_verifier"] + [ENTRE_DEUX]
     return res
