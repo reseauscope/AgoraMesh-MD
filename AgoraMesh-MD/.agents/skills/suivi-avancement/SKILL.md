@@ -37,12 +37,15 @@ Statuts : `[ ]` à faire, `[~]` ou `[-]` en cours, `[x]` fait, `[!]` bloqué. Es
 
 ## 3. Vérifier chaque tâche dans le dépôt
 
-Pour **chaque** tâche, cochée ou non, chercher une preuve. Commencer par le contexte récent : `git status`, `git log --oneline -30`, `git branch --list`, la fin de `Log_Works.md` et les verdicts de `100-equipe/040-Revues/`.
+Pour **chaque** tâche, cochée ou non, chercher une preuve. Commencer par le contexte récent : `git status`, `git log --oneline -30`, `git branch --list`, la fin de `Log_Works.md`, les verdicts de `100-equipe/040-Revues/` et, si le dépôt a un hébergement à pull requests, les PR fusionnées (`gh pr list --state merged`, ou les commits « Merge pull request » de `git log`).
 
 Selon la nature de la tâche :
 - **Code** : le fichier, la fonction ou la route existe dans `Dev/` et n'est pas un squelette (`TODO`, `pass`, corps vide, `NotImplementedError`).
 - **Tests** : des tests couvrent l'élément. Ne les lancer que s'ils sont rapides et que la commande est écrite dans le projet ; sinon noter « tests non exécutés ».
-- **Lot** : un lot n'est fait qu'avec un verdict GO dans `040-Revues/` et un commit noté dans `Log_Works.md`. Un lot codé sans GO est `partiel`.
+- **Lot** : un lot n'est fait qu'avec une preuve de revue et d'intégration, l'une ou l'autre :
+  - un verdict GO dans `040-Revues/` et un commit noté dans `Log_Works.md` ;
+  - une pull request **fusionnée** dans la branche principale (numéro et commit de fusion), quand le projet fait ses revues sur des PR. Une PR ouverte, en brouillon ou fermée sans fusion ne prouve rien.
+  Un lot codé sans l'une de ces preuves est `partiel`.
 - **Configuration, documentation** : le fichier ou la section existe.
 - **Hors code** (réunion, décision, achat, envoi) : chercher la décision dans `090-Decisions/` ou l'entrée INBOX ; à défaut, garder le statut déclaré et marquer « non vérifiable ».
 
@@ -50,24 +53,32 @@ Statut vérifié de chaque tâche :
 
 | Statut vérifié | Condition | Marque (§ 6) |
 |---|---|---|
-| `fait` | preuve trouvée et complète | `[vérifié]` |
+| `fait` | preuve trouvée et complète (pour un lot : GO et commit, ou PR fusionnée) | `[vérifié]` |
 | `partiel` | début de réalisation, TODO restants, tests ou revue manquants | `[vérifié]` |
 | `à faire` | aucune trace | `[vérifié]` |
 | `bloqué` | dépendance manquante ou blocage écrit (INBOX `BLOQUÉ`, point à trancher) | `[vérifié]` |
 | `non vérifiable` | hors code ; statut déclaré conservé | `[supposé]` |
 
-Noter pour chaque tâche la preuve en une ligne (`Dev/src/auth.py:42`, commit `a1b2c3d`, `040-Revues/<fichier>`) ou la raison de l'écart. Relever les **écarts** : coché sans preuve, ou fait dans le dépôt sans être coché.
+Noter pour chaque tâche la preuve en une ligne (`Dev/src/auth.py:42`, commit `a1b2c3d`, `040-Revues/<fichier>`, `PR #18 (2f6e3fb)`) ou la raison de l'écart. Relever les **écarts** : coché sans preuve, ou fait dans le dépôt sans être coché.
 
 Plus de 25 tâches : vérifier d'abord les tâches cochées et en cours, puis les autres section par section.
 
 ## 4. Calculer
 
-**Pourcentage vérifié**, pondéré par l'estimation quand elle existe (sinon poids 1) : `fait` 100 %, `partiel` 50 %, `à faire` et `bloqué` 0 %. Les `non vérifiable` comptent selon leur statut déclaré et sont affichés à part (« dont X % non vérifiable »). Donner aussi le compte brut : `N faites et vérifiées sur M`.
+Ne pas calculer à la main : relancer le script avec le statut vérifié de chaque tâche dont le statut diffère de sa case, par son numéro de ligne :
+
+```
+python .agents/skills/suivi-avancement/scripts/plan_stats.py <chemin-du-plan> --statut 12=fait --statut 14=a_faire --statut 23=non_verifiable
+```
+
+Statuts : `fait`, `partiel`, `a_faire`, `bloque`, `non_verifiable`. Une tâche sans `--statut` garde le statut de sa case (`[~]` = `partiel`). Le bloc `verifie` de la sortie donne les chiffres à reprendre tels quels :
+
+**Pourcentage vérifié** (`pct_pondere`), pondéré par l'estimation quand elle existe (sinon poids 1) : `fait` 100 %, `partiel` 50 %, `à faire` et `bloqué` 0 %. Les `non vérifiable` comptent selon leur statut déclaré et sont affichés à part (`pct_dont_non_verifiable`, « dont X % non vérifiable »). Donner aussi le compte brut : `faites_verifiees` sur `total`.
 
 **Reste à faire estimé**, en heures ou jours de travail effectif (1 j = 7 h) :
-1. somme des estimations des tâches non terminées, les `partiel` pour moitié ;
-2. tâches sans estimation : les estimer d'après leur taille réelle dans ce dépôt, en le signalant (« estimation de l'agent ») ;
-3. tâches bloquées : à part, car leur durée dépend de la levée du blocage ;
+1. somme des estimations des tâches non terminées, les `partiel` pour moitié (`reste_estime_h`) ;
+2. tâches sans estimation (`taches_sans_estimation_restantes`) : les estimer d'après leur taille réelle dans ce dépôt, en le signalant (« estimation de l'agent ») ;
+3. tâches bloquées : à part (`reste_bloque_h`), car leur durée dépend de la levée du blocage ;
 4. une fourchette (optimiste, réaliste), jamais un chiffre unique.
 
 **Pas de date de fin.** `AGENTS.md` § 8 interdit toute date estimée et toute échéance fixée par un agent : écrire « dès que <étape nommée> est terminée », jamais « fin probable le … ». Seules les dates butoir du chef de projet font foi ; s'il en a fixé une, dire si le reste estimé tient avant elle.

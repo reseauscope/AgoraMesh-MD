@@ -2,7 +2,7 @@
 
   python -B outils/tests_suivi_avancement.py
 
-Vérifie : lecture des estimations (formes reconnues, faux positifs écartés) ; cases ignorées
+Vérifie : lecture des estimations, pourcentage pondéré et option --statut (formes reconnues, faux positifs écartés) ; cases ignorées
 dans les blocs de code et les commentaires HTML ; plan enregistré avec BOM ; reste estimé,
 tâches bloquées à part ; sortie UTF-8 quel que soit le terminal ; aucune écriture ; et la
 cohérence des skills du modèle (renvoi Claude Code, table d'AGENTS.md, fichiers cités).
@@ -102,7 +102,7 @@ class Inventaire(unittest.TestCase):
         s = plan_stats.synthese("p", lignes("- [x] a (8h)\n- [ ] b (2h)\n- [~] c (4h)\n- [!] d (1j)\n- [ ] e\n"))
         self.assertEqual(s["reste_estime_h_declare"], 4.0)   # 2 + 4/2
         self.assertEqual(s["reste_bloque_h_declare"], 7.0)
-        self.assertEqual(s["taches_sans_estimation_restantes"], 1)
+        self.assertEqual(s["verifie"]["taches_sans_estimation_restantes"], 1)
         self.assertEqual(s["pct_declare"], 20.0)
         self.assertEqual(s["par_statut_declare"]["a_faire"], 2)
 
@@ -118,6 +118,67 @@ class Inventaire(unittest.TestCase):
         self.assertEqual(s["par_statut_declare"], {"fait": 1, "en_cours": 1, "a_faire": 4, "bloque": 1})
         self.assertEqual(s["taches_avec_estimation"], 7)
         self.assertIn(f"{s['par_statut_declare']['fait']}/{s['total']} tâches", exemple)
+
+
+PLAN_ESSAI = """# Plan
+## Chantier 1
+- [x] L1 (1h)
+- [x] L2 (2h)
+- [x] L3 (30min)
+- [ ] L4 (1j)
+- [x] L5 (3h)
+## Chantier 2
+- [x] L1 (1j)
+- [x] L2 (3h)
+- [~] L3 (4h)
+- [x] L4 (1j)
+## Chantier 3
+- [ ] L1 (30min)
+- [ ] L2 (1j)
+- [!] L3 (2j)
+- [x] L4 (3j)
+"""
+
+
+class AvancementVerifie(unittest.TestCase):
+    def verifie(self, texte, statuts=None):
+        taches = plan_stats.appliquer_statuts(lignes(texte), statuts or {})
+        return plan_stats.synthese("p", taches)["verifie"], taches
+
+    def test_sans_statut_la_case_fait_foi(self):
+        v, taches = self.verifie("- [x] a (2h)\n- [~] b (2h)\n- [ ] c (4h)\n")
+        self.assertEqual([t["statut_verifie"] for t in taches], ["fait", "partiel", "a_faire"])
+        self.assertEqual(v["pct_pondere"], 37.5)          # (2 + 1) / 8
+        self.assertEqual(v["reste_estime_h"], 5.0)         # 1 + 4
+
+    def test_poids_un_sans_estimation(self):
+        v, _ = self.verifie("- [x] a\n- [ ] b\n- [ ] c (2h)\n")
+        self.assertEqual(v["pct_pondere"], 25.0)           # 1 / (1 + 1 + 2)
+        self.assertEqual(v["taches_sans_estimation_restantes"], 1)
+
+    def test_essai_reel_du_2026_11_25(self):
+        # Plan de l'essai : 3 écarts corrigés, 2 tâches non vérifiables. Résultat calculé à la main : 63 %, dont 27 %.
+        v, _ = self.verifie(PLAN_ESSAI, {6: "fait", 11: "fait", 12: "a_faire", 16: "non_verifiable", 17: "non_verifiable"})
+        self.assertEqual(v["pct_pondere"], 63.0)
+        self.assertEqual(v["pct_dont_non_verifiable"], 27.3)
+        self.assertEqual(v["faites_verifiees"], 8)
+        self.assertEqual(v["reste_estime_h"], 14.5)
+        self.assertEqual(v["reste_bloque_h"], 14.0)       # le blocage non vérifiable reste compté à part
+        self.assertEqual(v["par_statut_verifie"], {"fait": 8, "a_faire": 3, "non_verifiable": 2})
+
+    def test_bloque_et_partiel_verifies(self):
+        v, _ = self.verifie("- [x] a (2h)\n- [x] b (2h)\n", {1: "partiel", 2: "bloque"})
+        self.assertEqual(v["pct_pondere"], 25.0)
+        self.assertEqual((v["reste_estime_h"], v["reste_bloque_h"]), (1.0, 2.0))
+        self.assertEqual(v["faites_verifiees"], 0)
+
+    def test_ligne_sans_tache_refusee(self):
+        with self.assertRaises(ValueError):
+            plan_stats.appliquer_statuts(lignes("# Titre\n- [ ] a\n"), {1: "fait"})
+
+    def test_plan_vide(self):
+        v, _ = self.verifie("")
+        self.assertEqual((v["pct_pondere"], v["reste_estime_h"]), (0, 0))
 
 
 class LigneDeCommande(unittest.TestCase):
@@ -153,6 +214,22 @@ class LigneDeCommande(unittest.TestCase):
     def test_usage_code_2(self):
         self.assertEqual(lancer().returncode, 2)
         self.assertEqual(lancer("a.md", "b.md").returncode, 2)
+
+    def test_option_statut(self):
+        r = lancer(str(self.plan), "--statut", "3=fait", "--statut", "2=non_verifiable")
+        self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
+        d = json.loads(r.stdout.decode("utf-8"))
+        self.assertEqual([t["statut_verifie"] for t in d["taches"]], ["non_verifiable", "fait"])
+        self.assertEqual(d["verifie"]["pct_pondere"], 100.0)
+        self.assertEqual(d["verifie"]["pct_dont_non_verifiable"], 28.6)   # 1 h sur 3,5 h
+
+    def test_option_statut_invalide_code_2(self):
+        for args in (["--statut", "99=fait"], ["--statut", "3=ok"], ["--statut", "trois=fait"],
+                     ["--statut", "3=fait", "--statut", "3=a_faire"]):
+            with self.subTest(args=args):
+                r = lancer(str(self.plan), *args)
+                self.assertEqual(r.returncode, 2)
+                self.assertEqual(r.stdout, b"")
 
     def test_fichier_non_utf8_code_2(self):
         self.plan.write_bytes(b"- [ ] caf\xe9\n")
@@ -198,8 +275,23 @@ class CoherenceDesSkills(unittest.TestCase):
         outils = [o.strip() for o in
                   entete(MODELE / ".claude" / "skills" / "suivi-avancement" / "SKILL.md")["allowed-tools"].split(", ")]
         for interdit in ("Edit", "Write", "MultiEdit", "Bash", "Bash(python:*)", "Bash(python3:*)", "Bash(find:*)",
-                         "Bash(git branch:*)"):
+                         "Bash(git branch:*)", "Bash(gh:*)", "Bash(gh pr:*)"):
             self.assertNotIn(interdit, outils)
+
+    def test_pr_fusionnee_comme_preuve_d_un_lot(self):
+        texte = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("pull request **fusionnée**", texte)
+        self.assertIn("Une PR ouverte, en brouillon ou fermée sans fusion ne prouve rien.", texte)
+        outils = entete(MODELE / ".claude" / "skills" / "suivi-avancement" / "SKILL.md")["allowed-tools"]
+        self.assertIn("Bash(gh pr list:*)", outils)
+        self.assertNotIn("Bash(gh:*)", outils)
+
+    def test_calcul_confie_au_script(self):
+        texte = (SKILL / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Ne pas calculer à la main", texte)
+        for cle in ("pct_pondere", "pct_dont_non_verifiable", "reste_estime_h", "reste_bloque_h"):
+            self.assertIn(f"`{cle}`", texte)
+            self.assertIn(f'"{cle}"', SCRIPT.read_text(encoding="utf-8"))
 
     def test_pas_de_date_de_fin_estimee(self):
         # AGENTS.md § 8 : aucune date estimée ni échéance écrite par un agent.
