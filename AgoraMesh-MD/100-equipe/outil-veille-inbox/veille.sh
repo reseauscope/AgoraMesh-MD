@@ -2,8 +2,8 @@
 #
 # Appelé par les hooks de Claude Code (.claude/settings.json), de Codex hors Windows
 # (.codex/hooks.json, champ « command ») et du plugin agoramesh, sous la forme :
-#   sh .../veille.sh --ide claude --evenement demarrage|message|lecture|ecriture   (projet)
-#   sh .../veille.sh --evenement demarrage|message|lecture|ecriture                (plugin)
+#   sh .../veille.sh --ide claude --evenement demarrage|message|lecture|ecriture|fin   (projet)
+#   sh .../veille.sh --evenement demarrage|message|lecture|ecriture|fin                (plugin)
 #
 # Cherche un Python 3.9 ou plus sous les noms python3, python puis py (lanceur Windows), dans
 # cet ordre, et lui passe la main avec l'entrée du hook intacte. Un nom qui répond mal (absent,

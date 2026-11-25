@@ -233,7 +233,7 @@ class Plugin(unittest.TestCase):
     def test_descriptions_annoncent_ce_que_font_les_hooks(self):
         """Grille d'Anthropic : la description d'installation ne doit rien cacher de ce que font les hooks."""
         evenements = set(lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"])
-        self.assertEqual(evenements, {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"})
+        self.assertEqual(evenements, {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"})
         textes = [lire_json(PLUGIN / ".claude-plugin" / "plugin.json")["description"],
                   lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["description"],
                   lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["interface"]["longDescription"],
@@ -241,6 +241,8 @@ class Plugin(unittest.TestCase):
         for texte in textes:
             for mot in ("démarrage", "message", "lecture",  # SessionStart, UserPromptSubmit, PostToolUse
                         "réécriture de 010-INBOX.md",  # PreToolUse : refus
+                        "STOP.md", "auditeur",  # PreToolUse : arrêt d'urgence, garde de rôle
+                        "fin de tour", "sans jamais commiter",  # Stop
                         "Hors d'un projet AgoraMesh-MD", "Aucun accès réseau", "100-equipe/outil-veille-inbox/"):
                 self.assertIn(mot, texte)
 
@@ -273,7 +275,7 @@ class Plugin(unittest.TestCase):
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
         self.assertFalse({n for n in noms if n == "__pycache__" or n.endswith(".pyc") or n.startswith(".dernier")
-                          or n.startswith(".inbox-lastread") or n.startswith("derniere-detection")})
+                          or n.startswith(".inbox-lastread") or n.startswith(".debut-session") or n.startswith("derniere-detection")})
 
     # Comportement
 

@@ -361,6 +361,16 @@ def orchestrateur_declare() -> str:
     return nom.strip()
 
 
+def auditeur_declare() -> str:
+    """Nom de l'auditeur, d'après la clé « auditeur » d'agents-ide.json : la veille refuse à cet agent
+    les écritures dans le code et l'outillage (AGENTS.md § 4, lecture seule sur Dev/). Vide si la clé
+    manque, n'est pas renseignée ({{...}}) ou porte un nom réservé : aucune garde de rôle alors."""
+    nom = _table_ide().get("auditeur", "")
+    if not isinstance(nom, str) or not nom.strip() or "{{" in nom or nom_reserve(nom):
+        return ""
+    return nom.strip()
+
+
 def relance_heures() -> int:
     """Seuil de --relance en heures (clé « relance_heures » d'agents-ide.json), sinon RELANCE_HEURES."""
     val = _table_ide().get("relance_heures", RELANCE_HEURES)

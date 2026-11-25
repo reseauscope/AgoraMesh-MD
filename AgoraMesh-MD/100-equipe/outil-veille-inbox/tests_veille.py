@@ -1193,8 +1193,122 @@ cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
     [TACHE_P1, "Opus : OBJET [#p15]"])
 v.orchestrateur_declare = _orch_reel
 
+# ---------------------------------------------------------------- Arrêt d'urgence, garde de l'auditeur, rappel de fin (cwc-long-running-agents)
+with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
+    racine = Path(tmp)
+    outil = racine / "100-equipe" / "outil-veille-inbox"
+    outil.mkdir(parents=True)
+    (racine / "Dev").mkdir()
+    for nom in ("veille_inbox.py", "veille_hook.py"):
+        shutil.copyfile(ICI / nom, outil / nom)
+    (outil / "agents-ide.json").write_text(json.dumps({"claude": "Opus", "codex": "Sol", "orchestrateur": "Opus",
+                                                       "auditeur": "Sol", "equipe": ["Opus", "Sol", "Fable"]}),
+                                           encoding="utf-8")
+    inbox = outil.parent / "010-INBOX.md"
+    inbox.write_text("# INBOX\n\n---\n\n" + F("09:00", "Opus (orchestrateur)", "Fable", "LOT 1", ident="a1"), encoding="utf-8")
+
+    def crochet2(evenement: str, entree: dict, agent: str, ide: str = "claude") -> tuple[int, str]:
+        p = subprocess.run([sys.executable, "-B", str(outil / "veille_hook.py"), "--ide", ide, "--evenement", evenement],
+                           input=json.dumps(entree, ensure_ascii=False), capture_output=True, text=True,
+                           encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8", AGENT_NOM=agent), cwd=tmp)
+        return p.returncode, p.stdout
+
+    def refus2(entree: dict, agent: str, mot: str) -> bool:
+        code, sortie = crochet2("ecriture", entree, agent)
+        if code != 0 or not sortie.strip():
+            return False
+        d = json.loads(sortie)["hookSpecificOutput"]
+        return d["permissionDecision"] == "deny" and mot in d["permissionDecisionReason"]
+
+    def passe2(entree: dict, agent: str) -> bool:
+        code, sortie = crochet2("ecriture", entree, agent)
+        return code == 0 and sortie.strip() == ""
+
+    ecrit_dev = {"tool_name": "Write", "tool_input": {"file_path": str(racine / "Dev" / "a.py"), "content": "x"}}
+    ecrit_rel = {"tool_name": "Edit", "tool_input": {"file_path": "Dev/a.py", "old_string": "x", "new_string": "y"}, "cwd": tmp}
+    ecrit_revue = {"tool_name": "Write", "tool_input": {"file_path": str(racine / "100-equipe" / "040-Revues" / "r.md"), "content": "x"}}
+    ecrit_outil = {"tool_name": "Edit", "tool_input": {"file_path": str(outil / "veille_inbox.py"), "old_string": "a", "new_string": "b"}}
+    ecrit_hors = {"tool_name": "Write", "tool_input": {"file_path": str(Path(tempfile.gettempdir()) / "sonde" / "a.py"), "content": "x"}}
+    patch_dev = {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: Dev/a.py\n@@\n-x\n+y\n*** End Patch\n"}, "cwd": tmp}
+    note(refus2(ecrit_dev, "Sol", "lecture seule sur le code"), "auditeur : écriture dans Dev/ refusée (AGENTS.md § 4)")
+    note(refus2(ecrit_rel, "sol", "Fichier visé : Dev/a.py"), "auditeur : chemin relatif et casse du nom ignorée, refus qui nomme le fichier")
+    note(refus2(ecrit_outil, "Sol", "auditeur"), "auditeur : écriture dans outil-veille-inbox/ refusée")
+    note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "100-equipe" / "Outil-Veille-Inbox" / "x.py"),
+                                                      "content": "x"}}, "Sol", "auditeur"),
+         "auditeur : casse du chemin ignorée (disque insensible à la casse)")
+    note(refus2(patch_dev, "Sol", "auditeur"), "auditeur : correctif apply_patch sur Dev/ refusé")
+    note(passe2(ecrit_revue, "Sol"), "auditeur : écriture de sa revue dans 040-Revues/ permise")
+    note(passe2(ecrit_hors, "Sol"), "auditeur : copie jetable hors du projet permise (sonde de régression)")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "echo x > Dev/a.py"}, "cwd": tmp}, "Sol"),
+         "auditeur : commande shell non analysée (garde-fou de bonne foi, dit dans AGENTS.md)")
+    note(passe2(ecrit_dev, "Fable"), "garde de rôle : le développeur écrit dans Dev/")
+    sans_cle = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
+    sans_cle["auditeur"] = "{{AUDITEUR}}"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+    note(passe2(ecrit_dev, "Sol"), "garde de rôle : clé « auditeur » non renseignée, aucun effet")
+    sans_cle["auditeur"] = "Sol"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+
+    # Arrêt d'urgence : STOP.md à la racine du projet.
+    note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "STOP.md"), "content": "x"}}, "Opus", "frein d'urgence"),
+         "arrêt : un agent ne crée pas STOP.md")
+    for cmd in ("touch STOP.md", "echo stop > ./STOP.md", "New-Item STOP.md", "find . -name STOP.md -delete",
+                "python3 -c \"open('STOP.md','w')\""):
+        note(refus2({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, "Opus", "frein d'urgence"),
+             f"arrêt : commande qui écrit STOP.md refusée ({cmd})")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat STOP.md; echo x > Dev/NOSTOP.md"}, "cwd": tmp}, "Opus"),
+         "arrêt : lire STOP.md et écrire un autre fichier passent")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat x > /tmp/STOP.md"}, "cwd": tmp}, "Opus"),
+         "arrêt : un STOP.md hors du projet n'est pas le frein")
+    (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+    for nom, entree in (("Write", ecrit_dev), ("Bash", {"tool_name": "Bash", "tool_input": {"command": "ls"}}),
+                        ("apply_patch", patch_dev)):
+        note(refus2(entree, "Fable", "arrêt d'urgence"), f"arrêt : STOP.md présent, {nom} refusé")
+    note(refus2({"tool_name": "Bash", "tool_input": {"command": "rm STOP.md"}, "cwd": tmp}, "Opus", "frein d'urgence"),
+         "arrêt : un agent ne retire pas STOP.md")
+    code, sortie = crochet2("demarrage", {"session_id": "s0"}, "Fable")
+    note(code == 0 and sortie.startswith("ARRÊT D'URGENCE") and "# Veille INBOX : Fable" in sortie,
+         "arrêt : annoncé en tête du rapport de démarrage", sortie[:200])
+    code, sortie = crochet2("message", {}, "Fable")
+    note(code == 0 and sortie.startswith("ARRÊT D'URGENCE"), "arrêt : rappelé à chaque message, même sans nouveauté", sortie[:200])
+    (racine / "STOP.md").unlink()
+    note(passe2(ecrit_dev, "Fable"), "arrêt : STOP.md retiré, l'écriture repasse")
+
+    # Rappel de fin de tour : une fois par session, jamais de commit, jamais quand stop_hook_active.
+    code, _ = crochet2("demarrage", {"session_id": "s1"}, "Fable")
+    marque = outil / f".debut-session-{v.nom_fichier(v.nom_fichier('Fable'))}"
+    note(code == 0 and marque.is_file(), "fin : début de session noté au démarrage")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": True}, "Fable")
+    note(code == 0 and sortie == "", "fin : stop_hook_active vrai, l'agent finit sans rappel")
+    code, sortie = crochet2("fin", {"session_id": "autre", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : autre session que celle notée, pas de rappel")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    d = json.loads(sortie) if sortie.strip() else {}
+    note(code == 0 and d.get("decision") == "block" and "1 tâche(s) ouverte(s) pour Fable" in d.get("reason", "")
+         and "Ne commitez rien" in d["reason"] and set(d) == {"decision", "reason"},
+         "fin : tâche ouverte et aucune entrée signée, un rappel (format commun Claude Code / Codex)", sortie[:300])
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : rappel donné une seule fois par session")
+    crochet2("demarrage", {"session_id": "s1", "source": "compact"}, "Fable")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : une compaction de la même session ne rouvre pas le rappel")
+    crochet2("demarrage", {"session_id": "s2"}, "Fable")
+    with inbox.open("a", encoding="utf-8") as f:
+        f.write(F("09:30", "Fable (développeur)", "Opus", "REPONSE", ident="a2", repond="#a1", statut="EN COURS"))
+    code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : une entrée signée pendant la session, pas de rappel")
+    crochet2("demarrage", {"session_id": "s3"}, "Nina")
+    code, sortie = crochet2("fin", {"session_id": "s3", "stop_hook_active": False}, "Nina")
+    note(code == 0 and sortie == "", "fin : aucune tâche ouverte, pas de rappel")
+    crochet2("demarrage", {"session_id": "s4"}, "Sol")
+    code, sortie = crochet2("fin", {"session_id": "s4"}, "Sol")
+    note(code == 0 and sortie == "", "fin : champ stop_hook_active absent, l'agent finit (dans le doute, laisser finir)")
+    marque.write_text("{pas du json", encoding="utf-8")
+    code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : marque illisible, l'agent finit sans rappel ni erreur")
+
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
-for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "Bash", "PowerShell")),
+for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")),
                         (".codex/hooks.json", ("Bash", "apply_patch"))):
     source = ICI.parent.parent / reglage
     if not source.exists():
@@ -1208,6 +1322,9 @@ for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit",
     ok = ok and "--evenement','ecriture'" in avant[0]["hooks"][0].get("commandWindows", "--evenement','ecriture'")
     ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
     note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read, bloquant en cas de panne")
+    fin = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("Stop", [])
+    note(bool(fin) and re.search(r"--evenement['\s,]+'?fin\b", fin[0]["hooks"][0]["command"]) is not None and "commit" not in json.dumps(fin),
+         f"réglage {reglage} : Stop branché sur le rappel de fin, sans commit")
 
 print()
 print(f"{sum(resultats)}/{len(resultats)} cas réussis" + ("" if all(resultats) else " — DES ÉCHECS"))

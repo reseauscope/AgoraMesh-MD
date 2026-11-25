@@ -16,7 +16,7 @@ Les deux scripts sont des copies octet pour octet de ceux du modèle
 (AgoraMesh-MD/100-equipe/outil-veille-inbox/) ; outils/synchroniser_plugin.py
 les recopie et outils/tests_plugin.py vérifie qu'ils sont identiques.
 
-  python -I lancer_veille.py --evenement demarrage|message|lecture [--agent NOM]
+  python -I lancer_veille.py --evenement demarrage|message|lecture|ecriture|fin [--agent NOM]
 
 IDE : Codex fournit PLUGIN_ROOT (et CLAUDE_PLUGIN_ROOT, par compatibilité) ; Claude Code ne
 fournit que CLAUDE_PLUGIN_ROOT. Sans PLUGIN_ROOT, l'IDE est donc « claude », sinon « codex » :
