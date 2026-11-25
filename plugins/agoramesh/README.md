@@ -71,7 +71,7 @@ Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/skills/`, `100-equipe/`) 
 
 ## Version
 
-Le plugin a **sa propre version** (0.3.0 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
+Le plugin a **sa propre version** (0.3.2 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
 
 Elle change à **chaque** modification du dossier `plugins/agoramesh/`, même d'un texte. Claude Code range le plugin installé sous sa version (`~/.claude/plugins/cache/agoramesh-md/agoramesh/<version>/`) : tant qu'elle ne change pas, `claude plugin update` répond « already at the latest version » et garde l'ancien code, même si `main` a avancé `[vérifié]` (Claude Code 2.1.332, mise à jour simulée). Codex, lui, redemande l'approbation des hooks dès que le contenu change.
 
@@ -87,13 +87,14 @@ Le rapport affiche la version du **projet** (`- Modèle : AgoraMesh-MD …`). La
 
 ## Limites
 
-- **`AGENTS.md` du modèle (environ 40 Kio) dépasse la limite de lecture par défaut de Codex (32 Kio)** : la fin du fichier n'est pas chargée dans le contexte. Le plugin n'y peut rien ; le réglage se fait dans `~/.codex/config.toml`, par exemple `project_doc_max_bytes = 65536`.
+- **Taille d'`AGENTS.md`** : Codex n'en lit que 32 Kio par défaut (`project_doc_max_bytes` de `~/.codex/config.toml`). Le modèle garde `AGENTS.md` sous 30 000 octets, avec les interdictions absolues en tête ; `outils/tests_agents_md.py` le vérifie en CI. Le plugin n'y est pour rien : si un projet fait grossir son `AGENTS.md` au-delà, c'est la fin du fichier qui manque à Codex.
+- **Le plugin n'apporte pas les règles de permission** de `.claude/settings.json` (`permissions.ask` du régime D) : elles ne viennent qu'avec le dossier du modèle.
 
 ## Pour les mainteneurs
 
 - Source unique des scripts : `AgoraMesh-MD/100-equipe/outil-veille-inbox/`. Après toute modification, lancer `python outils/synchroniser_plugin.py`, puis `python -B outils/tests_plugin.py` (rejoué aussi par GitHub Actions).
 - Modifier `scripts/lancer_veille.py`, `hooks/hooks.json` ou les copies, c'est modifier les scripts de veille : revue de l'auditeur (`AGENTS.md` § 5) et `tests_veille.py` rejoué.
-- Toute modification de `plugins/agoramesh/` augmente la `version` (0.3.0 → 0.3.1, ou plus) dans les deux manifestes et dans `.claude-plugin/marketplace.json`, puis `python outils/synchroniser_plugin.py --enregistrer-version` met à jour `outils/plugin-version.json`. Il refuse une version égale ou inférieure à la précédente.
+- Toute modification de `plugins/agoramesh/` augmente la `version` (par exemple 0.3.2 → 0.3.3) dans les deux manifestes et dans `.claude-plugin/marketplace.json`, puis `python outils/synchroniser_plugin.py --enregistrer-version` met à jour `outils/plugin-version.json`. Il refuse une version égale ou inférieure à la précédente.
 - **Les noms ne changent plus** : `agoramesh` (plugin) et `agoramesh-md` (catalogue) sont les identifiants sous lesquels le plugin est installé ; un test les fige. Si un renommage devenait inévitable, Claude Code accepte une table `renames` (ancien nom → nouveau) dans le catalogue, qui migre les installations existantes.
 
 ### Grille de revue d'une PR qui touche le plugin
