@@ -68,5 +68,43 @@ class RenvoisVersLesRegles(unittest.TestCase):
                 self.assertIn("règle d'AGENTS.md § ", texte(chemin))
 
 
+class RevueEtApprobations(unittest.TestCase):
+    """REVIEW.md, APPROBATIONS.md, interdiction des services payants et clé « orchestrateur »."""
+
+    def test_interdiction_service_payant(self):
+        tete = texte(AGENTS).split("\n## ", 2)[1]  # le § 12, en tête
+        self.assertRegex(tete, r"service payant \(abonnement, API ou jetons facturés\) sans validation explicite du chef de projet")
+
+    def test_review_md_trois_classes(self):
+        review = texte(MODELE / "REVIEW.md")
+        for classe in ("**Important**", "**Mineur**", "**Préexistant**"):
+            with self.subTest(classe=classe):
+                self.assertIn(classe, review)
+        self.assertIn("préexistant", texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
+
+    def test_approbations_verifiables(self):
+        lignes = [l for l in texte(MODELE / "APPROBATIONS.md").splitlines() if re.match(r"^\| A\d+ \|", l)]
+        self.assertTrue(lignes, "aucune ligne A<n> dans la table d'APPROBATIONS.md")
+        numeros = [l.split("|")[1].strip() for l in lignes]
+        self.assertEqual(numeros, [f"A{i}" for i in range(1, len(numeros) + 1)], "numéros A<n> à la suite")
+        for ligne in lignes:
+            cellules = [c.strip() for c in ligne.strip("|").split("|")]
+            with self.subTest(ligne=cellules[0]):
+                self.assertEqual(len(cellules), 4)
+                self.assertTrue(all(cellules), "chaque ligne nomme le changement, les approbations et la preuve")
+        self.assertIn("Service payant", lignes[0])
+        agents = texte(AGENTS)
+        self.assertIn("`REVIEW.md`", agents)
+        self.assertIn("`APPROBATIONS.md`", agents)
+
+    def test_cle_orchestrateur_coherente(self):
+        import json
+        table = json.loads(texte(MODELE / "100-equipe" / "outil-veille-inbox" / "agents-ide.json"))
+        self.assertEqual(table.get("orchestrateur"), table.get("claude"),
+                         "composition par défaut : l'IDE claude porte l'orchestrateur")
+        self.assertEqual(table.get("orchestrateur"), "{{ORCHESTRATEUR}}")
+        self.assertIn(table["orchestrateur"], table.get("equipe", []))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

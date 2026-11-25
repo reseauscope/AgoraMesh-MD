@@ -1,0 +1,35 @@
+# REVIEW.md : consignes de revue de l'auditeur
+
+> Lu par l'auditeur avant chaque revue croisée, et par tout outil de revue qui cherche un `REVIEW.md` à la racine du projet. Il résume les règles ; la procédure est le skill `revue-croisee`, le formulaire est `100-equipe/040-Revues/_GABARIT-revue.md`. En cas d'écart, `AGENTS.md` prime (§ 2). Qui doit approuver quoi : `APPROBATIONS.md`.
+
+## 1. Avant de relire
+
+- Vous n'êtes pas l'exécutant du lot, et vous travaillez dans une autre session que lui (`AGENTS.md` § 4). Un sous-agent peut donner un avis, jamais la revue.
+- Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou de `git diff <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
+- Rejouez vous-même chaque critère d'acceptation du handoff (`C1`, `C2`…). Un critère non rejoué interdit le GO.
+- Aucun service payant pour relire : ni API facturée, ni jetons, ni service de revue en ligne payant, sauf validation explicite du chef de projet (`AGENTS.md` § 12). La revue se fait dans votre session.
+
+## 2. Trois classes de constats
+
+Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable et une conséquence observable, avec sa preuve, marqué `[vérifié]` ou `[supposé]`.
+
+| Classe | Ce qu'elle couvre | Gravité au gabarit | Effet sur le verdict |
+|---|---|---|---|
+| **Important** | Défaut que le lot introduit ou aggrave : régression, perte de données, sécurité, règle d'`AGENTS.md` enfreinte, documentation fausse, cas rare réel. | bloquant ou important | Bloquant `[vérifié]` : NO-GO. Important : GO après corrections. |
+| **Mineur** (*nit*) | Conséquence cosmétique : coquille, libellé, mise en forme. | mineur | Aucun : peut attendre. |
+| **Préexistant** | Défaut déjà présent sur le commit de base, que le lot ne touche pas. Preuve : le même déclencheur sur le commit de base donne la même conséquence. | préexistant | Aucun sur ce lot. Signalé à l'orchestrateur par l'INBOX, qui en fait un lot ou un point à trancher. |
+
+- Un défaut préexistant que le lot aggrave ou rend plus facile à déclencher est **Important**, pas préexistant.
+- Une préférence, une crainte sans déclencheur ou une amélioration hors périmètre n'est pas un constat : elle va en « Remarques hors constat ».
+- Un point `[supposé]` ne peut pas bloquer.
+
+## 3. Ce que la revue vérifie toujours
+
+1. Les critères d'acceptation du handoff, un par ligne, avec leur résultat attendu fixé avant l'exécution.
+2. Les contraintes : chemins relatifs, aucun secret (`veille_inbox.py --controle-secrets`), données sensibles restées dans le projet, seuil de modification automatique, horodatages lus sur l'horloge.
+3. La sonde de régression : chaque test ajouté pour un défaut échoue sans la correction, sur une copie jetable.
+4. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
+
+## 4. Rendre le verdict
+
+GO, GO après corrections, NO-GO ou arbitrage requis, avec les numéros des constats qui le fondent, par une entrée INBOX (skill `repondre-a-une-tache`). Le gabarit dit qui est en `à` et en `cc`. Au deuxième NO-GO sur un même lot, le verdict est « arbitrage requis ». Le verdict ne se réécrit pas ; il ne vaut que pour le candidat relu.

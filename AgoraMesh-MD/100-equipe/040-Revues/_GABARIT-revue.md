@@ -50,6 +50,7 @@ Un constat par ligne. La gravité dépend de la conséquence, pas de l'effort de
 - **Bloquant** : la conséquence touche une fonction existante (régression), les données, la sécurité, ou une règle de `AGENTS.md` (droits, ajout seul, horodatage, confidentialité). Il doit être `[vérifié]`.
 - **Important** : la conséquence est réelle mais limitée (cas rare, contournement simple, documentation fausse), ou le constat reste `[supposé]`.
 - **Mineur** : la conséquence est cosmétique.
+- **Préexistant** : le défaut est déjà là sur le commit de base et le lot ne le touche pas (même déclencheur, même conséquence sur la base). Hors verdict ; signalé à l'orchestrateur par l'INBOX. S'il est aggravé par le lot, il est important ou bloquant (`REVIEW.md` § 2).
 
 L'**origine** dit qui peut corriger, donc à qui le constat est adressé :
 - **code** : le livrable lui-même ; à l'exécutant ;
@@ -61,7 +62,7 @@ L'auditeur ne remplace jamais un critère par un critère plus faible pour pouvo
 
 | N° | Gravité | Origine | Déclencheur (comment le reproduire) | Conséquence observée | Preuve (commande, sortie, chemin) | Marqueur |
 |---|---|---|---|---|---|---|
-| 1 | bloquant / important / mineur | code / test / handoff / environnement | | | | [vérifié] / [supposé] |
+| 1 | bloquant / important / mineur / préexistant | code / test / handoff / environnement | | | | [vérifié] / [supposé] |
 
 ### Sonde de régression
 Pour chaque test que le lot ajoute afin de couvrir un défaut : le test doit échouer sans la correction. L'auditeur le montre sur une **copie jetable**, hors du dépôt (dossier temporaire ou `git worktree` supprimé ensuite) : il y retire la correction, lance le test, constate l'échec, puis supprime la copie. Il ne touche jamais au code versionné (`AGENTS.md` § 12). Un échec de compilation ou d'import ne compte pas : c'est l'assertion visée qui doit échouer.
