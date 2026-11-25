@@ -223,7 +223,7 @@ Canal prioritaire : `100-equipe/010-INBOX.md`.
 - l'exécuter et rendre le livrable avec une entrée `FAIT` ;
 - ou, s'il ne peut pas la mener à terme dans la session, ajouter une entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque.
 
-Refuser une tâche hors périmètre reste permis (§ 6), mais par une entrée motivée, jamais par le silence. **Au début de chaque session**, l'agent relève dans l'INBOX les tâches qui lui sont attribuées et sans réponse de sa part, et les traite avant toute autre.
+Refuser une tâche hors périmètre reste permis (§ 6), mais par une entrée motivée, jamais par le silence. **Le refus revient à qui a confié la tâche** : l'entrée `REFUS` porte toujours dans `à` l'auteur de l'entrée refusée (en pratique l'orchestrateur), jamais seulement en copie ; sinon le lot reste sans propriétaire. Le corps dit pourquoi et, si l'agent le sait, quel rôle devrait la recevoir. **Un dispatch ne nomme qu'un exécutant** : son champ `à` porte un seul nom, celui de l'exécutant désigné du handoff ; l'auditeur et les autres agents concernés vont en `cc`. Deux exécutants, c'est deux lots, deux handoffs et deux dispatchs, sur des fichiers disjoints : sinon chacun traite le même lot « avant toute autre tâche ». **Au début de chaque session**, l'agent relève dans l'INBOX les tâches qui lui sont attribuées et sans réponse de sa part, et les traite avant toute autre.
 
 **Demander aux agents de traiter leurs tâches.** Le chef de projet peut, à tout moment, coller dans le chat de chaque session la consigne de reprise (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`) : l'agent relit l'INBOX, relève ses tâches ouvertes, les traite une à une et rend compte dans l'INBOX.
 
