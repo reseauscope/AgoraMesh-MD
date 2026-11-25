@@ -5,7 +5,7 @@
 ## 1. Avant de relire
 
 - Vous n'êtes pas l'exécutant du lot, et vous travaillez dans une autre session que lui (`AGENTS.md` § 4). Un sous-agent peut donner un avis, jamais la revue.
-- Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou de `git diff <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
+- Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou `veille_inbox.py --empreinte-candidat <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
 - Rejouez vous-même chaque critère d'acceptation du handoff (`C1`, `C2`…). Un critère non rejoué interdit le GO.
 - Aucun service payant pour relire : ni API facturée, ni jetons, ni service de revue en ligne payant, sauf validation explicite du chef de projet (`AGENTS.md` § 12). La revue se fait dans votre session.
 
@@ -24,6 +24,8 @@ Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable e
 - Un point `[supposé]` ne peut pas bloquer.
 
 ## 3. Ce que la revue vérifie toujours
+
+Trois réflexes d'abord (repris de l'évaluateur d'anthropics/cwc-long-running-agents) : juger ce que montre une preuve, pas ce que son nom ou le rapport de l'exécutant laisse croire ; un fichier de preuve qui ne s'ouvre pas, ou une sortie absente, est une preuve manquante ; si vous vous surprenez à penser que « ça marche sûrement », arrêtez et cherchez la preuve.
 
 1. Les critères d'acceptation du handoff, un par ligne, avec leur résultat attendu fixé avant l'exécution.
 2. Les contraintes : chemins relatifs, aucun secret (`veille_inbox.py --controle-secrets`), données sensibles restées dans le projet, seuil de modification automatique, horodatages lus sur l'horloge.
