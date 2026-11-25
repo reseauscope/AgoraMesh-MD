@@ -63,7 +63,10 @@ def empreinte(dossier: Path) -> str:
 
 
 def sans_releve(texte: str) -> str:
-    return "\n".join(l for l in texte.splitlines() if not l.startswith("- Relevé : "))
+    """Retire l'heure du relevé, y compris dans la sortie JSON d'un hook, où le rapport tient sur
+    une seule ligne (retours à la ligne échappés) : deux lancements de part et d'autre d'un
+    changement de minute doivent rester comparables."""
+    return re.sub(r"- Relevé : \d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{4}", "- Relevé : <heure>", texte)
 
 
 class Plugin(unittest.TestCase):
