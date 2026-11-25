@@ -133,6 +133,13 @@ Limites :
 - Les hooks ne bloquent jamais l'agent : en cas d'erreur, ils se taisent ; l'encadré en tête de `AGENTS.md` et de l'INBOX reste le filet de sécurité.
 - Pour que la veille relève bien les tâches, chaque entrée de l'INBOX commence, sous son titre `## AAAA-MM-JJ HH:MM ±zzzz : OBJET`, par un bloc de champs : `- id :`, `- de :`, `- à :`, et pour une réponse `- répond à : #<identifiant>` et `- statut :` (`AGENTS.md` § 7). `veille_inbox.py --agent "<Nom>" --modele-entree` donne le squelette, heure et identifiant compris.
 
+## Relire une session d'IDE
+L'exécutant cite ses sessions dans son journal de chantier (ligne « Sessions » : IDE, identifiant, commit de départ) ; l'auditeur y retrouve les preuves du journal (`AGENTS.md` § 6 et § 9, gabarit de revue). Les fichiers restent sur le poste :
+- Codex : `~/.codex/sessions/AAAA/MM/JJ/rollout-*.jsonl` ; l'identifiant et le commit de départ sont dans la première ligne (`session_meta`).
+- Claude Code : `~/.claude/projects/<dossier du projet>/<identifiant>.jsonl`.
+
+Pour parcourir une session Codex, le lecteur open source [euphony](https://github.com/openai/euphony) convient, à quatre conditions : ouvrir un **fichier local** (jamais une URL publique avec `?path=`, qui suppose une session publiée) ; ne pas activer la **traduction** (elle envoie le texte à l'API d'OpenAI) ; ne lancer son serveur que sur `127.0.0.1` ; ne pas utiliser le **mode éditeur** sur une pièce de revue. Il ne montre ni les tours interrompus (`turn_aborted`) ni les compactages de contexte (`compacted`) : les chercher dans le fichier lui-même. Il ne lit pas les sessions Claude Code.
+
 ## Principes à conserver
 Ajout seul sur les fichiers communs, un fichier par agent, exécutant différent de l'auditeur, un nom unique et une session par agent, faits marqués `[vérifié]` ou `[supposé]`, dates lues sur l'horloge, échéances jamais imposées, chemins relatifs, tâche attribuée toujours traitée, question au chef de projet toujours posée dans le chat avec trois options, décisions du chef de projet consignées dans `090-Decisions/`.
 
