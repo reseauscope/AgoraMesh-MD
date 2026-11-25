@@ -737,6 +737,147 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
 
     note(not list(Path(tmp).rglob("__pycache__")), "appels réels : aucun __pycache__ créé")
 
+# ---------------------------------------------------------------- Panne visible et INBOX en ajout seul (AGENTS.md § 6 et § 7)
+with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
+    outil = Path(tmp) / "100-equipe" / "outil-veille-inbox"
+    outil.mkdir(parents=True)
+    for nom in ("veille_inbox.py", "veille_hook.py", "agents-ide.json"):
+        shutil.copyfile(ICI / nom, outil / nom)
+    inbox = outil.parent / "010-INBOX.md"
+    debut = "# INBOX\n\n---\n\n" + J("PREMIERE", "g1", "Opus")
+    inbox.write_text(debut, encoding="utf-8")
+    env_garde = dict(os.environ, PYTHONIOENCODING="utf-8", AGENT_NOM="Opus")
+
+    def crochet(evenement: str, entree: object = None, script: Path = outil / "veille_hook.py") -> tuple[int, str]:
+        brut = entree if isinstance(entree, str) else json.dumps(entree or {}, ensure_ascii=False)
+        p = subprocess.run([sys.executable, "-B", str(script), "--ide", "claude", "--evenement", evenement],
+                           input=brut, capture_output=True, text=True, encoding="utf-8", env=env_garde, cwd=tmp)
+        return p.returncode, p.stdout
+
+    def refuse(entree: dict) -> bool:
+        code, sortie = crochet("ecriture", entree)
+        if code != 0:
+            return False
+        if not sortie.strip():
+            return False
+        decision = json.loads(sortie)["hookSpecificOutput"]
+        return decision["hookEventName"] == "PreToolUse" and decision["permissionDecision"] == "deny"
+
+    def passe(entree: dict) -> bool:
+        code, sortie = crochet("ecriture", entree)
+        return code == 0 and sortie.strip() == ""
+
+    # Panne : l'agent la lit dans son contexte, le code reste 0.
+    inbox.rename(outil.parent / "inbox-de-cote.md")
+    inbox.mkdir()
+    for evenement in ("demarrage", "message"):
+        code, sortie = crochet(evenement)
+        note(code == 0 and sortie.startswith("VEILLE INBOX EN PANNE (") and "lisez 100-equipe/010-INBOX.md" in sortie,
+             f"panne : INBOX illisible, avis visible à l'événement {evenement}, code 0", sortie[:300])
+    code, sortie = crochet("lecture", {"tool_name": "Read", "tool_input": {"file_path": str(inbox)}})
+    note(code == 0 and "VEILLE INBOX EN PANNE" in json.loads(sortie)["hookSpecificOutput"]["additionalContext"],
+         "panne : après lecture de l'INBOX, avis dans additionalContext", sortie[:300])
+    code, sortie = crochet("lecture", {"tool_name": "Read", "tool_input": {"file_path": "README.md"}})
+    note(code == 0 and sortie == "", "panne : une lecture sans rapport avec l'INBOX reste silencieuse", sortie[:200])
+    inbox.rmdir()
+    (outil.parent / "inbox-de-cote.md").rename(inbox)
+    casse = Path(tmp) / "casse"
+    casse.mkdir()
+    shutil.copyfile(outil / "veille_hook.py", casse / "veille_hook.py")
+    (casse / "veille_inbox.py").write_text("raise ImportError('module cassé pour le test')\n", encoding="utf-8")
+    code, sortie = crochet("demarrage", script=casse / "veille_hook.py")
+    note(code == 0 and "VEILLE INBOX EN PANNE (ImportError : module cassé pour le test)" in sortie,
+         "panne : module de veille cassé, motif nommé dans l'avis", sortie[:300])
+    code, sortie = crochet("demarrage")
+    note(code == 0 and "EN PANNE" not in sortie and "# Veille INBOX : Opus" in sortie, "panne : sans panne, rapport normal")
+    (outil / "agents-ide.json").write_text("{\n  \"claude\": \"Opus\",\n}\n", encoding="utf-8")
+    code, sortie = crochet("demarrage")
+    note(code == 0 and "agents-ide.json est inutilisable (JSON invalide, ligne " in sortie,
+         "configuration : agents-ide.json invalide signalé avec la ligne, au lieu de « agent inconnu » seul", sortie[:500])
+    (outil / "agents-ide.json").unlink()
+    code, sortie = crochet("demarrage")
+    note(code == 0 and "inutilisable" not in sortie, "configuration : agents-ide.json absent, pas d'alerte (modèle vierge)")
+    shutil.copyfile(ICI / "agents-ide.json", outil / "agents-ide.json")
+
+    # Outils de fichiers (Claude Code) : seul l'ajout en fin de fichier passe.
+    ajout = J("SECONDE", "g2", "Sol", heure="09:30")
+    chemin = str(inbox)
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": chemin, "content": debut + ajout}}),
+         "ajout seul : Write qui garde tout et ajoute à la fin, accepté")
+    note(refuse({"tool_name": "Write", "tool_input": {"file_path": chemin, "content": ajout}}),
+         "ajout seul : Write qui écrase l'INBOX, refusé")
+    note(refuse({"tool_name": "Write", "tool_input": {"file_path": chemin, "content": debut.replace("PREMIERE", "CORRIGEE")}}),
+         "ajout seul : Write qui corrige une entrée existante, refusé")
+    fin = debut[-40:]
+    note(passe({"tool_name": "Edit", "tool_input": {"file_path": chemin, "old_string": fin, "new_string": fin + ajout}}),
+         "ajout seul : Edit qui ajoute après la dernière ligne, accepté")
+    note(refuse({"tool_name": "Edit", "tool_input": {"file_path": chemin, "old_string": "PREMIERE", "new_string": "AUTRE"}}),
+         "ajout seul : Edit qui change un titre, refusé")
+    note(refuse({"tool_name": "Edit", "tool_input": {"file_path": chemin, "old_string": "# INBOX", "new_string": "# INBOX\n\nInsertion"}}),
+         "ajout seul : Edit qui insère au milieu, refusé")
+    note(refuse({"tool_name": "MultiEdit", "tool_input": {"file_path": chemin, "edits": [
+        {"old_string": fin, "new_string": fin + ajout}, {"old_string": "PREMIERE", "new_string": "X"}]}}),
+         "ajout seul : MultiEdit dont une édition réécrit, refusé")
+    note(passe({"tool_name": "Edit", "tool_input": {"file_path": chemin, "old_string": "absent", "new_string": "y"}}),
+         "ajout seul : Edit dont le texte n'existe pas, laissé à l'outil (il échouera seul)")
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": str(outil.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"), "content": "x"}}),
+         "ajout seul : un autre fichier n'est pas contrôlé")
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": str(Path(tmp) / "neuf" / "010-INBOX.md"), "content": "x"}}),
+         "ajout seul : création d'une INBOX qui n'existe pas encore, acceptée")
+    vierge = Path(tmp) / "vierge" / "100-equipe"
+    vierge.mkdir(parents=True)
+    (vierge / "010-INBOX.md").write_text("# INBOX : {{NOM_PROJET}}\n\n---\n", encoding="utf-8")
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": str(vierge / "010-INBOX.md"), "content": "# INBOX : Projet Alpha\n\n---\n"}}),
+         "ajout seul : remplir le titre {{NOM_PROJET}} du modèle vierge, accepté")
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": "100-equipe/010-INBOX.md", "content": debut + ajout}, "cwd": tmp}),
+         "ajout seul : chemin relatif lu depuis le dossier de la session")
+
+    # Commandes shell (Claude Code et Codex) : redirection simple, édition sur place, effacement refusés.
+    cible = "100-equipe/010-INBOX.md"
+    for cmd in (f"echo x > {cible}", f"sed -i 's/a/b/' {cible}", f"sed --in-place -e 's/a/b/' {cible}", f"perl -pi -e 's/a/b/' {cible}",
+                f"rm {cible}", f"Remove-Item {cible}", f"Set-Content -Path {cible} -Value x", f"'x' | Out-File {cible}",
+                f"echo x | tee {cible}", f"truncate -s 0 {cible}", f"python x.py>{cible}"):
+        note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » refusé")
+    for cmd in (f"echo x >> {cible}", f"cat {cible}", f"grep -n Opus {cible} 2>&1", f"Add-Content {cible} 'x'",
+                f"'x' | Out-File {cible} -Append", f"echo x | tee -a {cible}", f"cp actif-prevu.md {cible}",
+                f"Move-Item actif.md {cible}", f"sed -n 1,5p {cible}", f"cat {cible} > copie.md", "echo x > autre.md"):
+        note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
+    note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
+
+    # Correctifs apply_patch (Codex) : aucune ligne retirée, ni suppression, ni recréation.
+    def correctif(*lignes: str) -> dict:
+        return {"tool_name": "apply_patch", "tool_input": {"command": "\n".join(("*** Begin Patch", *lignes, "*** End Patch"))}}
+    note(passe(correctif(f"*** Update File: {cible}", "@@", " ---", "+", "+## 2026-11-25 10:00 +0000 : X")),
+         "apply_patch : ajout de lignes, accepté")
+    note(refuse(correctif(f"*** Update File: {cible}", "@@", "-## ancien titre", "+## nouveau titre")),
+         "apply_patch : ligne retirée de l'INBOX, refusé")
+    note(refuse(correctif(f"*** Delete File: {cible}")), "apply_patch : suppression de l'INBOX, refusée")
+    note(refuse(correctif(f"*** Add File: {cible}", "+tout neuf")), "apply_patch : INBOX recréée, refusée")
+    note(passe(correctif("*** Update File: Dev/src/a.py", "@@", "-x", "+y", f"+# voir {cible}")),
+         "apply_patch : autre fichier modifié, même s'il cite l'INBOX, accepté")
+
+    # Dans le doute, c'est non : contrôle en panne sur l'INBOX = refus ; ailleurs, on laisse passer.
+    inbox.write_bytes(b"\xff\xfe invalide")
+    note(refuse({"tool_name": "Write", "tool_input": {"file_path": chemin, "content": "x"}}),
+         "panne du contrôle : INBOX illisible, écriture refusée par prudence")
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": str(Path(tmp) / "autre.md"), "content": "x"}}),
+         "panne du contrôle : sans rapport avec l'INBOX, rien n'est bloqué")
+    note(passe("pas du JSON"), "contrôle : entrée illisible sans mention de l'INBOX, laissée passer")
+    note(refuse("pas du JSON mais 010-INBOX.md"), "contrôle : entrée illisible qui nomme l'INBOX, refusée")
+    note(not list(Path(tmp).rglob("__pycache__")), "garde : aucun __pycache__ créé")
+
+# Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
+for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "Bash", "PowerShell")),
+                        (".codex/hooks.json", ("Bash", "apply_patch"))):
+    source = ICI.parent.parent / reglage
+    if not source.exists():
+        print(f"NON CONTRÔLÉ : {reglage} absent")
+        continue
+    avant = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("PreToolUse", [])
+    ok = bool(avant) and "--evenement','ecriture'" in avant[0]["hooks"][0]["command"]
+    ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
+    note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read")
+
 print()
 print(f"{sum(resultats)}/{len(resultats)} cas réussis" + ("" if all(resultats) else " — DES ÉCHECS"))
 sys.exit(0 if all(resultats) else 1)

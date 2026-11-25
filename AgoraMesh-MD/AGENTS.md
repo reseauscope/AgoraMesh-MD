@@ -179,7 +179,7 @@ Les procédures répétées sont décrites pas à pas dans `.agents/skills/<nom>
 Canal prioritaire : `100-equipe/010-INBOX.md`.
 
 - **Une seule INBOX fait foi** : celle du dossier principal du projet (ou de la branche principale, une fois le dépôt choisi, § 11). La copie qu'un agent trouve dans une autre branche, un `git worktree`, une tâche dans le cloud ou un job de CI se lit, mais ne s'écrit pas : une entrée rédigée là est réécrite par son auteur dans l'INBOX principale. L'orchestrateur ne fusionne jamais une INBOX venue d'une branche.
-- **Ajout seul, en fin de fichier.** Jamais réécrit, restructuré ni résumé. Seule exception : le retrait des entrées closes lors du rituel de remise au propre, ci-dessous.
+- **Ajout seul, en fin de fichier.** Jamais réécrit, restructuré ni résumé. Seule exception : le retrait des entrées closes lors du rituel de remise au propre, ci-dessous. Dans Claude Code et Codex, un hook avant outil l'impose : une écriture qui modifie ou retire du texte déjà présent dans `010-INBOX.md` (outil d'écriture, correctif, redirection `>`, `sed -i`, effacement) est refusée avec son motif ; l'ajout en fin de fichier passe, et le remplacement par copie (`cp`, `mv`) du rituel d'archivage aussi, sous feu vert. C'est un garde-fou contre l'erreur, pas une barrière : la règle reste celle-ci.
 - Un agent ne touche jamais aux entrées des autres et ne déclare jamais FAIT ce qu'il n'a pas exécuté lui-même.
 - Signature : le champ `de` de chaque contribution, et le nom de l'auteur seul sur la dernière ligne.
 - **Format d'une entrée : un titre, un bloc de champs, un corps libre.** Seul le bloc de champs est lu par la veille : rien de ce qu'écrit le corps ne clôt ni ne remplace une tâche. Un bloc de code ou un commentaire HTML doit pourtant se refermer dans l'entrée qui l'ouvre : laissé ouvert, il rend l'entrée « à vérifier », car un titre en colonne 1 ouvre une entrée même à l'intérieur. Squelette prêt à remplir, heure lue sur l'horloge et identifiant neuf : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`.
@@ -230,10 +230,12 @@ Refuser une tâche hors périmètre reste permis (§ 6), mais par une entrée mo
 
 | IDE | Déclencheur | Moments |
 |---|---|---|
-| Claude Code | hooks `.claude/settings.json` → `veille_hook.py` | démarrage ou reprise ; chaque message (seulement s'il y a du nouveau) ; après toute lecture de `010-INBOX.md` ou `AGENTS.md` (Read, Bash, PowerShell, Grep) |
-| ChatGPT / Codex | hooks `.codex/hooks.json` → `veille_hook.py` | mêmes moments (lecture par commande shell ou outil de lecture). Les hooks d'un projet ne tournent qu'une fois approuvés (`/hooks` ou « Review hooks ») |
+| Claude Code | hooks `.claude/settings.json` → `veille_hook.py` | démarrage ou reprise ; chaque message (seulement s'il y a du nouveau) ; après toute lecture de `010-INBOX.md` ou `AGENTS.md` (Read, Bash, PowerShell, Grep) ; avant toute écriture (Write, Edit, MultiEdit, Bash, PowerShell), refus d'une réécriture de `010-INBOX.md` |
+| ChatGPT / Codex | hooks `.codex/hooks.json` → `veille_hook.py` | mêmes moments (lecture par commande shell ou outil de lecture ; refus d'une réécriture avant une commande shell ou un correctif `apply_patch`). Les hooks d'un projet ne tournent qu'une fois approuvés (`/hooks` ou « Review hooks ») |
 | Antigravity | règle permanente `.agents/rules/veille-inbox.md` ; workflow `/veille` | début de conversation, chaque lecture des deux fichiers, entre deux étapes |
 | Tout autre IDE | encadré en tête de `AGENTS.md` et de `010-INBOX.md` | chaque lecture des deux fichiers |
+
+**Veille en panne : dans le doute, c'est non.** Si la veille ne peut pas s'établir (INBOX illisible, script cassé), le hook ne bloque pas l'agent mais lui écrit `VEILLE INBOX EN PANNE (<motif>)` : l'agent lit alors l'INBOX lui-même, ne tient aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la veille, et signale la panne au chef de projet. Un `agents-ide.json` inutilisable (JSON invalide) est signalé en alerte, avec la ligne fautive. Si le contrôle d'écriture tombe lui-même en panne sur un outil qui nomme `010-INBOX.md`, il refuse l'écriture.
 
 Le même rapport n'est injecté qu'une fois : un rappel identique au précédent est omis. En complément, `/loop 10m python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"` reste possible dans une longue session sans échange. Ne pas réagir depuis le rapport seul : relire l'entrée dans l'INBOX.
 

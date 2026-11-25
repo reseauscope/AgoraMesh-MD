@@ -1,7 +1,8 @@
 """Veille de l'INBOX : entrées nouvelles, tâches ouvertes d'un agent, points EN ATTENTE.
 
 Lecture seule sur 010-INBOX.md et 005-A-TRANCHER-CHEF-DE-PROJET.md. Écrit
-uniquement, dans ce dossier, le pointeur et le rapport de l'agent concerné.
+uniquement, dans ce dossier, le pointeur et le rapport de l'agent concerné, et
+jamais à travers un lien symbolique (voir ecriture_sure).
 Chemins calculés depuis l'emplacement du script : valables sur tout poste.
 
 Usage :
@@ -148,6 +149,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -157,6 +159,55 @@ INBOX = ICI.parent / "010-INBOX.md"
 A_TRANCHER = ICI.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
 AGENTS_IDE = ICI / "agents-ide.json"
 VERSION = ICI.parent.parent / "VERSION"  # version du modèle AgoraMesh-MD dont part le projet
+
+
+def _est_lien(chemin: Path) -> bool:
+    """Lien symbolique, ou jonction Windows (Python 3.12 et plus savent la reconnaître)."""
+    return chemin.is_symlink() or bool(getattr(chemin, "is_junction", lambda: False)())
+
+
+def ecriture_sure(chemin: Path) -> bool:
+    """Vrai si la veille peut écrire `chemin` sans suivre de lien : le fichier n'est ni un lien ni
+    autre chose qu'un fichier ordinaire, et aucun dossier entre lui et la racine du projet (le
+    dossier qui contient 100-equipe/) n'est un lien. Un dépôt cloné ne peut donc pas faire écraser
+    par la veille un fichier situé hors du projet. Les dossiers au-dessus du projet ne sont pas
+    examinés : ils appartiennent au poste, pas au dépôt."""
+    racine = Path(os.path.abspath(ICI.parent.parent))
+    cible = Path(os.path.abspath(chemin))
+    try:
+        if racine not in cible.parents:
+            return False
+        if _est_lien(cible) or (cible.exists() and not cible.is_file()):
+            return False
+        dossier = cible.parent
+        while dossier != racine:
+            if _est_lien(dossier):
+                return False
+            dossier = dossier.parent
+        return True
+    except OSError:
+        return False
+
+
+def ecrire_sur(chemin: Path, texte: str) -> bool:
+    """Écrit `texte` dans `chemin` si ecriture_sure le permet ; renvoie False sinon, sans rien écrire.
+    Écriture dans un fichier temporaire du même dossier, puis remplacement : un lien apparu entre
+    le contrôle et l'écriture est remplacé, jamais suivi. Le nom temporaire commence comme le
+    fichier final, pour rester couvert par les mêmes lignes du .gitignore."""
+    if not ecriture_sure(chemin):
+        return False
+    fd, temporaire = tempfile.mkstemp(prefix=chemin.stem + ".tmp-", suffix=chemin.suffix, dir=str(chemin.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texte)
+        os.replace(temporaire, chemin)
+    except BaseException:
+        try:
+            os.unlink(temporaire)
+        except OSError:
+            pass
+        raise
+    return True
 
 # Grammaire unique des identifiants (ASCII) : production, lecture des titres, lecture des réponses.
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -245,6 +296,21 @@ def _table_ide() -> dict:
         return table if isinstance(table, dict) else {}
     except (OSError, ValueError):
         return {}
+
+
+def agents_ide_illisible() -> str:
+    """Motif, si agents-ide.json existe mais ne peut pas servir (JSON invalide, autre chose qu'un objet,
+    fichier illisible) ; chaîne vide s'il est absent ou valable. Un fichier absent est normal ; un
+    fichier cassé se signale, au lieu de passer pour « agent inconnu » (AGENTS.md § 6)."""
+    if not AGENTS_IDE.exists():
+        return ""
+    try:
+        table = json.loads(AGENTS_IDE.read_bytes().decode("utf-8"))
+    except json.JSONDecodeError as exc:
+        return f"JSON invalide, ligne {exc.lineno}, colonne {exc.colno} : {exc.msg}"
+    except (OSError, ValueError) as exc:
+        return f"fichier illisible ({exc})"
+    return "" if isinstance(table, dict) else "le fichier doit contenir un objet JSON { … }"
 
 
 def agent_de_l_ide(ide: str) -> str:
@@ -888,7 +954,10 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
 
     octets = INBOX.read_bytes()
     texte = octets.decode("utf-8", errors="replace")
-    vu = pointeur.read_text(encoding="utf-8", errors="replace").split() if pointeur.exists() else []
+    # Fichiers de la veille que le dépôt a remplacés par un lien : ni lus ni écrits (ecriture_sure).
+    refus = [f.name for f in ((fichier_rapport, pointeur) if maj else (fichier_rapport,)) if not ecriture_sure(f)]
+    pointeur_sur = ecriture_sure(pointeur)
+    vu = pointeur.read_text(encoding="utf-8", errors="replace").split() if pointeur_sur and pointeur.exists() else []
     try:
         taille = int(vu[0]) if len(vu) == 2 else -1
     except ValueError:
@@ -911,8 +980,16 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     if agent and nom_reserve(agent):
         lignes += ["", f"**ALERTE : « {agent} » est un nom réservé (cc, Tous, équipe, all et leurs variantes).** Un agent qui "
                        "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]
+    config = agents_ide_illisible()
+    if config:
+        lignes += ["", f"**ALERTE : 100-equipe/outil-veille-inbox/agents-ide.json est inutilisable ({config}).** "
+                       "La veille l'ignore : agent de l'IDE et liste de l'équipe inconnus. Le corriger avant tout archivage."]
     if not prefixe_ok:
         lignes += ["", "**ALERTE : la partie déjà lue de l'INBOX a changé (réécriture, archivage ou autre poste).** Relire le fichier en entier."]
+    if refus:
+        lignes += ["", f"**ALERTE : la veille n'a pas écrit {', '.join(refus)}, car c'est un lien symbolique, un fichier "
+                       "spécial, ou un dossier lié dans 100-equipe/outil-veille-inbox/.** Un dépôt piégé peut viser ainsi un "
+                       "fichier hors du projet : vérifier ce dossier et prévenir le chef de projet avant de continuer."]
     lignes += [f"- Entrées nouvelles : {len(entetes)}", ""]
     if len(entetes) > MAX_NOUVELLES:
         lignes += [f"- ({len(entetes) - MAX_NOUVELLES} plus anciennes non listées : relire l'INBOX)"]
@@ -992,9 +1069,9 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     sortie = "\n".join(lignes)
 
     try:
-        fichier_rapport.write_text(sortie + "\n", encoding="utf-8")
+        ecrire_sur(fichier_rapport, sortie + "\n")
         if maj:
-            pointeur.write_text(f"{len(octets)} {empreinte(octets)}\n", encoding="utf-8")
+            ecrire_sur(pointeur, f"{len(octets)} {empreinte(octets)}\n")
     except OSError:
         pass
     return (sortie, len(entetes))

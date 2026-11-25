@@ -8,7 +8,8 @@ Le plugin est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèl
 
 ## Ce que fait le plugin, et ce qu'il ne fait pas
 
-- Trois hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PostToolUse`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read »).
+- Quatre hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read ») ; celui de `PreToolUse` aussi (`Write`, `Edit`, `MultiEdit`, `Bash`, `PowerShell`, `apply_patch`).
+- `PreToolUse` refuse toute réécriture de `010-INBOX.md`, qui est en ajout seul (`AGENTS.md` § 7) ; l'ajout en fin de fichier passe. Si la veille tombe en panne, l'agent reçoit `VEILLE INBOX EN PANNE (<motif>)` au lieu d'un silence.
 - Python 3.9 ou plus, appelé `python` comme dans les hooks manuels. Aucune dépendance, aucun accès réseau.
 - Hors d'un projet AgoraMesh-MD (pas de `100-equipe/010-INBOX.md` dans le dossier de la session ni au-dessus), il ne fait rien et ne dit rien.
 - Il reconnaît l'hôte tout seul : Codex fournit `PLUGIN_ROOT`, Claude Code seulement `CLAUDE_PLUGIN_ROOT`. L'agent est lu dans `agents-ide.json` sous la clé `codex` ou `claude`, comme avec l'installation manuelle, et chaque hôte garde son pointeur de lecture.
@@ -26,7 +27,7 @@ codex plugin add agoramesh@agoramesh-md
 
 Dans l'application : **Add plugin marketplace**, source `reseauscope/AgoraMesh-MD`, référence `main`, chemins `.agents/plugins` et `plugins`, puis installer **AgoraMesh-MD**.
 
-Ensuite, dans une **nouvelle** session Codex ouverte dans le projet : approuver les trois hooks du plugin avec `/hooks` (ligne de commande) ou « Review hooks » (application). Sans cette approbation, Codex ne les exécute pas.
+Ensuite, dans une **nouvelle** session Codex ouverte dans le projet : approuver les quatre hooks du plugin avec `/hooks` (ligne de commande) ou « Review hooks » (application). Sans cette approbation, Codex ne les exécute pas.
 
 Mise à jour : `codex plugin marketplace upgrade agoramesh-md` rafraîchit le catalogue ; relancer ensuite `codex plugin add agoramesh@agoramesh-md` pour réinstaller le plugin `[supposé]`, puis approuver à nouveau les hooks (voir ci-dessous).
 

@@ -159,6 +159,15 @@ class Plugin(unittest.TestCase):
             attendu = any(re.search(f, outil) for f in manuels_filtres)
             self.assertEqual(bool(re.search(filtre, outil)), attendu, outil)
 
+    def test_controle_d_ecriture_aux_memes_outils(self):
+        """PreToolUse du plugin : l'union des outils de Codex et de Claude Code, rien de plus."""
+        plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"]
+        manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"],
+                   lire_json(MODELE / ".claude" / "settings.json")["hooks"]["PreToolUse"][0]["matcher"]]
+        for outil in ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "apply_patch", "Read", "Grep", "read_file"):
+            attendu = any(re.search(f, outil) for f in manuels)
+            self.assertEqual(bool(re.search(plugin, outil)), attendu, outil)
+
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
         self.assertFalse({n for n in noms if n == "__pycache__" or n.endswith(".pyc") or n.startswith(".dernier")
@@ -193,6 +202,42 @@ class Plugin(unittest.TestCase):
         self.assertEqual(sorties["plugin"][1], "")  # rien de nouveau depuis le démarrage
         self.assertEqual(sorties["plugin"][3], "")  # même rapport que celui déjà injecté
         self.assertEqual(empreinte(self.plugin), self.empreinte_plugin)
+
+    def test_reecriture_de_l_inbox_refusee(self):
+        """Ajout seul (AGENTS.md § 7) : le plugin refuse une réécriture de l'INBOX, sous les deux hôtes."""
+        q = self.projet("garde")
+        inbox = q / "100-equipe" / "010-INBOX.md"
+        avant = inbox.read_bytes()
+        for hote in ("codex", "claude"):
+            ecrase = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x > 100-equipe/010-INBOX.md"}}
+            sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, ecrase, hote=hote)
+            self.assertEqual(json.loads(sortie)["hookSpecificOutput"]["permissionDecision"], "deny", hote)
+            ajout = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x >> 100-equipe/010-INBOX.md"}}
+            sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, ajout, hote=hote)
+            self.assertEqual(sortie, "", hote)
+        correctif = {"cwd": str(q), "tool_name": "apply_patch", "tool_input": {"command":
+                     "*** Begin Patch\n*** Update File: 100-equipe/010-INBOX.md\n@@\n-## titre\n+## autre\n*** End Patch"}}
+        sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, correctif)
+        self.assertEqual(json.loads(sortie)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(inbox.read_bytes(), avant)
+        self.assertEqual(empreinte(self.plugin), self.empreinte_plugin)
+
+    def test_panne_visible(self):
+        """Veille en panne : l'agent lit l'avis dans son contexte au lieu d'un silence (AGENTS.md § 6)."""
+        q = self.projet("panne")
+        (self.plugin / "scripts" / "veille_inbox.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
+        sortie, _ = self.lancer(self.plugin_cmd("SessionStart"), q, {"cwd": str(q)})
+        self.assertIn("VEILLE INBOX EN PANNE", sortie)
+        lecture = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "cat 100-equipe/010-INBOX.md"}}
+        sortie, _ = self.lancer(self.plugin_cmd("PostToolUse"), q, lecture)
+        self.assertIn("VEILLE INBOX EN PANNE", json.loads(sortie)["hookSpecificOutput"]["additionalContext"])
+        (self.plugin / "scripts" / "veille_hook.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
+        ecrase = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x > 100-equipe/010-INBOX.md"}}
+        sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, ecrase)
+        self.assertEqual(json.loads(sortie)["hookSpecificOutput"]["permissionDecision"], "deny")
+        autre = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x > notes.md"}}
+        sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, autre)
+        self.assertEqual(sortie, "")
 
     def test_lecture_de_l_inbox(self):
         q = self.projet("q")
