@@ -41,7 +41,7 @@ Les choix faits par l'exécutant **dans son périmètre** (structure du code, no
 Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la levée des réserves. L'auditeur le lit avant de relire le code.
 
 - **Livré :** <fichiers créés ou modifiés, chemins relatifs>
-- **Candidat livré :** commit de base `<empreinte courte>` ; empreinte SHA-256 de chaque fichier livré, ou de `git diff <base>`. La même empreinte figure dans l'entrée `PRÊT POUR LA REVUE` ; elle change à chaque correction.
+- **Candidat livré :** commit de base `<empreinte courte>` ; empreinte SHA-256 de chaque fichier livré, ou empreinte unique donnée par `python 100-equipe/outil-veille-inbox/veille_inbox.py --empreinte-candidat <base>` (`git diff` et fichiers non suivis, hors INBOX, revues et `Log_Works.md`). La même empreinte figure dans l'entrée `PRÊT POUR LA REVUE` ; elle change à chaque correction.
 - **Sessions :** <reprendre la ligne d'en-tête ; elle figure aussi dans le corps de l'entrée `PRÊT POUR LA REVUE`, pas dans son bloc de champs.>
 - **Critères d'acceptation :** tableau recopié du § 5 du handoff **dès la création du journal**, une ligne par critère, toutes à « non rejoué ». Une ligne ne change d'état qu'avec la commande lancée et sa sortie. Pas de `PRÊT POUR LA REVUE` tant qu'une ligne reste « non rejoué » sans raison écrite.
 

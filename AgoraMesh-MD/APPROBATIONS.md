@@ -17,7 +17,7 @@ Une ligne par type de changement. « Chef » veut dire le chef de projet, lui se
 | A7 | Statut `ANNULÉ`, `SUSPENDU` ou `REPRIS` | Décision du Chef dans le chat, écrite par l'orchestrateur déclaré | Entrée de l'auteur nommé par la clé `orchestrateur` d'`agents-ide.json`, avec `répond à` |
 | A8 | Archivage des entrées closes de l'INBOX (rituel du § 7) | Feu vert du Chef aux quatre conditions | Avant l'action : sortie de `veille_inbox.py --controle-archivage`, instantané et preuve de conservation (empreinte SHA-256 de chaque entrée retirée), joints à la demande (skill `archivage-inbox`) ; entrée INBOX qui consigne le feu vert. Après : ligne `ORGA` dans `Log_Works.md` |
 | A9 | Modification par script au-delà de `{{SEUIL_FICHIERS}}` fichiers | Autorisation ponctuelle du Chef | Avant l'action : entrée INBOX qui nomme le script, les fichiers et le dry-run |
-| A10 | Changement de version d'un outil, d'un SDK ou d'une dépendance | Décision du Chef | Avant l'action : décision dans `090-Decisions/` ; version consignée dans le handoff |
+| A10 | Changement de version d'un outil, d'un SDK ou d'une dépendance, ou de modèle d'un agent | Décision du Chef | Avant l'action : décision dans `090-Decisions/` ; version consignée dans le handoff. Au changement de modèle, la décision ouvre aussi un point à trancher : quelles consignes de conduite (pas les règles d'`AGENTS.md`) n'ont plus servi et peuvent être allégées |
 | A11 | Changement de rôle d'un agent | Décision du Chef | Avant l'action : décision reportée dans la charte |
 | A12 | Autre action du régime L ou C (réversible) | Aucune avant ; entrée INBOX après une action C | Après l'action : entrée INBOX pour C |
 
@@ -25,7 +25,7 @@ Une ligne par type de changement. « Chef » veut dire le chef de projet, lui se
 
 - **Avant d'agir**, l'agent cherche sa ligne. S'il en trouve plusieurs, la plus exigeante s'applique ; A12 ne vaut que si aucune autre ne s'applique. S'il n'en trouve aucune, il demande au Chef (§ 7 bis) et n'agit pas.
 - **À la revue**, l'auditeur vérifie les preuves marquées « à la revue » pour le lot relu (`REVIEW.md` § 3). Une preuve absente est un constat dont la gravité suit le gabarit de revue : un manquement à une règle d'`AGENTS.md` (A1, régime D, interdiction du § 12) est **bloquant** ; l'origine est celle du manquement (« code » si le livrable l'a causé, « environnement » si c'est une décision qui manque).
-- **Avant le commit ou l'action**, l'orchestrateur joint à sa demande de feu vert la ligne qui s'applique et la liste des preuves « avant l'action » qu'il a retrouvées, sous la forme du § 3 ci-dessous.
+- **Avant le commit ou l'action**, l'orchestrateur joint à sa demande de feu vert la ligne qui s'applique et la liste des preuves « avant l'action » qu'il a retrouvées, sous la forme du § 3 ci-dessous. Pour A2 à A4, juste avant le commit, `python 100-equipe/outil-veille-inbox/veille_inbox.py --controle-commit <revue> --feu-vert "#<id>"` cherche les quatre preuves de A2 (verdict GO exact, empreinte du candidat recalculée, secrets, feu vert consigné par l'orchestrateur déclaré dans une entrée qui cite le fichier de la revue), chacune « manquante » par défaut : sans code 0, pas de commit. Il ne juge pas les quatre conditions du feu vert (`AGENTS.md` § 6), que l'orchestrateur vérifie lui-même.
 - Une approbation ne vaut que pour ce qu'elle nomme : une autre cible ou une seconde exécution demande une nouvelle approbation.
 
 ## 3. Demande de feu vert : en-tête vérifiable

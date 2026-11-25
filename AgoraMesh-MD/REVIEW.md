@@ -5,7 +5,7 @@
 ## 1. Avant de relire
 
 - Vous n'êtes pas l'exécutant du lot, et vous travaillez dans une autre session que lui (`AGENTS.md` § 4). Un sous-agent peut donner un avis, jamais la revue.
-- Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou de `git diff <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
+- Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou `veille_inbox.py --empreinte-candidat <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
 - Rejouez vous-même chaque critère d'acceptation du handoff (`C1`, `C2`…). Un critère non rejoué interdit le GO.
 - Aucun service payant pour relire : ni API facturée, ni jetons, ni service de revue en ligne payant, sauf validation explicite du chef de projet (`AGENTS.md` § 12). La revue se fait dans votre session.
 

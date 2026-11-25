@@ -8,6 +8,7 @@ Code de sortie 0 si tous les cas réussissent, 1 sinon.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -1192,6 +1193,102 @@ cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
     + F("10:00", "Fable (chef de projet)", "Opus", ident="p15", repond="#p1", statut="ANNULÉ"), "Opus",
     [TACHE_P1, "Opus : OBJET [#p15]"])
 v.orchestrateur_declare = _orch_reel
+
+# ---------------------------------------------------------------- Contrôle avant commit (APPROBATIONS.md A2), échec par défaut
+if shutil.which("git"):
+    with tempfile.TemporaryDirectory(prefix="agoramesh-commit-") as tmp:
+        racine = Path(tmp)
+        outil = racine / "100-equipe" / "outil-veille-inbox"
+        outil.mkdir(parents=True)
+        (racine / "Dev").mkdir()
+        (racine / "100-equipe" / "040-Revues").mkdir()
+        shutil.copyfile(ICI / "veille_inbox.py", outil / "veille_inbox.py")
+        (outil / "agents-ide.json").write_text(json.dumps({"claude": "Opus", "orchestrateur": "Opus",
+                                                           "equipe": ["Opus", "Sol", "Fable"]}), encoding="utf-8")
+        NOM_REVUE = "20261125-revue-lot1-par-Sol.md"
+        inbox = outil.parent / "010-INBOX.md"
+        inbox.write_text("# INBOX\n\n---\n\n", encoding="utf-8")
+        (racine / "Dev" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        (racine / "Dev" / "b.py").write_text("y = 1\n", encoding="utf-8")
+        git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "base"], check=True)
+        base = subprocess.run(git + ["rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        (racine / "Dev" / "a.py").write_text("x = 2\n", encoding="utf-8")
+
+        def empreinte_cli() -> str:
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--empreinte-candidat", base],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            m = re.search(r"\b[0-9a-f]{64}\b", p.stdout)
+            return m.group(0) if m else ""
+
+        empreinte = empreinte_cli()
+        note(len(empreinte) == 64, "commit : --empreinte-candidat donne une empreinte SHA-256")
+
+        def revue(verdict: str, candidat: str = "") -> Path:
+            r = racine / "100-equipe" / "040-Revues" / NOM_REVUE
+            r.write_text(f"# Revue : lot 1 par Sol\n\n- **Date :** x\n- **Candidat relu :** commit de base `{base}` ; "
+                         + (candidat or f"empreinte de `--empreinte-candidat {base}` : `{empreinte}`")
+                         + f"\n- **Statut :** rendue\n\n## 5. Verdict\n{verdict}\n\n- **Revues NO-GO déjà rendues :** 0\n",
+                         encoding="utf-8")
+            return r
+
+        with inbox.open("a", encoding="utf-8") as f:
+            f.write(F("10:00", "Opus (orchestrateur)", "Tous", "FEU VERT DE COMMIT", ident="fv1",
+                      corps=f"Feu vert du chef de projet donné dans le chat pour le lot 1, revue {NOM_REVUE}.")
+                    + F("10:02", "Fable (développeur)", "Opus", "DEMANDE", ident="fv2",
+                        corps=f"Je demande le feu vert du chef pour {NOM_REVUE}.")
+                    + F("10:03", "Opus (orchestrateur)", "Tous", "FEU VERT AUTRE LOT", ident="fv3",
+                        corps="Feu vert du chef de projet pour le lot 2.")
+                    + F("10:05", "Opus (orchestrateur)", "Tous", "POINT", ident="sans1", corps=NOM_REVUE))
+
+        def controle(r: Path, *extra: str) -> tuple[int, str]:
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-commit", str(r), *extra],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            return p.returncode, p.stdout
+
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 0 and "prêt" in sortie and sortie.count(" : trouvée") == 4,
+             "commit : quatre preuves trouvées, code 0 (entrées INBOX ajoutées après la revue hors empreinte)", sortie[:600])
+        code, sortie = controle(revue("**GO.**"), "--feu-vert", "fv1")
+        note(code == 0, "commit : verdict en gras avec point, identifiant sans « # »", sortie[:400])
+        code, sortie = controle(revue("GO"))
+        note(code == 1 and "PAS PRÊT" in sortie and "feu vert : manquante" in sortie, "commit : sans --feu-vert, la preuve manque", sortie[:400])
+        for ident, motif, nom in (("#sans1", "ne consigne aucun feu vert", "entrée sans feu vert"),
+                                  ("#inconnu", "introuvable", "entrée introuvable"),
+                                  ("#fv2", "pas de l'orchestrateur", "« feu vert » écrit par l'exécutant"),
+                                  ("#fv3", "ne cite pas la revue", "feu vert d'un autre lot")):
+            code, sortie = controle(revue("GO"), "--feu-vert", ident)
+            note(code == 1 and motif in sortie, f"commit : feu vert refusé ({nom})", sortie[:400])
+        for verdict in ("GO après corrections", "GO (sous réserve de C3)", "GO (après corrections des constats 2 et 3)",
+                        "NO-GO", "Arbitrage requis", "GO | GO après corrections | NO-GO | Arbitrage requis"):
+            code, sortie = controle(revue(verdict), "--feu-vert", "#fv1")
+            note(code == 1 and "revue : manquante" in sortie, f"commit : verdict « {verdict[:28]} » n'est pas un GO", sortie[:300])
+        code, sortie = controle(revue("GO", f"empreinte : `{'0' * 64}`"), "--feu-vert", "#fv1")
+        note(code == 1 and "a changé depuis la revue" in sortie, "commit : candidat modifié après la revue, empreinte différente")
+        sha_a = hashlib.sha256((racine / "Dev" / "a.py").read_bytes()).hexdigest()
+        code, sortie = controle(revue("GO", f"`Dev/a.py` : `{sha_a}`"), "--feu-vert", "#fv1")
+        note(code == 0, "commit : liste de fichiers complète, à leur empreinte", sortie[:400])
+        (racine / "Dev" / "b.py").write_text("y = 2\n", encoding="utf-8")
+        code, sortie = controle(revue("GO", f"`Dev/a.py` : `{sha_a}`"), "--feu-vert", "#fv1")
+        note(code == 1 and "absent(s) de la liste relue" in sortie and "Dev/b.py" in sortie,
+             "commit : un fichier changé hors de la liste relue n'est pas couvert", sortie[:400])
+        (racine / "Dev" / "b.py").write_text("y = 1\n", encoding="utf-8")
+        (racine / "Dev" / "nouveau.txt").write_text("z\n", encoding="utf-8")
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 1 and "a changé depuis la revue" in sortie, "commit : fichier non suivi ajouté après la revue détecté", sortie[:400])
+        (racine / "Dev" / "nouveau.txt").unlink()
+        code, sortie = controle(racine / "absente.md", "--feu-vert", "#fv1")
+        note(code == 1 and "revue illisible" in sortie and "candidat : manquante" in sortie, "commit : revue absente, tout reste manquant")
+        r = revue("GO")
+        (outil.parent / "note.md").write_text("cle = sk-ant-api03-" + "A1b2C3d4E5f6G7h8" * 4 + "\n", encoding="utf-8")
+        code, sortie = controle(r, "--feu-vert", "#fv1")
+        note(code == 1 and "secrets : manquante" in sortie, "commit : secret probable dans 100-equipe/, preuve manquante", sortie[:400])
+        journal = subprocess.run(git + ["log", "--oneline"], capture_output=True, text=True).stdout.strip().splitlines()
+        note(len(journal) == 1, "commit : le contrôle n'a rien commité")
+else:
+    print("NON CONTRÔLÉ : git absent, --controle-commit non rejoué")
 
 # ---------------------------------------------------------------- Arrêt d'urgence, garde de l'auditeur, rappel de fin (cwc-long-running-agents)
 with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
