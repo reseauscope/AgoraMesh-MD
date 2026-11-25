@@ -70,6 +70,8 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Journal de chantier** (`030-Handoffs/_GABARIT-journal-de-chantier.md`), tenu par l'exécutant pendant le lot, sur le modèle du `PLANS.md` de l'OpenAI Agents SDK : point de reprise, avancement horodaté, surprises et découvertes, journal des décisions, bilan. But : qu'une autre session reprenne le chantier avec le handoff et le journal seuls. Le handoff gagne un tableau de critères d'acceptation (commande et résultat attendu) et une section « Suivi pendant l'exécution » ; renvois dans `_GABARIT-etapes-coding.md`, la charte (§ 6), `AGENTS.md` § 5 et la consigne 002.
 
 ### Corrigé
+- **Veille muette quand elle ne peut pas écrire** (relevé par la revue de l'analyse d'anthropics/sandbox-runtime) : sans droit d'écriture dans `outil-veille-inbox/` (droits, disque plein, bac à sable en lecture seule), la veille rendait « ok » et taisait l'erreur ; son pointeur n'avançait jamais. Elle signale maintenant `État : alerte (fichier de la veille non écrit)` avec le fichier et le motif, et `--etat` (qui n'écrit rien) passe en alerte si le dossier est en lecture seule. Plugin `agoramesh` 0.4.2. Vérifié aussi sous sandbox-runtime (`outils/essai_bac_a_sable.py`, veille sans aucun droit d'écriture).
+
 Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
 - **Veille, identité des agents** : destinataires et auteurs comparés par nom entier ; une tâche pour « Sol Nord » n'apparaît plus chez « Sol », et une tâche envoyée par « Sol Nord » à « Sol » n'est plus masquée. `veille_inbox.py`
 - **Veille, pointeurs** : deux noms différents ne partagent plus leurs fichiers de pointeur et de rappel (« A+B » et « A B »).
