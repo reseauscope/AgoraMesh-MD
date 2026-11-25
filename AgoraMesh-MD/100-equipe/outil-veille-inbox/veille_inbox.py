@@ -20,6 +20,11 @@ Usage :
                                                    compare l'INBOX à l'actif prévu après archivage (fichier F),
                                                    pour chaque membre de l'équipe (agents-ide.json, « equipe ») ;
                                                    code 0 si aucun état de tâche ne change, 1 sinon
+  python veille_inbox.py --trace "#<id>" [--session F ...]
+                                                   tout ce qui porte cet identifiant : la demande et ses réponses
+                                                   (INBOX et archives), Log_Works.md, journaux, revues, décisions,
+                                                   points à trancher ; avec --session, les commandes d'une session
+                                                   d'IDE qui le citent (extraire_session.py). Lecture seule.
 
 Déclenchement automatique à la lecture de 010-INBOX.md ou de AGENTS.md :
 veille_hook.py (hooks Claude Code et Codex), règle .agents/rules/veille-inbox.md
@@ -895,6 +900,102 @@ def entrees_json(texte: str) -> list[dict]:
     return res
 
 
+# Fichiers où chercher un identifiant pour --trace, relatifs à la racine du projet, dans cet ordre.
+TRACE_FICHIERS = ("Log_Works.md", "100-equipe/030-Handoffs/*.md", "100-equipe/040-Revues/*.md",
+                  "100-equipe/090-Decisions/*.md", "100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md")
+
+
+def _lisible(chemin: Path) -> bool:
+    """Fichier ordinaire du projet, atteint sans lien symbolique (même règle que l'écriture)."""
+    return chemin.is_file() and ecriture_sure(chemin)
+
+
+def trace(ident: str, sessions: tuple[str, ...] = ()) -> tuple[str, bool]:
+    """Chronologie d'un identifiant INBOX : (texte Markdown, trouvé quelque part).
+    Lecture seule. L'ordre de chaque partie est celui du fichier (AGENTS.md § 7), pas l'heure écrite.
+    Un fichier lié hors du projet, ou illisible, est nommé et ignoré. Les gabarits (_GABARIT-*) sont ignorés."""
+    cle = ident.lstrip("#").lower()
+    motif = re.compile(rf"#{re.escape(cle)}(?![a-z0-9-])", ASCII_SANS_CASSE)
+    racine = ICI.parent.parent
+    sortie = [f"# Trace de #{cle}", ""]
+    ignores: list[str] = []
+    trouve = False
+
+    sortie += ["## INBOX : demande, réponses, mentions", ""]
+    sources = [INBOX] + sorted(INBOX.parent.glob("010-INBOX-archive-*.md"))
+    lignes_inbox = []
+    for chemin in sources:
+        if not chemin.exists():
+            continue
+        if not _lisible(chemin):
+            ignores.append(f"`{chemin.relative_to(racine).as_posix()}` (lien ou fichier spécial)")
+            continue
+        try:
+            texte = chemin.read_text(encoding="utf-8", errors="replace")
+        except OSError as erreur:
+            ignores.append(f"`{chemin.name}` ({erreur})")
+            continue
+        rel = chemin.relative_to(racine).as_posix()
+        liste = entrees(texte)
+        fins = [e["debut"] for e in liste[1:]] + [len(texte)]
+        for e, j, fin in zip(liste, entrees_json(texte), fins):
+            brut = texte[e["debut"]:fin]   # titre, bloc de champs et corps tels qu'écrits
+            if e["id"].lower() == cle:
+                role = "demande"
+            elif cle in [r.lstrip("#").lower() for r in j["repond_a"]]:
+                role = "réponse" + (f", {j['statut']}" if j["statut"] else "")
+            elif motif.search(brut):
+                role = "mention"
+            else:
+                continue
+            lignes_inbox.append(f"- `{rel}:{e['ligne']}` · {role} · #{e['id']} de {j['auteur'] or '?'} · {_libelle(e)}"
+                                + (" · **à vérifier**" if e["a_verifier"] else ""))
+    sortie += lignes_inbox or ["Aucune entrée."]
+    trouve = trouve or bool(lignes_inbox)
+
+    sortie += ["", "## Log_Works.md, journaux, revues, décisions, points à trancher", ""]
+    lignes_fichiers = []
+    for modele in TRACE_FICHIERS:
+        for chemin in sorted(racine.glob(modele)):
+            if chemin.name.startswith("_GABARIT"):
+                continue
+            rel = chemin.relative_to(racine).as_posix()
+            if not _lisible(chemin):
+                ignores.append(f"`{rel}` (lien ou fichier spécial)")
+                continue
+            try:
+                texte = chemin.read_text(encoding="utf-8", errors="replace")
+            except OSError as erreur:
+                ignores.append(f"`{rel}` ({erreur})")
+                continue
+            for n, ligne in enumerate(texte.split("\n"), 1):
+                if motif.search(ligne):
+                    court = ligne.strip()
+                    court = court if len(court) <= 200 else court[:199] + "…"
+                    lignes_fichiers.append(f"- `{rel}:{n}` · {court}")
+    sortie += lignes_fichiers or ["Aucune ligne."]
+    trouve = trouve or bool(lignes_fichiers)
+
+    if sessions:
+        import extraire_session  # même dossier ; chargé seulement ici
+        sortie += ["", "## Sessions d'IDE", ""]
+        for nom in sessions:
+            try:
+                res, sha = extraire_session.lire(Path(nom))
+            except (OSError, ValueError) as erreur:
+                sortie.append(f"- `{Path(nom).name}` : illisible ({erreur})")
+                continue
+            cite = f"#{cle}" in res["ids"]
+            trouve = trouve or cite
+            sortie.append(extraire_session.markdown(extraire_session.filtrer(res, f"#{cle}"), sha, Path(nom).name, f"#{cle}")
+                          if cite else f"- `{Path(nom).name}` ({res['ide']}, SHA-256 `{sha}`) : ne cite pas #{cle}")
+            sortie.append("")
+
+    if ignores:
+        sortie += ["", "## Ignorés", ""] + [f"- {i}" for i in ignores]
+    return "\n".join(sortie).rstrip() + "\n", trouve
+
+
 def modele_entree(agent: str, ident: str, maintenant: datetime | None = None) -> str:
     """Squelette d'une nouvelle entrée au format à champs, heure lue sur l'horloge."""
     horo = (maintenant or datetime.now().astimezone()).strftime("%Y-%m-%d %H:%M %z")
@@ -1074,7 +1175,22 @@ def main() -> int:
     ap.add_argument("--sauf", default="", metavar="NOMS",
                     help="avec --controle-archivage : destinataires qui ne répondent pas dans l'INBOX (le chef de projet), "
                          "séparés par des virgules ; le retrait d'une entrée qui leur est adressée n'est pas signalé pour eux")
+    ap.add_argument("--trace", default="", metavar="#ID",
+                    help="afficher tout ce qui porte cet identifiant (INBOX, archives, Log_Works.md, journaux, revues, "
+                         "décisions), sans avancer le pointeur ; code 1 s'il n'apparaît nulle part")
+    ap.add_argument("--session", action="append", default=[], metavar="FICHIER",
+                    help="avec --trace : session d'IDE (Codex ou Claude Code) où chercher aussi l'identifiant ; répétable")
     args = ap.parse_args()
+    if args.session and not args.trace:
+        print("--session ne s'emploie qu'avec --trace.", file=sys.stderr)
+        return 2
+    if args.trace:
+        if not REF_ENTIERE.match(args.trace if args.trace.startswith("#") else "#" + args.trace):
+            print(f"Identifiant mal écrit : {args.trace} (attendu : #<identifiant> du champ « id »)", file=sys.stderr)
+            return 2
+        texte, trouve = trace(args.trace.strip(), tuple(args.session))
+        print(texte, end="")
+        return 0 if trouve else 1
     if args.controle_archivage:
         try:
             apres = Path(args.controle_archivage).read_text(encoding="utf-8", errors="replace")

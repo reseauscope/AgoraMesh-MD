@@ -1,7 +1,8 @@
 """Veille de l'INBOX : entrées nouvelles, tâches ouvertes d'un agent, points EN ATTENTE.
 
 Lecture seule sur 010-INBOX.md et 005-A-TRANCHER-CHEF-DE-PROJET.md. Écrit
-uniquement, dans ce dossier, le pointeur et le rapport de l'agent concerné.
+uniquement, dans ce dossier, le pointeur et le rapport de l'agent concerné, et
+jamais à travers un lien symbolique (voir ecriture_sure).
 Chemins calculés depuis l'emplacement du script : valables sur tout poste.
 
 Usage :
@@ -19,6 +20,11 @@ Usage :
                                                    compare l'INBOX à l'actif prévu après archivage (fichier F),
                                                    pour chaque membre de l'équipe (agents-ide.json, « equipe ») ;
                                                    code 0 si aucun état de tâche ne change, 1 sinon
+  python veille_inbox.py --trace "#<id>" [--session F ...]
+                                                   tout ce qui porte cet identifiant : la demande et ses réponses
+                                                   (INBOX et archives), Log_Works.md, journaux, revues, décisions,
+                                                   points à trancher ; avec --session, les commandes d'une session
+                                                   d'IDE qui le citent (extraire_session.py). Lecture seule.
 
 Déclenchement automatique à la lecture de 010-INBOX.md ou de AGENTS.md :
 veille_hook.py (hooks Claude Code et Codex), règle .agents/rules/veille-inbox.md
@@ -148,6 +154,7 @@ import json
 import os
 import re
 import sys
+import tempfile
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -157,6 +164,55 @@ INBOX = ICI.parent / "010-INBOX.md"
 A_TRANCHER = ICI.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
 AGENTS_IDE = ICI / "agents-ide.json"
 VERSION = ICI.parent.parent / "VERSION"  # version du modèle AgoraMesh-MD dont part le projet
+
+
+def _est_lien(chemin: Path) -> bool:
+    """Lien symbolique, ou jonction Windows (Python 3.12 et plus savent la reconnaître)."""
+    return chemin.is_symlink() or bool(getattr(chemin, "is_junction", lambda: False)())
+
+
+def ecriture_sure(chemin: Path) -> bool:
+    """Vrai si la veille peut écrire `chemin` sans suivre de lien : le fichier n'est ni un lien ni
+    autre chose qu'un fichier ordinaire, et aucun dossier entre lui et la racine du projet (le
+    dossier qui contient 100-equipe/) n'est un lien. Un dépôt cloné ne peut donc pas faire écraser
+    par la veille un fichier situé hors du projet. Les dossiers au-dessus du projet ne sont pas
+    examinés : ils appartiennent au poste, pas au dépôt."""
+    racine = Path(os.path.abspath(ICI.parent.parent))
+    cible = Path(os.path.abspath(chemin))
+    try:
+        if racine not in cible.parents:
+            return False
+        if _est_lien(cible) or (cible.exists() and not cible.is_file()):
+            return False
+        dossier = cible.parent
+        while dossier != racine:
+            if _est_lien(dossier):
+                return False
+            dossier = dossier.parent
+        return True
+    except OSError:
+        return False
+
+
+def ecrire_sur(chemin: Path, texte: str) -> bool:
+    """Écrit `texte` dans `chemin` si ecriture_sure le permet ; renvoie False sinon, sans rien écrire.
+    Écriture dans un fichier temporaire du même dossier, puis remplacement : un lien apparu entre
+    le contrôle et l'écriture est remplacé, jamais suivi. Le nom temporaire commence comme le
+    fichier final, pour rester couvert par les mêmes lignes du .gitignore."""
+    if not ecriture_sure(chemin):
+        return False
+    fd, temporaire = tempfile.mkstemp(prefix=chemin.stem + ".tmp-", suffix=chemin.suffix, dir=str(chemin.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texte)
+        os.replace(temporaire, chemin)
+    except BaseException:
+        try:
+            os.unlink(temporaire)
+        except OSError:
+            pass
+        raise
+    return True
 
 # Grammaire unique des identifiants (ASCII) : production, lecture des titres, lecture des réponses.
 ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -844,6 +900,102 @@ def entrees_json(texte: str) -> list[dict]:
     return res
 
 
+# Fichiers où chercher un identifiant pour --trace, relatifs à la racine du projet, dans cet ordre.
+TRACE_FICHIERS = ("Log_Works.md", "100-equipe/030-Handoffs/*.md", "100-equipe/040-Revues/*.md",
+                  "100-equipe/090-Decisions/*.md", "100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md")
+
+
+def _lisible(chemin: Path) -> bool:
+    """Fichier ordinaire du projet, atteint sans lien symbolique (même règle que l'écriture)."""
+    return chemin.is_file() and ecriture_sure(chemin)
+
+
+def trace(ident: str, sessions: tuple[str, ...] = ()) -> tuple[str, bool]:
+    """Chronologie d'un identifiant INBOX : (texte Markdown, trouvé quelque part).
+    Lecture seule. L'ordre de chaque partie est celui du fichier (AGENTS.md § 7), pas l'heure écrite.
+    Un fichier lié hors du projet, ou illisible, est nommé et ignoré. Les gabarits (_GABARIT-*) sont ignorés."""
+    cle = ident.lstrip("#").lower()
+    motif = re.compile(rf"#{re.escape(cle)}(?![a-z0-9-])", ASCII_SANS_CASSE)
+    racine = ICI.parent.parent
+    sortie = [f"# Trace de #{cle}", ""]
+    ignores: list[str] = []
+    trouve = False
+
+    sortie += ["## INBOX : demande, réponses, mentions", ""]
+    sources = [INBOX] + sorted(INBOX.parent.glob("010-INBOX-archive-*.md"))
+    lignes_inbox = []
+    for chemin in sources:
+        if not chemin.exists():
+            continue
+        if not _lisible(chemin):
+            ignores.append(f"`{chemin.relative_to(racine).as_posix()}` (lien ou fichier spécial)")
+            continue
+        try:
+            texte = chemin.read_text(encoding="utf-8", errors="replace")
+        except OSError as erreur:
+            ignores.append(f"`{chemin.name}` ({erreur})")
+            continue
+        rel = chemin.relative_to(racine).as_posix()
+        liste = entrees(texte)
+        fins = [e["debut"] for e in liste[1:]] + [len(texte)]
+        for e, j, fin in zip(liste, entrees_json(texte), fins):
+            brut = texte[e["debut"]:fin]   # titre, bloc de champs et corps tels qu'écrits
+            if e["id"].lower() == cle:
+                role = "demande"
+            elif cle in [r.lstrip("#").lower() for r in j["repond_a"]]:
+                role = "réponse" + (f", {j['statut']}" if j["statut"] else "")
+            elif motif.search(brut):
+                role = "mention"
+            else:
+                continue
+            lignes_inbox.append(f"- `{rel}:{e['ligne']}` · {role} · #{e['id']} de {j['auteur'] or '?'} · {_libelle(e)}"
+                                + (" · **à vérifier**" if e["a_verifier"] else ""))
+    sortie += lignes_inbox or ["Aucune entrée."]
+    trouve = trouve or bool(lignes_inbox)
+
+    sortie += ["", "## Log_Works.md, journaux, revues, décisions, points à trancher", ""]
+    lignes_fichiers = []
+    for modele in TRACE_FICHIERS:
+        for chemin in sorted(racine.glob(modele)):
+            if chemin.name.startswith("_GABARIT"):
+                continue
+            rel = chemin.relative_to(racine).as_posix()
+            if not _lisible(chemin):
+                ignores.append(f"`{rel}` (lien ou fichier spécial)")
+                continue
+            try:
+                texte = chemin.read_text(encoding="utf-8", errors="replace")
+            except OSError as erreur:
+                ignores.append(f"`{rel}` ({erreur})")
+                continue
+            for n, ligne in enumerate(texte.split("\n"), 1):
+                if motif.search(ligne):
+                    court = ligne.strip()
+                    court = court if len(court) <= 200 else court[:199] + "…"
+                    lignes_fichiers.append(f"- `{rel}:{n}` · {court}")
+    sortie += lignes_fichiers or ["Aucune ligne."]
+    trouve = trouve or bool(lignes_fichiers)
+
+    if sessions:
+        import extraire_session  # même dossier ; chargé seulement ici
+        sortie += ["", "## Sessions d'IDE", ""]
+        for nom in sessions:
+            try:
+                res, sha = extraire_session.lire(Path(nom))
+            except (OSError, ValueError) as erreur:
+                sortie.append(f"- `{Path(nom).name}` : illisible ({erreur})")
+                continue
+            cite = f"#{cle}" in res["ids"]
+            trouve = trouve or cite
+            sortie.append(extraire_session.markdown(extraire_session.filtrer(res, f"#{cle}"), sha, Path(nom).name, f"#{cle}")
+                          if cite else f"- `{Path(nom).name}` ({res['ide']}, SHA-256 `{sha}`) : ne cite pas #{cle}")
+            sortie.append("")
+
+    if ignores:
+        sortie += ["", "## Ignorés", ""] + [f"- {i}" for i in ignores]
+    return "\n".join(sortie).rstrip() + "\n", trouve
+
+
 def modele_entree(agent: str, ident: str, maintenant: datetime | None = None) -> str:
     """Squelette d'une nouvelle entrée au format à champs, heure lue sur l'horloge."""
     horo = (maintenant or datetime.now().astimezone()).strftime("%Y-%m-%d %H:%M %z")
@@ -888,7 +1040,10 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
 
     octets = INBOX.read_bytes()
     texte = octets.decode("utf-8", errors="replace")
-    vu = pointeur.read_text(encoding="utf-8", errors="replace").split() if pointeur.exists() else []
+    # Fichiers de la veille que le dépôt a remplacés par un lien : ni lus ni écrits (ecriture_sure).
+    refus = [f.name for f in ((fichier_rapport, pointeur) if maj else (fichier_rapport,)) if not ecriture_sure(f)]
+    pointeur_sur = ecriture_sure(pointeur)
+    vu = pointeur.read_text(encoding="utf-8", errors="replace").split() if pointeur_sur and pointeur.exists() else []
     try:
         taille = int(vu[0]) if len(vu) == 2 else -1
     except ValueError:
@@ -913,6 +1068,10 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
                        "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]
     if not prefixe_ok:
         lignes += ["", "**ALERTE : la partie déjà lue de l'INBOX a changé (réécriture, archivage ou autre poste).** Relire le fichier en entier."]
+    if refus:
+        lignes += ["", f"**ALERTE : la veille n'a pas écrit {', '.join(refus)}, car c'est un lien symbolique, un fichier "
+                       "spécial, ou un dossier lié dans 100-equipe/outil-veille-inbox/.** Un dépôt piégé peut viser ainsi un "
+                       "fichier hors du projet : vérifier ce dossier et prévenir le chef de projet avant de continuer."]
     lignes += [f"- Entrées nouvelles : {len(entetes)}", ""]
     if len(entetes) > MAX_NOUVELLES:
         lignes += [f"- ({len(entetes) - MAX_NOUVELLES} plus anciennes non listées : relire l'INBOX)"]
@@ -992,9 +1151,9 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     sortie = "\n".join(lignes)
 
     try:
-        fichier_rapport.write_text(sortie + "\n", encoding="utf-8")
+        ecrire_sur(fichier_rapport, sortie + "\n")
         if maj:
-            pointeur.write_text(f"{len(octets)} {empreinte(octets)}\n", encoding="utf-8")
+            ecrire_sur(pointeur, f"{len(octets)} {empreinte(octets)}\n")
     except OSError:
         pass
     return (sortie, len(entetes))
@@ -1016,7 +1175,22 @@ def main() -> int:
     ap.add_argument("--sauf", default="", metavar="NOMS",
                     help="avec --controle-archivage : destinataires qui ne répondent pas dans l'INBOX (le chef de projet), "
                          "séparés par des virgules ; le retrait d'une entrée qui leur est adressée n'est pas signalé pour eux")
+    ap.add_argument("--trace", default="", metavar="#ID",
+                    help="afficher tout ce qui porte cet identifiant (INBOX, archives, Log_Works.md, journaux, revues, "
+                         "décisions), sans avancer le pointeur ; code 1 s'il n'apparaît nulle part")
+    ap.add_argument("--session", action="append", default=[], metavar="FICHIER",
+                    help="avec --trace : session d'IDE (Codex ou Claude Code) où chercher aussi l'identifiant ; répétable")
     args = ap.parse_args()
+    if args.session and not args.trace:
+        print("--session ne s'emploie qu'avec --trace.", file=sys.stderr)
+        return 2
+    if args.trace:
+        if not REF_ENTIERE.match(args.trace if args.trace.startswith("#") else "#" + args.trace):
+            print(f"Identifiant mal écrit : {args.trace} (attendu : #<identifiant> du champ « id »)", file=sys.stderr)
+            return 2
+        texte, trouve = trace(args.trace.strip(), tuple(args.session))
+        print(texte, end="")
+        return 0 if trouve else 1
     if args.controle_archivage:
         try:
             apres = Path(args.controle_archivage).read_text(encoding="utf-8", errors="replace")

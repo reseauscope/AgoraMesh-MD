@@ -1,0 +1,15 @@
+{"timestamp":"2026-11-25T09:30:00.000Z","type":"session_meta","payload":{"id":"0199aaaa-bbbb-7ccc-8ddd-eeeeeeeeeeee","timestamp":"2026-11-25T09:30:00.000Z","cwd":"/projets/demo","originator":"codex_cli_rs","cli_version":"0.172.0","git":{"branch":"main","commit_hash":"1bb5aa5c0ffee0000000000000000000000000000"}}}
+{"timestamp":"2026-11-25T09:30:01.000Z","type":"turn_context","payload":{"cwd":"/projets/demo","model":"modele-exemple"}}
+{"timestamp":"2026-11-25T09:30:02.000Z","type":"event_msg","payload":{"type":"user_message","message":"Traite la tâche #261125-0930-fable"}}
+{"timestamp":"2026-11-25T09:30:05.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","call_id":"c1","arguments":"{\"cmd\":\"python -B 100-equipe/outil-veille-inbox/tests_veille.py\",\"workdir\":\"/projets/demo\"}"}}
+{"timestamp":"2026-11-25T09:30:09.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c1","output":"{\"output\":\"OK    cas 1\\nOK    cas 2\\n\\n361/361 cas réussis\\n\",\"metadata\":{\"exit_code\":0,\"duration_seconds\":3.2}}"}}
+{"timestamp":"2026-11-25T09:30:10.000Z","type":"response_item","payload":{"type":"custom_tool_call","name":"apply_patch","call_id":"c2","input":"*** Begin Patch\n*** Update File: Log_Works.md\n@@\n+| ligne | #261125-0930-fable |\n*** End Patch"}}
+{"timestamp":"2026-11-25T09:30:11.000Z","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"c2","output":"Success. Updated the following files:\nM Log_Works.md"}}
+{"timestamp":"2026-11-25T09:30:12.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","call_id":"c3","arguments":"{\"cmd\":\"git diff --stat\"}"}}
+{"timestamp":"2026-11-25T09:30:13.000Z","type":"response_item","payload":{"type":"function_call_output","call_id":"c3","output":"Exit code: 1\nWall time: 0.1 seconds\nOutput:\nfatal: not a git repository"}}
+{"timestamp":"2026-11-25T09:30:14.000Z","type":"response_item","payload":{"type":"reasoning","summary":[],"encrypted_content":"exemple-chiffre"}}
+{"timestamp":"2026-11-25T09:30:15.000Z","type":"event_msg","payload":{"type":"token_count","info":null}}
+{"timestamp":"2026-11-25T09:30:16.000Z","type":"event_msg","payload":{"type":"turn_aborted","reason":"interrupted"}}
+{"timestamp":"2026-11-25T09:31:00.000Z","type":"compacted","payload":{"message":"résumé"}}
+{"timestamp":"2026-11-25T09:31:01.000Z","type":"response_item","payload":{"type":"web_search_call","status":"completed"}}
+{"timestamp":"2026-11-25T09:31:02.000Z","type":"response_item","payload":{"type":"function_call","name":"exec_command","call_id":"c4","arguments":"{\"cmd\":\"python -B outils/tests_plugin.py\"}"}}
