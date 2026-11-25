@@ -5,7 +5,7 @@
 - **Date :** <lue sur l'horloge>
 - **Auditeur :** <agent différent de l'exécutant>
 - **Handoff relu :** <chemin relatif>
-- **Candidat relu :** commit de base `<empreinte courte>` ; fichiers livrés et leur empreinte SHA-256, ou empreinte unique de `git diff <base>` : `<…>`
+- **Candidat relu :** commit de base `<empreinte courte>` ; fichiers livrés et leur empreinte SHA-256 (tous les fichiers changés, sous la forme `` `chemin` : `<sha256>` ``), ou empreinte unique donnée par `veille_inbox.py --empreinte-candidat <base>` : `<…>`
 - **Statut :** en cours | rendue | arbitrée
 
 > **Règle du fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer.
