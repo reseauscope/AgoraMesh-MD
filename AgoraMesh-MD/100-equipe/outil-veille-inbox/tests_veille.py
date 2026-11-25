@@ -557,7 +557,7 @@ cas("auteur : l'entrée signalée reste une tâche de son destinataire", faux_ch
 with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     outil = Path(tmp) / "100-equipe" / "outil-veille-inbox"
     outil.mkdir(parents=True)
-    for nom in ("veille_inbox.py", "veille_hook.py", "agents-ide.json"):
+    for nom in ("veille_inbox.py", "veille_hook.py", "veille.sh", "agents-ide.json"):
         shutil.copyfile(ICI / nom, outil / nom)
     inbox = outil.parent / "010-INBOX.md"
     inbox.write_text("# INBOX\n\n---\n\n" + J("PLUS", "p1", "A+B") + J("ESPACE", "p2", "A B") + J("ALIAS", "p3", "a-b-300273da")
@@ -691,16 +691,33 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
          "rapport : liste « equipe » incomplète, seul le faux chef est signalé", sortie[-900:])
     table["equipe"] = ["Orch", "Sol", "Dev"]
     (outil / "agents-ide.json").write_text(json.dumps(table, ensure_ascii=False), encoding="utf-8")
-    # Commandes des hooks telles qu'écrites dans les réglages des IDE, lancées par l'interpréteur
-    # par défaut du poste (cmd sous Windows, sh ailleurs), depuis un sous-dossier du projet.
+    # Commandes des hooks telles qu'écrites dans les réglages des IDE, lancées comme l'IDE les lance,
+    # depuis un sous-dossier du projet : Claude Code passe « command » à bash (Git Bash sous Windows) ;
+    # Codex passe « commandWindows » à cmd sous Windows et « command » au shell ailleurs.
+    env_hook = dict(env_base, AGENT_NOM="Essai Hook",
+                    PATH=os.path.dirname(sys.executable) + os.pathsep + env_base.get("PATH", ""))
+    env_hook.pop("CLAUDE_PROJECT_DIR", None)
+    git_bash = None
+    if os.name == "nt" and shutil.which("git"):
+        git_bash = next((str(c) for c in (Path(shutil.which("git")).resolve().parents[1] / "bin" / "bash.exe",)
+                         if c.is_file()), None)
     for ide, reglage in (("Claude Code", ".claude/settings.json"), ("Codex", ".codex/hooks.json")):
         source = ICI.parent.parent / reglage
         if not source.exists():
             print(f"NON CONTRÔLÉ : {reglage} absent")
             continue
-        commande = json.loads(source.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]["command"]
-        p = subprocess.run(commande, shell=True, input="{}", capture_output=True, text=True, encoding="utf-8",
-                           env=dict(env_base, AGENT_NOM="Essai Hook"), cwd=str(outil))
+        handler = json.loads(source.read_text(encoding="utf-8"))["hooks"]["SessionStart"][0]["hooks"][0]
+        if os.name != "nt":
+            commande = handler["command"]
+        elif ide == "Codex":
+            commande = handler.get("commandWindows", handler["command"])
+        elif git_bash:
+            commande = [git_bash, "-c", handler["command"]]
+        else:
+            print(f"NON CONTRÔLÉ : {reglage} sans Git Bash (AgoraMesh exige Git for Windows)")
+            continue
+        p = subprocess.run(commande, shell=isinstance(commande, str), input="{}", capture_output=True, text=True,
+                           encoding="utf-8", env=env_hook, cwd=str(outil))
         note(p.returncode == 0 and "# Veille INBOX : Essai Hook" in p.stdout,
              f"réglage {ide} : la commande du hook trouve la veille depuis un sous-dossier, sans variable d'interpréteur",
              f"code {p.returncode} {p.stderr[-200:]}")
@@ -1184,9 +1201,13 @@ for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit",
         print(f"NON CONTRÔLÉ : {reglage} absent")
         continue
     avant = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("PreToolUse", [])
-    ok = bool(avant) and "--evenement','ecriture'" in avant[0]["hooks"][0]["command"]
+    ok = bool(avant) and avant[0]["hooks"][0]["command"].endswith(" --evenement ecriture")
+    ok = ok and avant[0]["hooks"][0].get("onFailure") == "block"
+    _autres = json.loads(source.read_text(encoding="utf-8"))["hooks"]
+    ok = ok and all(g[0]["hooks"][0].get("onFailure") == "continue" for e, g in _autres.items() if e != "PreToolUse")
+    ok = ok and "--evenement','ecriture'" in avant[0]["hooks"][0].get("commandWindows", "--evenement','ecriture'")
     ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
-    note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read")
+    note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read, bloquant en cas de panne")
 
 print()
 print(f"{sum(resultats)}/{len(resultats)} cas réussis" + ("" if all(resultats) else " — DES ÉCHECS"))
