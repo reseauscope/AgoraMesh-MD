@@ -1,6 +1,6 @@
 # Log_Works : registre des évolutions et corrections
 
-Une ligne par changement, en mots courts. **Ajout seul, en fin de tableau** ; on ne modifie ni ne supprime une ligne existante (une erreur se corrige par une nouvelle ligne). Tout agent qui change quelque chose ajoute sa ligne, avec l'heure lue sur l'horloge ; pour un fait passé non horodaté, un intervalle suivi de « (non relevée) ». Règle : `AGENTS.md` § 6.
+Une ligne par changement, en mots courts. **Ajout seul, en fin de tableau** ; on ne modifie ni ne supprime une ligne existante (une erreur se corrige par une nouvelle ligne). Tout agent qui change quelque chose ajoute sa ligne, avec l'heure lue sur l'horloge ; pour un fait passé non horodaté, un intervalle suivi de « (non relevée) ». Règle : `AGENTS.md` § 6 ; cet en-tête, jusqu'au tableau, en fait partie (règle d'AGENTS.md § 6, rang 2 : `AGENTS.md` § 2). Un agent qui n'écrit pas de code y inscrit ses avis qui ont conduit à un changement. Le détail reste dans les handoffs, constats et revues.
 
 **Types :** `CORR` correction · `ÉVOL` évolution · `OUTIL` construction, tests, paquet · `ORGA` organisation de l'équipe · `INCID` incident (écrasement, écriture hors projet, perte), même corrigé aussitôt.
 **État :** `fait` · `en revue` · `commité <hash>` · `commité <hash> avec dérogation <décision>` (commit malgré un NO-GO, `AGENTS.md` § 4) · `annulé`.

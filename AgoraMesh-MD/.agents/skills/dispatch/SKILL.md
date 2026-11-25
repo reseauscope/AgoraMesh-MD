@@ -16,3 +16,9 @@ Règles : `AGENTS.md` § 4 (sous-traitance, échange direct développeur et audi
 7. Arrêter ou mettre en pause un lot déjà confié, sur décision du chef de projet donnée dans le chat : entrée avec `- répond à : #<identifiant du dispatch>`, `- à :` ses destinataires, et `- statut : ANNULÉ. <motif>` (la tâche est close pour tous), `SUSPENDU. <motif>` (elle sort des tâches à traiter) ou, plus tard, `REPRIS`. Le corps cite la décision (heure et canal). La veille n'applique ces statuts que si vous êtes l'orchestrateur déclaré dans `agents-ide.json` (clé `orchestrateur`) ; sinon elle les signale « sans effet ». L'entrée ne crée de tâche pour personne. Relancer la veille pour vérifier l'effet.
 
 Ne pas faire : annuler ou suspendre un lot sans décision du chef de projet, nommer deux exécutants dans le même `à`, fixer une date ou une priorité (réservé au chef de projet), écrire le code, confier à un agent ponctuel des fichiers que le développeur modifie au même moment, commiter sans le GO de l'auditeur et le feu vert du chef de projet.
+
+## Sous-traitance (règle d'AGENTS.md § 4)
+
+Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que comme lui. En cas d'écart, `AGENTS.md` prime.
+
+- **Sous-traitance.** L'orchestrateur peut confier du code à un agent ponctuel. Chaque dispatch est tracé dans l'INBOX (agent, périmètre, fichiers concernés) avant l'exécution ; le chef de projet n'a pas à le valider au préalable. Dès que le dispatch touche `Dev/`, le développeur est en copie (`cc`) et les fichiers confiés sont ceux qu'il ne modifie pas au même moment. Le code d'un agent ponctuel est relu par l'auditeur, comme celui du développeur. S'il est resté dans `030-Chantiers/<agent>/`, c'est le développeur qui l'intègre dans `Dev/`, sur une entrée INBOX de l'orchestrateur, et l'auditeur relit la version intégrée.
