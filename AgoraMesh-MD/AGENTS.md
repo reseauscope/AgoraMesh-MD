@@ -173,6 +173,7 @@ Les procédures répétées sont décrites pas à pas dans `.agents/skills/<nom>
 | `dispatch` | orchestrateur | avant de confier un lot, à un développeur ou à un agent ponctuel |
 | `revue-croisee` | auditeur | à chaque demande `PRÊT POUR LA REVUE`, et pour la contre-vérification |
 | `archivage-inbox` | orchestrateur | au rituel de remise au propre (§ 7) |
+| `suivi-avancement` | superviseur-planificateur | quand le chef de projet demande un point d'avancement ; un autre agent ne l'utilise qu'en lecture (`--dry-run`) |
 
 ## 7. INBOX
 
