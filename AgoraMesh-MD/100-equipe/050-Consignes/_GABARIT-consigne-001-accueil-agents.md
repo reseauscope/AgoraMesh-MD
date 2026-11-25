@@ -23,7 +23,7 @@
 - Ne modifier ni supprimer le travail d'un autre agent.
 - Toute sortie (compilation, environnement virtuel, temporaire) reste dans le dossier du projet.
 - Une question pour le chef de projet : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md` et question posée aussitôt dans le chat, avec trois options dont la première recommandée (`AGENTS.md` § 7 bis).
-- S'arrêter, refuser une demande hors périmètre (par une entrée motivée) ou rendre vide est toujours permis.
+- S'arrêter, refuser une demande hors périmètre (par une entrée motivée, adressée à l'auteur de la demande) ou rendre vide est toujours permis.
 
 ### 3. Rendre
 - Déposer le livrable au chemin convenu (handoff, revue, note) et ajouter une entrée à l'INBOX au format à champs (`AGENTS.md` § 7) : `- id :`, `- de :`, `- à :` sous le titre, et, si elle répond à une tâche, `- répond à : #<identifiant de la tâche>` et `- statut :`. Squelette prêt à remplir : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`.

@@ -113,7 +113,7 @@ Aucun agent ne fixe de date ni d'heure butoir. On écrit « dès que possible »
 Si le projet est utilisé sur plusieurs postes, un support amovible ou par plusieurs IDE sur le même dossier : chemins relatifs uniquement, relecture de la fin de l'INBOX et contrôle de sa date de modification au début de chaque session. Ne jamais travailler à deux sur le même fichier en même temps.
 
 ### 4.12 Tâches attribuées
-Une tâche lue et attribuée est une tâche traitée (`AGENTS.md` § 7) : FAIT, EN COURS, BLOQUÉ ou refus motivé, jamais le silence. La veille se déclenche à chaque lecture de `010-INBOX.md` ou de `AGENTS.md`, dans tout IDE (hooks Claude Code et Codex, règle Antigravity, encadré en tête des deux fichiers) ; chaque agent traite ses tâches ouvertes avant toute autre et clôt chacune par une entrée `Répond à : #<identifiant>`. Le chef de projet relance l'équipe avec la consigne 002 (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`).
+Une tâche lue et attribuée est une tâche traitée (`AGENTS.md` § 7) : FAIT, EN COURS, BLOQUÉ ou refus motivé, adressé à qui a confié la tâche, jamais le silence. La veille se déclenche à chaque lecture de `010-INBOX.md` ou de `AGENTS.md`, dans tout IDE (hooks Claude Code et Codex, règle Antigravity, encadré en tête des deux fichiers) ; chaque agent traite ses tâches ouvertes avant toute autre et clôt chacune par une entrée `Répond à : #<identifiant>`. Le chef de projet relance l'équipe avec la consigne 002 (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`).
 
 ### 4.13 Non-régression *(optionnel, reprise de code)*
 Toute modification d'une fonction existante s'accompagne d'une preuve que le comportement antérieur est conservé ou que son changement est décidé.

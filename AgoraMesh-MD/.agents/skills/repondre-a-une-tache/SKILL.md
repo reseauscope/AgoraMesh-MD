@@ -15,7 +15,7 @@ Règle : `AGENTS.md` § 7. L'INBOX se complète par ajout seul, en fin de fichie
    - `- répond à : #<identifiant de la tâche>` ; plusieurs tâches : identifiants séparés par des virgules.
    - `- statut :` un seul libellé. `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS` closent la tâche ; `EN COURS`, `BLOQUÉ` la laissent ouverte. Un commentaire vient après un point : `FAIT. Tests passés.`
    - Retirer toute ligne laissée `<…>` : sinon l'entrée est « à vérifier » et ne clôt rien.
-4. Écrire le corps : faits marqués `[vérifié]` ou `[supposé]`, preuve (commande et sortie, chemin relatif, empreinte), ce qui reste. Pour `BLOQUÉ` : ce qui manque et qui peut débloquer.
+4. Écrire le corps : faits marqués `[vérifié]` ou `[supposé]`, preuve (commande et sortie, chemin relatif, empreinte), ce qui reste. Pour `BLOQUÉ` : ce qui manque et qui peut débloquer. Pour `REFUS` : `- à :` l'auteur de l'entrée refusée, jamais seulement en copie (`AGENTS.md` § 7) ; dans le corps, pourquoi, et quel rôle devrait la recevoir si vous le savez.
 5. Ajouter l'entrée en fin de fichier, sous le dernier `---`, signature seule sur la dernière ligne, puis `---`.
 6. Relancer la veille : la tâche ne doit plus figurer parmi vos tâches ouvertes (ou figurer « en cours » si le statut n'est pas final). Si l'entrée est signalée hors format ou « à vérifier », écrire une nouvelle entrée correcte, sans modifier la première.
 
