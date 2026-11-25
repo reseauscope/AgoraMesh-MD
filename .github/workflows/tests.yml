@@ -67,10 +67,15 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_plugin.py
-      - name: Taille et ordre d'AGENTS.md (moins de 30 Ko, lu en entier par Codex)
+      - name: Taille, ordre et renvois d'AGENTS.md (moins de 30 Ko, lu en entier par Codex)
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_agents_md.py
+      # Partie mécanique de l'essai à blanc (outils/essai-a-blanc/) : aucun modèle appelé, aucun service payant.
+      - name: Essai à blanc (projet fictif et corrigé)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_essai_a_blanc.py
       # Test de l'avion : les cinq suites rejouées avec toute sortie réseau refusée et consignée.
       - name: Cas de test hors réseau
         env:

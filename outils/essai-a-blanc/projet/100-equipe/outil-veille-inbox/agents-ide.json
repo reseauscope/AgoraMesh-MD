@@ -1,0 +1,7 @@
+{
+  "_lisez-moi": "Essai à blanc (fictif) : équipe Orion (orchestrateur), Lune (développeur), Vega (auditeur) ; chef de projet Camille. Copié par-dessus le modèle par outils/tests_essai_a_blanc.py.",
+  "claude": "Orion",
+  "codex": "Vega",
+  "orchestrateur": "Orion",
+  "equipe": ["Orion", "Lune", "Vega"]
+}
