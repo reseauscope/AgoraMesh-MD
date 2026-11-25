@@ -1,18 +1,21 @@
-# Plugin Codex AgoraMesh-MD
+# Plugin AgoraMesh-MD pour Codex et Claude Code
 
-Ce plugin installe dans Codex la **veille de l'INBOX** d'AgoraMesh-MD (`AGENTS.md` § 7) : au démarrage d'une session, à chaque message du chef de projet et après toute lecture de `010-INBOX.md` ou de `AGENTS.md`, l'agent reçoit ses tâches ouvertes, les entrées nouvelles et les points en attente. C'est la même veille que les hooks de `.codex/hooks.json` du modèle, sans avoir à copier `.codex/` dans chaque projet.
+Ce plugin installe la **veille de l'INBOX** d'AgoraMesh-MD (`AGENTS.md` § 7) dans **Codex** et dans **Claude Code**. Au démarrage d'une session, à chaque message du chef de projet et après toute lecture de `010-INBOX.md` ou de `AGENTS.md`, l'agent reçoit ses tâches ouvertes, les entrées nouvelles et les points en attente. C'est la même veille que les hooks de `.codex/hooks.json` et de `.claude/settings.json` du modèle, sans avoir à les copier dans chaque projet.
 
-Il est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèle) reste valable et complète.
+Un seul dossier sert aux deux hôtes : deux manifestes (`.codex-plugin/plugin.json`, `.claude-plugin/plugin.json`) et un seul `hooks/hooks.json`, que les deux lisent. Il n'y a donc aucune copie à tenir à jour entre une version Codex et une version Claude.
+
+Le plugin est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèle) reste valable et complète.
 
 ## Ce que fait le plugin, et ce qu'il ne fait pas
 
-- Trois hooks, les mêmes que `.codex/hooks.json` : `SessionStart`, `UserPromptSubmit`, `PostToolUse`.
+- Trois hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PostToolUse`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read »).
 - Python 3.9 ou plus, appelé `python` comme dans les hooks manuels. Aucune dépendance, aucun accès réseau.
 - Hors d'un projet AgoraMesh-MD (pas de `100-equipe/010-INBOX.md` dans le dossier de la session ni au-dessus), il ne fait rien et ne dit rien.
-- Il ne contient **pas** les skills par rôle : elles restent dans le projet (`.agents/skills/`), car les renvois de `.claude/skills/` pointent vers elles et un doublon apparaîtrait dans la liste de Codex.
+- Il reconnaît l'hôte tout seul : Codex fournit `PLUGIN_ROOT`, Claude Code seulement `CLAUDE_PLUGIN_ROOT`. L'agent est lu dans `agents-ide.json` sous la clé `codex` ou `claude`, comme avec l'installation manuelle, et chaque hôte garde son pointeur de lecture.
+- Il ne contient **pas** les skills par rôle. Elles restent dans le projet (`.agents/skills/`), car les renvois de `.claude/skills/` pointent vers elles et un doublon (`agoramesh:dispatch` à côté de `dispatch`) apparaîtrait dans les deux hôtes.
 - Il ne change rien à la lecture de `AGENTS.md` par Codex (voir « Limites »).
 
-## Installer
+## Installer dans Codex
 
 En ligne de commande :
 
@@ -27,29 +30,61 @@ Ensuite, dans une **nouvelle** session Codex ouverte dans le projet : approuver 
 
 Mise à jour : `codex plugin marketplace upgrade agoramesh-md` rafraîchit le catalogue ; relancer ensuite `codex plugin add agoramesh@agoramesh-md` pour réinstaller le plugin `[supposé]`, puis approuver à nouveau les hooks (voir ci-dessous).
 
-`[vérifié]` le 2026-11-25 avec Codex 0.172.0 sous Linux : ces deux commandes installent le plugin depuis GitHub, et Codex liste ses trois hooks, « non approuvés », sans avertissement ni erreur. L'exécution dans une vraie session (après approbation) n'a pas été essayée.
+## Installer dans Claude Code
 
-## Plugin ou `.codex/` : choisir l'un des deux
+Dans une session Claude Code :
 
-Avec le plugin, ne pas copier `.codex/` dans le projet, ou y supprimer `.codex/hooks.json` : sinon, dans un projet approuvé, la veille se déclenche deux fois au démarrage. Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/`, `100-equipe/`) se copie comme d'habitude : le plugin lit les données du projet, il ne les remplace pas.
+```text
+/plugin marketplace add reseauscope/AgoraMesh-MD
+/plugin install agoramesh@agoramesh-md
+```
+
+Ou en ligne de commande : `claude plugin marketplace add reseauscope/AgoraMesh-MD`, puis `claude plugin install agoramesh@agoramesh-md`. Depuis Claude Code 2.1.275, une seule commande suffit : `/plugin install agoramesh --marketplace reseauscope/AgoraMesh-MD`.
+
+Claude Code ne demande pas d'approbation propre aux hooks d'un plugin : l'installation vaut accord `[supposé]`, constaté seulement en mode non interactif (`claude -p`). Ouvrir ensuite une **nouvelle** session.
+
+## Vérifier, en trois essais
+
+Après l'installation, dans l'un ou l'autre hôte :
+
+1. **Ouvrir une session dans le projet.** Le rapport « # Veille INBOX » arrive dans le contexte au démarrage ; à la question « quel titre a le texte ajouté au démarrage ? », l'agent répond « Veille INBOX ».
+2. **Demander à l'agent de lire `100-equipe/010-INBOX.md`.** Si le rapport a changé depuis le démarrage, il est injecté de nouveau ; sinon, rien (le même rapport n'est jamais répété).
+3. **Ouvrir une session dans un autre dossier**, hors d'un projet AgoraMesh-MD. Rien n'apparaît.
+
+Dans le projet, `100-equipe/outil-veille-inbox/` reçoit le pointeur de l'agent (`.inbox-lastread-…`) ; le dossier du plugin, lui, ne change pas.
+
+## Plugin ou hooks du projet : choisir l'un des deux, dans chaque hôte
+
+- **Codex** : avec le plugin, ne pas copier `.codex/` dans le projet, ou y supprimer `.codex/hooks.json`. Sinon, dans un projet approuvé, la veille se déclenche deux fois au démarrage.
+- **Claude Code** : avec le plugin, retirer la clé `hooks` de `.claude/settings.json` du projet. Sinon, la veille passe deux fois à chaque événement. Garder `.claude/skills/`.
+
+Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/skills/`, `100-equipe/`) se copie comme d'habitude : le plugin lit les données du projet, il ne les remplace pas.
 
 ## Approbation et sécurité
 
-- **L'approbation suit l'empreinte du plugin entier.** Codex calcule une empreinte SHA-256 de tous les fichiers du plugin installé ; toute mise à jour, même d'un texte, rend les hooks « modifiés » et demande une nouvelle approbation. C'est voulu : on approuve le code qui s'exécutera.
+- **Les hooks d'un plugin tournent partout.** Dans les deux hôtes, les hooks du projet ne se chargent que si le dossier est approuvé. Ceux d'un plugin installé se chargent dans tous les dossiers, approuvés ou non (constaté avec Codex 0.172.0 ; `[supposé]` pour Claude Code). C'est pourquoi le plugin se tait hors d'un projet AgoraMesh-MD et n'exécute que son propre code.
 - **Le plugin n'exécute que ses propres copies** de `veille_inbox.py` et `veille_hook.py` (dossier `scripts/`), chargées par leur chemin, avec `python -I` (le dossier courant et les variables `PYTHON*` sont ignorés). Les scripts du projet ne sont jamais lancés : un dépôt cloné ne peut pas faire exécuter son propre code par le plugin.
-- **Le projet ne fournit que des données** : `010-INBOX.md`, `005-A-TRANCHER-CHEF-DE-PROJET.md`, `agents-ide.json`, `VERSION`. Les pointeurs de lecture et les rapports s'écrivent, comme avec l'installation manuelle, dans `100-equipe/outil-veille-inbox/` du projet ; jamais dans le plugin, dont l'empreinte ne bouge donc pas.
-- **Différence avec `.codex/hooks.json`** : les hooks d'un projet ne se chargent que si le projet est approuvé dans Codex. Ceux d'un plugin installé se chargent dans tous les dossiers, approuvés ou non (constaté avec Codex 0.172.0) ; c'est pourquoi le plugin se tait hors d'un projet AgoraMesh-MD et n'exécute que son propre code.
+- **Le projet ne fournit que des données** : `010-INBOX.md`, `005-A-TRANCHER-CHEF-DE-PROJET.md`, `agents-ide.json`, `VERSION`. Les pointeurs de lecture et les rapports s'écrivent, comme avec l'installation manuelle, dans `100-equipe/outil-veille-inbox/` du projet, jamais dans le plugin.
+- **Codex lie l'approbation à l'empreinte du plugin entier.** Il calcule une empreinte SHA-256 de tous les fichiers du plugin installé ; toute mise à jour, même d'un texte ou du manifeste Claude, rend les hooks « modifiés » et demande une nouvelle approbation. C'est voulu : on approuve le code qui s'exécutera. Comme la veille n'écrit rien dans le plugin, cette empreinte ne bouge pas à l'usage.
 
 ## Version
 
-Le plugin porte la version du modèle dont il copie la veille (`version` du manifeste = `AgoraMesh-MD/VERSION`). Le rapport affiche la version du **projet** (`- Modèle : AgoraMesh-MD …`). La veille lit l'ancien et le nouveau format d'entrée ; pour un projet instancié avec une version incompatible (0.1.x), garder l'installation manuelle.
+Les deux manifestes et le catalogue Claude portent la même `version`, celle du modèle dont le plugin copie la veille (`AgoraMesh-MD/VERSION`) ; un test l'impose. Elle augmente à chaque livraison du plugin : Claude Code ne propose une mise à jour que si elle change `[supposé]`, et Codex redemande alors l'approbation.
+
+Le rapport affiche la version du **projet** (`- Modèle : AgoraMesh-MD …`). La veille lit l'ancien et le nouveau format d'entrée ; pour un projet instancié avec une version incompatible (0.1.x), garder l'installation manuelle.
+
+## Ce qui a été vérifié
+
+- `[vérifié]` le 2026-11-25, Codex 0.172.0 sous Linux : installation depuis GitHub avec les deux commandes ci-dessus ; Codex liste les trois hooks une seule fois, « non approuvés », sans avertissement ni erreur, même quand le dépôt contient aussi les fichiers `.claude-plugin/`. L'exécution dans une vraie session Codex après approbation n'a pas été essayée.
+- `[vérifié]` le 2026-11-25, Claude Code 2.1.332 sous Linux : `claude plugin validate` réussit sur le dépôt et sur le plugin ; installation depuis un catalogue local ; dans une vraie session ouverte dans un projet sans `.claude/` ni `.codex/`, le hook de démarrage du plugin injecte le rapport « Veille INBOX » et le pointeur `ide-claude` s'écrit dans le projet.
+- Non essayé : l'extension IDE de Codex (même réserve que `LISEZ-MOI.md` pour `.codex/hooks.json`) ; Windows en local (la CI rejoue les tests sous Windows).
 
 ## Limites
 
 - **`AGENTS.md` du modèle (environ 40 Kio) dépasse la limite de lecture par défaut de Codex (32 Kio)** : la fin du fichier n'est pas chargée dans le contexte. Le plugin n'y peut rien ; le réglage se fait dans `~/.codex/config.toml`, par exemple `project_doc_max_bytes = 65536`.
-- L'exécution par l'extension IDE de Codex n'a pas été essayée (même réserve que `LISEZ-MOI.md` pour `.codex/hooks.json`).
 
 ## Pour les mainteneurs
 
 - Source unique des scripts : `AgoraMesh-MD/100-equipe/outil-veille-inbox/`. Après toute modification, lancer `python outils/synchroniser_plugin.py`, puis `python -B outils/tests_plugin.py` (rejoué aussi par GitHub Actions).
-- Modifier `scripts/lancer_veille.py` ou les copies, c'est modifier les scripts de veille : revue de l'auditeur (`AGENTS.md` § 5) et `tests_veille.py` rejoué.
+- Modifier `scripts/lancer_veille.py`, `hooks/hooks.json` ou les copies, c'est modifier les scripts de veille : revue de l'auditeur (`AGENTS.md` § 5) et `tests_veille.py` rejoué.
+- Une livraison du plugin change la `version` des deux manifestes, du catalogue Claude et de `AgoraMesh-MD/VERSION` ensemble.

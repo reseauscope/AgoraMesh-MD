@@ -1,6 +1,6 @@
 """Lanceur de la veille de l'INBOX pour le plugin Codex AgoraMesh.
 
-Appelé par hooks/hooks.json du plugin. Remonte depuis le dossier de la session
+Appelé par hooks/hooks.json du plugin, sous Codex comme sous Claude Code. Remonte depuis le dossier de la session
 (champ « cwd » du hook, sinon dossier courant) jusqu'au premier dossier qui
 contient 100-equipe/010-INBOX.md et 100-equipe/outil-veille-inbox/. Hors d'un
 projet AgoraMesh-MD, ne fait rien.
@@ -17,6 +17,10 @@ Les deux scripts sont des copies octet pour octet de ceux du modèle
 les recopie et outils/tests_plugin.py vérifie qu'ils sont identiques.
 
   python -I lancer_veille.py --evenement demarrage|message|lecture [--agent NOM]
+
+IDE : Codex fournit PLUGIN_ROOT (et CLAUDE_PLUGIN_ROOT, par compatibilité) ; Claude Code ne
+fournit que CLAUDE_PLUGIN_ROOT. Sans PLUGIN_ROOT, l'IDE est donc « claude », sinon « codex » :
+c'est la clé lue dans agents-ide.json, et le nom du pointeur de lecture.
 
 Ne bloque jamais l'agent : toute erreur est ignorée et le script sort avec le code 0.
 """
@@ -57,6 +61,10 @@ def charger(nom: str):
     return module
 
 
+def ide_hote() -> str:
+    return "codex" if os.environ.get("PLUGIN_ROOT") else "claude"
+
+
 def main(argv) -> int:
     brut = lire_stdin()
     try:
@@ -81,7 +89,7 @@ def main(argv) -> int:
     h.ICI = outil  # marque du dernier rappel, propre à l'agent, dans le projet
 
     sys.stdin = io.StringIO(brut)
-    sys.argv = ["veille_hook.py", "--ide", "codex", *argv]
+    sys.argv = ["veille_hook.py", "--ide", ide_hote(), *argv]
     return h.main()
 
 

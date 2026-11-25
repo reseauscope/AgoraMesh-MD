@@ -3,13 +3,15 @@
   python -B outils/tests_plugin.py
 
 Vérifie : manifeste et catalogue cohérents ; copies des scripts identiques au modèle ;
-mêmes événements que .codex/hooks.json ; même rapport que l'installation manuelle ;
+mêmes événements que .codex/hooks.json et .claude/settings.json ; même rapport que
+l'installation manuelle, sous Codex comme sous Claude Code ;
 silence hors d'un projet ; plugin jamais modifié par la veille (son empreinte conditionne
 l'approbation des hooks) ; scripts du projet jamais exécutés par le plugin.
 """
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -28,7 +30,7 @@ ENTREE = """
 
 - id : #261125-1000-opus
 - de : Opus (développeur)
-- à : Sol
+- à : Sol, Lune
 - statut : PRÊT POUR LA REVUE
 
 Corps de l'essai.
@@ -45,7 +47,8 @@ def lire_json(chemin: Path):
 
 def commande(fichier: Path, evenement: str) -> str:
     hooks = lire_json(fichier)["hooks"][evenement]
-    texte = hooks[0]["hooks"][0]["commandWindows" if os.name == "nt" else "command"]
+    handler = hooks[0]["hooks"][0]
+    texte = handler.get("commandWindows", handler["command"]) if os.name == "nt" else handler["command"]
     assert texte.startswith("python "), texte
     return f'"{sys.executable}" ' + texte[len("python "):]
 
@@ -79,16 +82,24 @@ class Plugin(unittest.TestCase):
         outil = dossier / "100-equipe" / "outil-veille-inbox"
         ide = lire_json(outil / "agents-ide.json")
         ide["codex"] = "Sol"
+        ide["claude"] = "Lune"
         (outil / "agents-ide.json").write_text(json.dumps(ide, ensure_ascii=False), encoding="utf-8")
         inbox = dossier / "100-equipe" / "010-INBOX.md"
         with open(inbox, "a", encoding="utf-8", newline="\n") as f:
             f.write(ENTREE)
         return dossier
 
-    def lancer(self, cmd: str, cwd: Path, stdin: dict, plugin_root=True):
-        env = {k: v for k, v in os.environ.items() if k not in ("AGENT_NOM", "PLUGIN_ROOT")}
+    def lancer(self, cmd: str, cwd: Path, stdin: dict, plugin_root=True, hote="codex", projet=None):
+        """hote : « codex » (PLUGIN_ROOT et CLAUDE_PLUGIN_ROOT, comme Codex), « claude »
+        (CLAUDE_PLUGIN_ROOT seule, comme Claude Code) ; plugin_root=False : aucune des deux."""
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("AGENT_NOM", "PLUGIN_ROOT", "CLAUDE_PLUGIN_ROOT", "CLAUDE_PROJECT_DIR")}
         if plugin_root:
-            env["PLUGIN_ROOT"] = str(self.plugin)
+            env["CLAUDE_PLUGIN_ROOT"] = str(self.plugin)
+            if hote == "codex":
+                env["PLUGIN_ROOT"] = str(self.plugin)
+        if projet is not None:
+            env["CLAUDE_PROJECT_DIR"] = str(projet)
         r = subprocess.run(cmd, shell=True, cwd=str(cwd), env=env, input=json.dumps(stdin).encode("utf-8"),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))
@@ -97,7 +108,9 @@ class Plugin(unittest.TestCase):
     def plugin_cmd(self, evenement: str) -> str:
         return commande(self.plugin / "hooks" / "hooks.json", evenement)
 
-    def manuel_cmd(self, evenement: str) -> str:
+    def manuel_cmd(self, evenement: str, hote="codex") -> str:
+        if hote == "claude":
+            return commande(MODELE / ".claude" / "settings.json", evenement)
         return commande(MODELE / ".codex" / "hooks.json", evenement)
 
     # Structure
@@ -115,13 +128,36 @@ class Plugin(unittest.TestCase):
         self.assertEqual(m["license"], "MIT")
         self.assertEqual((PLUGIN / "LICENSE").read_bytes(), (RACINE / "LICENSE").read_bytes())
 
+    def test_manifeste_et_catalogue_claude(self):
+        """Un seul dossier de plugin pour les deux hôtes, une seule version partout."""
+        codex = lire_json(PLUGIN / ".codex-plugin" / "plugin.json")
+        m = lire_json(PLUGIN / ".claude-plugin" / "plugin.json")
+        cat = lire_json(RACINE / ".claude-plugin" / "marketplace.json")
+        cat_codex = lire_json(RACINE / ".agents" / "plugins" / "marketplace.json")
+        self.assertEqual(m["name"], codex["name"])
+        self.assertEqual(cat["name"], cat_codex["name"])  # même sélecteur agoramesh@agoramesh-md
+        self.assertEqual([(p["name"], p["source"]) for p in cat["plugins"]], [(m["name"], "./plugins/agoramesh")])
+        self.assertEqual({m["version"], cat["plugins"][0]["version"], codex["version"]},
+                         {(MODELE / "VERSION").read_text(encoding="utf-8").strip()})
+        self.assertEqual(m["license"], codex["license"])
+        self.assertNotIn("hooks", m)  # Claude Code lit hooks/hooks.json par défaut, sans déclaration
+
     def test_copies_identiques_au_modele(self):
         self.assertEqual(synchroniser_plugin.ecarts(), [])
 
     def test_memes_evenements_que_l_installation_manuelle(self):
-        def resume(f):
-            return {ev: [g.get("matcher") for g in groupes] for ev, groupes in lire_json(f)["hooks"].items()}
-        self.assertEqual(resume(PLUGIN / "hooks" / "hooks.json"), resume(MODELE / ".codex" / "hooks.json"))
+        plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
+        manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"],
+                   lire_json(MODELE / ".claude" / "settings.json")["hooks"]]
+        for manuel in manuels:
+            self.assertEqual(set(plugin), set(manuel))
+        self.assertEqual(plugin["SessionStart"][0]["matcher"], manuels[0]["SessionStart"][0]["matcher"])
+        # Le filtre de PostToolUse couvre exactement l'union de ceux de Codex et de Claude Code.
+        filtre = plugin["PostToolUse"][0]["matcher"]
+        manuels_filtres = [m["PostToolUse"][0]["matcher"] for m in manuels]
+        for outil in ("Bash", "Read", "read_file", "PowerShell", "Grep", "Write", "Edit", "apply_patch"):
+            attendu = any(re.search(f, outil) for f in manuels_filtres)
+            self.assertEqual(bool(re.search(filtre, outil)), attendu, outil)
 
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
@@ -169,6 +205,30 @@ class Plugin(unittest.TestCase):
         sortie, _ = self.lancer(self.plugin_cmd("PostToolUse"), self.projet("r"), dict(ecriture, cwd=str(self.tmp / "r")))
         self.assertEqual(sortie, "")  # une écriture n'est pas une lecture
 
+    def test_sequence_sous_claude_identique_a_l_installation_manuelle(self):
+        lecture = {"tool_name": "Read", "tool_input": {"file_path": "100-equipe/010-INBOX.md"}}
+        sequence = [("SessionStart", {}), ("UserPromptSubmit", {"prompt": "bonjour"}),
+                    ("PostToolUse", lecture), ("PostToolUse", lecture)]
+        sorties = {}
+        for mode in ("manuel", "plugin"):
+            p = self.projet(mode)
+            sorties[mode] = []
+            for evenement, donnees in sequence:
+                if mode == "manuel":
+                    sortie, _ = self.lancer(self.manuel_cmd(evenement, "claude"), p, dict(donnees, cwd=str(p)),
+                                            plugin_root=False, projet=p)
+                else:
+                    sortie, _ = self.lancer(self.plugin_cmd(evenement), p / "Dev", dict(donnees, cwd=str(p / "Dev")),
+                                            hote="claude", projet=p)
+                sorties[mode].append(sans_releve(sortie))
+        self.assertIn("#261125-1000-opus", sorties["plugin"][0])
+        self.assertEqual(sorties["manuel"], sorties["plugin"])
+        # Pointeur propre à Claude Code (agent « Lune »), pas celui de Codex.
+        noms = sorted(f.name for f in (self.tmp / "plugin" / "100-equipe" / "outil-veille-inbox").iterdir())
+        self.assertTrue(any("lune" in n.lower() for n in noms), noms)
+        self.assertFalse(any("sol" in n.lower() or "codex" in n.lower() for n in noms), noms)
+        self.assertEqual(empreinte(self.plugin), self.empreinte_plugin)
+
     def test_silence_hors_projet(self):
         vide = self.tmp / "autre-projet"
         vide.mkdir()
@@ -177,8 +237,15 @@ class Plugin(unittest.TestCase):
             self.assertEqual((sortie, erreur), ("", ""))
 
     def test_silence_sans_plugin_root(self):
+        """Ni PLUGIN_ROOT (Codex) ni CLAUDE_PLUGIN_ROOT (Claude Code) : rien."""
         p = self.projet("p")
         sortie, erreur = self.lancer(self.plugin_cmd("SessionStart"), p, {"cwd": str(p)}, plugin_root=False)
+        self.assertEqual((sortie, erreur), ("", ""))
+
+    def test_silence_hors_projet_sous_claude(self):
+        vide = self.tmp / "autre-projet"
+        vide.mkdir()
+        sortie, erreur = self.lancer(self.plugin_cmd("SessionStart"), vide, {"cwd": str(vide)}, hote="claude")
         self.assertEqual((sortie, erreur), ("", ""))
 
     def test_scripts_du_projet_jamais_executes(self):
@@ -196,7 +263,7 @@ class Plugin(unittest.TestCase):
         p = self.projet("p")
         env_cmd = self.plugin_cmd("SessionStart")
         r = subprocess.run(env_cmd, shell=True, cwd=str(p), input=b"\xff{pas du json",
-                           env=dict(os.environ, PLUGIN_ROOT=str(self.plugin)),
+                           env=dict(os.environ, PLUGIN_ROOT=str(self.plugin), CLAUDE_PLUGIN_ROOT=str(self.plugin)),
                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         self.assertEqual(r.returncode, 0)
         self.assertIn("Veille INBOX", r.stdout.decode("utf-8"))  # repli sur le dossier courant

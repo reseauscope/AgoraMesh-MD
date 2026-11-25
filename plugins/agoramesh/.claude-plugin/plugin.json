@@ -1,0 +1,20 @@
+{
+  "name": "agoramesh",
+  "version": "0.2.0",
+  "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Claude Code : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md, sans copier .claude/settings.json dans le projet.",
+  "author": {
+    "name": "reseauscope",
+    "url": "https://github.com/reseauscope"
+  },
+  "homepage": "https://github.com/reseauscope/AgoraMesh-MD",
+  "repository": "https://github.com/reseauscope/AgoraMesh-MD",
+  "license": "MIT",
+  "keywords": [
+    "agoramesh",
+    "multi-agents",
+    "inbox",
+    "revue-croisee",
+    "orchestration",
+    "markdown"
+  ]
+}

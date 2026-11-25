@@ -60,14 +60,25 @@ Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
 
 Les cas de test de l'outil de veille (`tests_veille.py`) sont rejoués automatiquement par GitHub Actions sous Python 3.9 à 3.13, à chaque poussée sur `main` et à chaque pull request (`.github/workflows/tests.yml`).
 
-**Plugin Codex (facultatif)** : le dépôt sert aussi de catalogue de plugins Codex. Le plugin `agoramesh` installe la veille de l'`INBOX` dans Codex sans copier `.codex/` dans le projet :
+**Plugin pour Codex et Claude Code (facultatif)** : le dépôt sert aussi de catalogue de plugins pour les deux hôtes. Le plugin `agoramesh`, un seul dossier avec deux manifestes, installe la veille de l'`INBOX` sans copier les hooks dans le projet.
+
+Codex :
 
 ```sh
 codex plugin marketplace add reseauscope/AgoraMesh-MD --ref main --sparse .agents/plugins --sparse plugins
 codex plugin add agoramesh@agoramesh-md
 ```
 
-Puis approuver ses hooks avec `/hooks` dans une nouvelle session. Détails, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
+Puis approuver ses hooks avec `/hooks` dans une nouvelle session.
+
+Claude Code :
+
+```text
+/plugin marketplace add reseauscope/AgoraMesh-MD
+/plugin install agoramesh@agoramesh-md
+```
+
+Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
 
 Le modèle à copier dans un projet est le contenu du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) ; ce `README.md` décrit le dépôt et n'en fait pas partie.
 

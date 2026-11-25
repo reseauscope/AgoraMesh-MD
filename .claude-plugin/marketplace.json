@@ -1,0 +1,19 @@
+{
+  "name": "agoramesh-md",
+  "owner": {
+    "name": "reseauscope",
+    "url": "https://github.com/reseauscope"
+  },
+  "metadata": {
+    "description": "Plugin de veille de l'INBOX pour les projets créés à partir du modèle AgoraMesh-MD."
+  },
+  "plugins": [
+    {
+      "name": "agoramesh",
+      "source": "./plugins/agoramesh",
+      "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Claude Code : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md, sans copier .claude/settings.json dans le projet.",
+      "version": "0.2.0",
+      "category": "productivity"
+    }
+  ]
+}
