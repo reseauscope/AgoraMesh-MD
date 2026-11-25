@@ -737,6 +737,49 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
 
     note(not list(Path(tmp).rglob("__pycache__")), "appels réels : aucun __pycache__ créé")
 
+# ---------------------------------------------------------------- Garde-fous sans modèle : secrets, dates, feux verts
+CLE_FACTICE = "sk-proj-" + "AbCdEf0123456789XyZqWeRtYuIoP0123456789"  # assemblée ici : pas de clé entière dans le dépôt
+for valeur, nature in ((CLE_FACTICE, "clé OpenAI ou Anthropic"), ("ghp_" + "a1B2c3D4" * 5, "jeton GitHub"),
+                       ("AKIA" + "IOSFODNN7EXAMPLE", "clé AWS"), ("xoxb-" + "1234567890-abcdefABCDEF", "jeton Slack"),
+                       ("-----BEGIN RSA " + "PRIVATE KEY-----", "clé privée"),
+                       ("Kx9mQ2vL8pR4" + "tN7wZ3bY6cF1hJ5dS0gA", "chaîne aléatoire (entropie)")):
+    trouve = v.secrets_dans(f"texte\nla clé : {valeur} collée")
+    note(len(trouve) == 1 and trouve[0][0] == 2 and trouve[0][2] == nature and valeur not in trouve[0][1]
+         and len(trouve[0][1]) <= 7, f"secrets : {nature} trouvée, ligne 2, valeur masquée", str(trouve))
+for valeur, quoi in (("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "empreinte SHA-256 en hexadécimal"),
+                     ("#261125-1000-opus-nord-ouest-sud", "identifiant d'entrée"),
+                     ("https://github.com/reseauscope/AgoraMesh-MD/pull/16", "adresse"),
+                     ("100-equipe/030-Handoffs/Handoff-Lot3-Interface-Export.md", "chemin de fichier"),
+                     ("AgoraMesh-MD_0.1.2.zip.sha256", "nom de fichier"),
+                     ("CeciEstUneLongueFormuleEnCamelCaseSansChiffres", "mot composé sans chiffres")):
+    note(v.secrets_dans(valeur) == [], f"secrets : {quoi} non signalé(e)")
+note(v.masquer("abc") == "…", "secrets : valeur courte entièrement masquée")
+
+def date_entree(titre: str) -> dict:
+    return {"titre": titre, "id": "x", "explicite": True, "format": "titre"}
+maintenant = datetime(2026, 11, 25, 12, 0).astimezone()
+liste_dates = [date_entree("2026-11-25 10:00 +0100 : A"), date_entree("2026-11-25 10:05 +0100 : B"),
+               date_entree("2031-01-01 09:00 +0100 : FUTUR"), date_entree("2026-11-25 08:30 +0100 : RECUL"),
+               date_entree("2026-02-30 09:00 +0100 : INVALIDE"), date_entree("2026-11-25 09:55 +0000 : AUTRE FUSEAU")]
+impossibles = v.dates_impossibles(liste_dates, [1, 2, 3, 4, 5], maintenant)
+note(any("FUTUR" in t and "futur" in t for t in impossibles), "dates : entrée datée de 2031 signalée", str(impossibles))
+note(any("RECUL" in t and "antérieure" in t for t in impossibles), "dates : entrée antérieure de plus d'une heure signalée")
+note(any("INVALIDE" in t and "n'existe pas" in t for t in impossibles), "dates : 30 février signalé")
+note(not any(": B " in t or t.endswith(": B") or "AUTRE FUSEAU" in t for t in impossibles),
+     "dates : entrée normale et entrée d'un autre fuseau (décalage pris en compte) non signalées", str(impossibles))
+note(v.dates_impossibles(liste_dates, [], maintenant) == [], "dates : seules les entrées désignées sont contrôlées")
+apres_futur = [date_entree("2026-11-25 10:00 +0100 : A"), date_entree("2031-01-01 09:00 +0100 : FUTUR"),
+               date_entree("2026-11-25 10:10 +0100 : SUITE")]
+note(v.dates_impossibles(apres_futur, [2], maintenant) == [], "dates : l'entrée qui suit une entrée datée dans le futur n'est pas signalée")
+
+texte_feux = "# INBOX\n\n" + F("09:00", "Opus", "Sol", "COMMIT", ident="fv1", corps="Le chef de projet a donné son Feu Vert.") \
+    + F("09:10", "Sol", "Opus", "NOTE", ident="fv2", corps="Rien à signaler ; le feu est passé au vert sur la CI.") \
+    + F("09:20", "Sol", "Opus", "AUTORISATION", ident="fv3", corps="Commit autorisé par le chef de projet.")
+liste_feux = v.entrees(texte_feux)
+feux = v.feux_verts_cites(texte_feux, liste_feux, list(range(len(liste_feux))))
+note(len(feux) == 2 and "#fv1" in feux[0] and "#fv3" in feux[1], "feux verts : « Feu Vert » et « autorisé par » repérés, casse ignorée", str(feux))
+note(v.feux_verts_cites(texte_feux, liste_feux, [1]) == [], "feux verts : « passé au vert » n'est pas un feu vert (frontières de mots)")
+
 # ---------------------------------------------------------------- Panne visible et INBOX en ajout seul (AGENTS.md § 6 et § 7)
 with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     outil = Path(tmp) / "100-equipe" / "outil-veille-inbox"
@@ -871,6 +914,32 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
          "panne du contrôle : sans rapport avec l'INBOX, rien n'est bloqué")
     note(passe("pas du JSON"), "contrôle : entrée illisible sans mention de l'INBOX, laissée passer")
     note(refuse("pas du JSON mais 010-INBOX.md"), "contrôle : entrée illisible qui nomme l'INBOX, refusée")
+
+    # Garde-fous dans le rapport et en ligne de commande
+    inbox.write_text(debut + F("09:40", "Sol", "Opus", "CLE", ident="gs1", corps=f"Voici {CLE_FACTICE}.")
+                     + "## 2031-01-01 09:00 +0100 : FUTUR\n\n- id : #gs2\n- de : Sol\n- à : Opus\n\nx\n\n---\n"
+                     + F("09:50", "Sol", "Opus", "COMMIT", ident="gs3", corps="Feu vert reçu."), encoding="utf-8")
+    code, sortie = crochet("demarrage")
+    note(code == 0 and "**ALERTE : 1 secret(s) probable(s) dans 010-INBOX.md**" in sortie and "sk-p…89" in sortie
+         and CLE_FACTICE not in sortie, "rapport : secret signalé, valeur masquée, jamais recopiée", sortie[:800])
+    note("## Dates impossibles : 1" in sortie and "FUTUR" in sortie.split("## Dates impossibles")[1],
+         "rapport : entrée datée dans le futur signalée")
+    note("## Feux verts cités : 1" in sortie and "#gs3" in sortie.split("## Feux verts cités")[1],
+         "rapport : feu vert cité par un agent rappelé")
+    rapport_ecrit = "".join(f.read_text(encoding="utf-8") for f in outil.glob("derniere-detection*.md"))
+    note(CLE_FACTICE not in rapport_ecrit, "rapport écrit sur disque : la clé n'y figure pas")
+    (Path(tmp) / "Log_Works.md").write_text("ok\n", encoding="utf-8")
+    conf = outil.parent / "100-Confidentiel"
+    conf.mkdir()
+    (conf / "cles.md").write_text(CLE_FACTICE + "\n", encoding="utf-8")
+    p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
+                       text=True, encoding="utf-8", env=env_garde, cwd=tmp)
+    note(p.returncode == 1 and "100-equipe/010-INBOX.md:" in p.stdout and "100-Confidentiel" not in p.stdout
+         and CLE_FACTICE not in p.stdout, "commande --controle-secrets : INBOX signalée, 100-Confidentiel/ ignoré, code 1", p.stdout[:400])
+    inbox.write_text(debut, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
+                       text=True, encoding="utf-8", env=env_garde, cwd=tmp)
+    note(p.returncode == 0 and "aucun secret" in p.stdout, "commande --controle-secrets : rien à signaler, code 0", p.stdout[:300])
     note(not list(Path(tmp).rglob("__pycache__")), "garde : aucun __pycache__ créé")
 
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
