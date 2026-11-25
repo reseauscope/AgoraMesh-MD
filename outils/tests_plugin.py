@@ -158,7 +158,6 @@ class Plugin(unittest.TestCase):
         self.assertEqual(m["name"], PLUGIN.name)
         self.assertEqual([p["name"] for p in cat["plugins"]], [m["name"]])
         self.assertEqual(cat["plugins"][0]["source"], {"source": "local", "path": "./plugins/agoramesh"})
-        self.assertEqual(m["version"], (MODELE / "VERSION").read_text(encoding="utf-8").strip())
         self.assertEqual(m["hooks"], "./hooks/hooks.json")
         self.assertTrue((PLUGIN / m["hooks"]).is_file())
         self.assertLessEqual(len(m["interface"]["defaultPrompt"]), 3)
@@ -175,9 +174,75 @@ class Plugin(unittest.TestCase):
         self.assertEqual(cat["name"], cat_codex["name"])  # même sélecteur agoramesh@agoramesh-md
         self.assertEqual([(p["name"], p["source"]) for p in cat["plugins"]], [(m["name"], "./plugins/agoramesh")])
         self.assertEqual({m["version"], cat["plugins"][0]["version"], codex["version"]},
-                         {(MODELE / "VERSION").read_text(encoding="utf-8").strip()})
+                         {lire_json(synchroniser_plugin.REGISTRE)["version"]})
+        self.assertEqual(m["network"], {"hosts": []})  # aucun accès réseau, déclaré au validateur de Claude Code
         self.assertEqual(m["license"], codex["license"])
         self.assertNotIn("hooks", m)  # Claude Code lit hooks/hooks.json par défaut, sans déclaration
+
+    def test_noms_figes(self):
+        """Identifiants d'installation (agoramesh@agoramesh-md) : un renommage casse les installations."""
+        for f in (PLUGIN / ".claude-plugin" / "plugin.json", PLUGIN / ".codex-plugin" / "plugin.json"):
+            self.assertEqual(lire_json(f)["name"], "agoramesh")
+        for f in (RACINE / ".claude-plugin" / "marketplace.json", RACINE / ".agents" / "plugins" / "marketplace.json"):
+            self.assertEqual(lire_json(f)["name"], "agoramesh-md")
+            self.assertEqual([p["name"] for p in lire_json(f)["plugins"]], ["agoramesh"])
+
+    def test_version_suit_le_contenu(self):
+        """Claude Code ne met à jour un plugin installé que si sa version change : toute modification
+        de plugins/agoramesh/ doit s'accompagner d'une nouvelle version."""
+        reg = lire_json(synchroniser_plugin.REGISTRE)
+        self.assertEqual(synchroniser_plugin.versions_declarees(), {reg["version"]})
+        self.assertEqual(synchroniser_plugin.empreinte_plugin(), reg["empreinte"],
+                         f"plugins/agoramesh/ a changé sous la version {reg['version']} : l'augmenter dans les deux "
+                         "manifestes et .claude-plugin/marketplace.json, puis lancer "
+                         "python outils/synchroniser_plugin.py --enregistrer-version")
+
+    def test_enregistrer_version_refuse_une_version_inchangee(self):
+        s = synchroniser_plugin
+        racine = self.tmp / "depot"
+        plugin = racine / "plugins" / "agoramesh"
+        shutil.copytree(PLUGIN, plugin)
+        (racine / ".claude-plugin").mkdir()
+        shutil.copyfile(RACINE / ".claude-plugin" / "marketplace.json", racine / ".claude-plugin" / "marketplace.json")
+        manifestes = (plugin / ".claude-plugin" / "plugin.json", plugin / ".codex-plugin" / "plugin.json")
+        catalogue = racine / ".claude-plugin" / "marketplace.json"
+        registre = racine / "plugin-version.json"
+        args = dict(dossier=plugin, registre=registre, manifestes=manifestes, catalogue=catalogue)
+
+        def poser_version(v):
+            for f in (*manifestes, catalogue):
+                f.write_text(re.sub(r'"version": "[^"]*"', f'"version": "{v}"', f.read_text(encoding="utf-8")),
+                             encoding="utf-8")
+
+        poser_version("1.0.0")
+        self.assertTrue(s.enregistrer_version(**args).startswith("enregistré"))
+        self.assertEqual(s.enregistrer_version(**args), "déjà enregistré")
+        (plugin / "README.md").write_text("changé\n", encoding="utf-8")
+        with self.assertRaises(ValueError):  # contenu changé, version identique
+            s.enregistrer_version(**args)
+        poser_version("0.9.0")
+        with self.assertRaises(ValueError):  # version en recul
+            s.enregistrer_version(**args)
+        poser_version("1.0.1")
+        self.assertTrue(s.enregistrer_version(**args).startswith("enregistré"))
+        self.assertEqual(lire_json(registre)["version"], "1.0.1")
+        manifestes[0].write_text(manifestes[0].read_text(encoding="utf-8").replace("1.0.1", "1.0.2"), encoding="utf-8")
+        with self.assertRaises(ValueError):  # versions différentes entre fichiers
+            s.enregistrer_version(**args)
+
+    def test_descriptions_annoncent_ce_que_font_les_hooks(self):
+        """Grille d'Anthropic : la description d'installation ne doit rien cacher de ce que font les hooks."""
+        evenements = set(lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"])
+        self.assertEqual(evenements, {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"})
+        textes = [lire_json(PLUGIN / ".claude-plugin" / "plugin.json")["description"],
+                  lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["description"],
+                  lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["interface"]["longDescription"],
+                  lire_json(RACINE / ".claude-plugin" / "marketplace.json")["plugins"][0]["description"]]
+        for texte in textes:
+            for mot in ("démarrage", "message", "lecture",  # SessionStart, UserPromptSubmit, PostToolUse
+                        "réécriture de 010-INBOX.md",  # PreToolUse : refus
+                        "Hors d'un projet AgoraMesh-MD", "Aucun accès réseau", "100-equipe/outil-veille-inbox/"):
+                self.assertIn(mot, texte)
 
     def test_copies_identiques_au_modele(self):
         self.assertEqual(synchroniser_plugin.ecarts(), [])
