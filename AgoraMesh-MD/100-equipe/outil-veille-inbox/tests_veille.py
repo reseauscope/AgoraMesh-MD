@@ -1203,6 +1203,8 @@ for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit",
     avant = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("PreToolUse", [])
     ok = bool(avant) and avant[0]["hooks"][0]["command"].endswith(" --evenement ecriture")
     ok = ok and avant[0]["hooks"][0].get("onFailure") == "block"
+    _autres = json.loads(source.read_text(encoding="utf-8"))["hooks"]
+    ok = ok and all(g[0]["hooks"][0].get("onFailure") == "continue" for e, g in _autres.items() if e != "PreToolUse")
     ok = ok and "--evenement','ecriture'" in avant[0]["hooks"][0].get("commandWindows", "--evenement','ecriture'")
     ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
     note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read, bloquant en cas de panne")

@@ -492,12 +492,13 @@ class Lanceur(unittest.TestCase):
 
 class Reglages(unittest.TestCase):
     def test_garde_bloquante_en_cas_de_panne(self):
-        """onFailure « block » (Claude Code 2.1.328 et plus, Codex) sur le seul contrôle avant écriture :
+        """onFailure « block » (Claude Code 2.1.295 et plus, Codex) sur le seul contrôle avant écriture :
         un hook qui ne démarre pas, dépasse son délai ou rend un JSON invalide refuse l'écriture.
-        Les autres événements avertissent sans bloquer."""
+        Les autres événements portent « continue » écrit en toutes lettres : sous Windows sans Git Bash,
+        Claude Code traite un hook sans « continue » explicite comme bloquant, et bloquerait chaque message."""
         for reglage in REGLAGES:
             for evenement, groupes in lire_json(reglage)["hooks"].items():
-                attendu = "block" if evenement == "PreToolUse" else None
+                attendu = "block" if evenement == "PreToolUse" else "continue"
                 self.assertEqual(groupes[0]["hooks"][0].get("onFailure"), attendu, (reglage, evenement))
 
     def test_champs_compris_par_les_deux_hotes(self):
@@ -524,9 +525,9 @@ class Reglages(unittest.TestCase):
                     self.assertTrue(handler["commandWindows"].startswith("python "), (reglage, evenement))
 
     def test_version_minimale_de_claude_code(self):
-        """onFailure n'existe qu'à partir de Claude Code 2.1.328 : le plugin ne se charge pas avant."""
+        """onFailure des hooks de commande n'existe qu'à partir de Claude Code 2.1.295 : le plugin ne se charge pas avant."""
         m = lire_json(PLUGIN / ".claude-plugin" / "plugin.json")
-        self.assertEqual(m.get("engines"), {"claude-code": ">=2.1.328"})
+        self.assertEqual(m.get("engines"), {"claude-code": ">=2.1.295"})
 
 
 if __name__ == "__main__":

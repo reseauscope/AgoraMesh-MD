@@ -12,8 +12,9 @@
 #
 # Si aucun Python ne convient, la panne se voit au lieu d'un silence (AGENTS.md § 6) : avis
 # « VEILLE INBOX EN PANNE » au démarrage et à chaque message, et après une lecture de
-# 010-INBOX.md ou d'AGENTS.md ; refus de toute écriture qui nomme 010-INBOX.md (dans le doute,
-# c'est non). Hors d'un projet AgoraMesh-MD (plugin), rien. Le code de sortie est toujours 0.
+# 010-INBOX.md ou d'AGENTS.md ; refus de tout outil d'écriture dont l'entrée nomme 010-INBOX.md,
+# même un ajout ou un autre fichier qui la cite (dans le doute, c'est non : sans Python, l'ajout
+# seul ne peut pas être vérifié). Hors d'un projet AgoraMesh-MD (plugin), rien. Le code de sortie est toujours 0.
 #
 # Copie octet pour octet dans plugins/agoramesh/scripts/ (outils/synchroniser_plugin.py).
 # Fins de ligne LF obligatoires : le dépôt garde ses octets (.gitattributes « -text »).
@@ -59,7 +60,7 @@ case "$evenement" in
         printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"$PANNE\"}}"
         ;;
       ecriture:*010-inbox.md*)
-        printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Refusé par la veille AgoraMesh : le contrôle de 010-INBOX.md (ajout seul, AGENTS.md § 5 et § 7) est en panne ($MOTIF) ; par prudence, l'écriture est refusée.\"}}"
+        printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Refusé par la veille AgoraMesh : le contrôle de 010-INBOX.md (ajout seul, AGENTS.md § 5 et § 7) est en panne ($MOTIF) ; par prudence, toute écriture dont l'entrée nomme 010-INBOX.md est refusée, même un ajout. Installez Python 3.9 ou plus, puis relancez.\"}}"
         ;;
     esac
     ;;
