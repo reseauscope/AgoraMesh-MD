@@ -32,10 +32,10 @@ Historique complet : `CHANGELOG.md`.
 - `100-equipe/000-CHARTE-EQUIPE.md` : fonctionnement de l'équipe, cycle d'un chantier, émargement.
 - `100-equipe/010-INBOX.md` : canal d'échange en ajout seul.
 - `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` : ce qui attend une décision, au format du protocole.
-- Gabarits : `030-Handoffs/` (handoff, suivi d'étapes, journal de chantier), `040-Revues/`, `050-Consignes/` (accueil, reprise de session), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
+- Gabarits : `030-Handoffs/` (handoff, suivi d'étapes, journal de chantier), `040-Revues/`, `050-Consignes/` (accueil, reprise de session, ajout d'un skill), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
 - `100-equipe/outil-veille-inbox/` : veille de l'INBOX par agent (`veille_inbox.py`), adaptateur de hooks (`veille_hook.py`) et son lanceur (`veille.sh`, qui trouve Python), table IDE → agent (`agents-ide.json`), cas de test (`tests_veille.py`).
 - `.claude/`, `.codex/`, `.agents/` : déclencheurs de veille pour Claude Code, Codex (ChatGPT) et Antigravity ; dans `.claude/settings.json`, en plus, l'accord humain demandé avant les commandes irréversibles courantes.
-- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX, point d'avancement vérifié du plan d'action (`suivi-avancement`, avec son script `plan_stats.py`). Table de déclenchement : `AGENTS.md` § 6.
+- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX, point d'avancement vérifié du plan d'action (`suivi-avancement`, avec son script `plan_stats.py`). Table de déclenchement : `AGENTS.md` § 6 ; pour en ajouter un : `100-equipe/050-Consignes/_GABARIT-skill.md`.
 - `Dev/` : arborescence de code théorique et adaptable.
 
 ## Utilisation

@@ -63,6 +63,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_suivi_avancement.py
+      - name: Format des skills (en-têtes, gabarit, cas de déclenchement)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_skills.py
       - name: Cas de test du plugin agoramesh
         env:
           PYTHONUTF8: "1"
@@ -76,7 +80,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_essai_a_blanc.py
-      # Test de l'avion : les cinq suites rejouées avec toute sortie réseau refusée et consignée.
+      # Test de l'avion : les six suites rejouées avec toute sortie réseau refusée et consignée.
       - name: Cas de test hors réseau
         env:
           PYTHONUTF8: "1"

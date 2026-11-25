@@ -1,6 +1,8 @@
 ---
 name: suivi-avancement
-description: Faire un point d'avancement vérifié du plan d'action d'un projet AgoraMesh-MD (100-equipe/000-Cadrage/PLAN_ACTION.md) en confrontant chaque tâche à l'état réel du dépôt, puis donner le pourcentage vérifié, le reste à faire estimé et les points clés restants avec prérequis et risques. À utiliser par le superviseur-planificateur quand le chef de projet demande où en est le plan, et à la clôture d'un lot avant la mise à jour d'ETAT-DU-PROJET.md.
+description: Faire un point d'avancement vérifié du plan d'action d'un projet AgoraMesh-MD (100-equipe/000-Cadrage/PLAN_ACTION.md) en confrontant chaque tâche à l'état réel du dépôt, puis donner le pourcentage vérifié, le reste à faire estimé et les points clés restants avec prérequis et risques. À utiliser par le superviseur-planificateur quand le chef de projet demande où en est le plan, et à la clôture d'un lot avant la mise à jour d'ETAT-DU-PROJET.md. Un autre agent ne l'utilise qu'en lecture (--dry-run) ; pas pour fixer une date de fin ni pour modifier l'INBOX.
+license: MIT, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
+compatibility: Python 3.9 ou plus et git ; gh facultatif, pour les pull requests fusionnées
 ---
 
 # Point d'avancement vérifié
