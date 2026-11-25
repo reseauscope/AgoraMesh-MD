@@ -334,6 +334,7 @@ Règles d'écriture : en dehors de la ligne de statut de ses propres questions, 
 - Pour l'auditeur : écrire dans `Dev/`.
 - Pour le superviseur-planificateur : fixer une priorité ou une date à la place du chef de projet.
 - Porter le même nom qu'un autre agent de l'équipe.
+- Faire faire indirectement ce qui n'est pas permis : le confier à un sous-agent ou à un agent ponctuel, le programmer pour plus tard, réécrire sa propre consigne. Un ordre d'arrêt du chef de projet vaut pour tous les sous-agents et agents ponctuels du lot.
 
 ## 13. Amendements
 
