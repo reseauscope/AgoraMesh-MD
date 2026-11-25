@@ -1,0 +1,1068 @@
+"""Veille de l'INBOX : entrées nouvelles, tâches ouvertes d'un agent, points EN ATTENTE.
+
+Lecture seule sur 010-INBOX.md et 005-A-TRANCHER-CHEF-DE-PROJET.md. Écrit
+uniquement, dans ce dossier, le pointeur et le rapport de l'agent concerné.
+Chemins calculés depuis l'emplacement du script : valables sur tout poste.
+
+Usage :
+  python veille_inbox.py --agent Codex             rapport complet, pointeur avancé
+  python veille_inbox.py --agent Codex --sans-maj  idem, sans avancer le pointeur
+  python veille_inbox.py --ide codex               agent lu dans agents-ide.json
+  python veille_inbox.py                           agent lu dans AGENT_NOM, sinon mode commun
+  python veille_inbox.py --agent Codex --nouvel-id identifiant d'une nouvelle entrée (champ « id »)
+  python veille_inbox.py --agent Codex --modele-entree
+                                                   squelette d'une nouvelle entrée au format à champs :
+                                                   heure lue sur l'horloge, identifiant neuf, auteur
+  python veille_inbox.py --json                    entrées de l'INBOX en JSON (identifiant, auteur,
+                                                   destinataires, copies, réponses, statut), pour un autre outil
+  python veille_inbox.py --controle-archivage F [--sauf "<chef de projet>"]
+                                                   compare l'INBOX à l'actif prévu après archivage (fichier F),
+                                                   pour chaque membre de l'équipe (agents-ide.json, « equipe ») ;
+                                                   code 0 si aucun état de tâche ne change, 1 sinon
+
+Déclenchement automatique à la lecture de 010-INBOX.md ou de AGENTS.md :
+veille_hook.py (hooks Claude Code et Codex), règle .agents/rules/veille-inbox.md
+(Antigravity), consigne en tête de AGENTS.md et de 010-INBOX.md (tout autre IDE).
+Voir AGENTS.md § 7.
+
+Entrées. Toute ligne qui commence, en colonne 1, par « ## AAAA-MM-JJ » ouvre une entrée
+réelle, où qu'elle se trouve : un bloc de code ne peut jamais masquer une entrée. Dans
+un exemple, un titre fictif s'écrit donc en citation (« > ## 2026-… ») ou en retrait.
+
+Format à champs (format courant, AGENTS.md § 7). Le titre ne porte que la date et l'objet ;
+tout ce que lit la veille est dans un bloc de champs, juste sous le titre :
+
+  ## AAAA-MM-JJ HH:MM +zzzz : OBJET
+
+  - id : #261125-1042-opus
+  - de : Opus (développeur)
+  - à : Sol
+  - cc : Fable
+  - répond à : #261125-0930-fable
+  - statut : PRÊT POUR LA REVUE
+
+  <corps libre : il ne clôt rien>
+
+- Le bloc commence à la première ligne non vide sous le titre, si elle est un champ connu
+  (« - <clé> : <valeur> »), et s'arrête à la première ligne qui n'est pas un champ. Un champ
+  connu placé plus bas (après une ligne vide, par exemple) n'est pas lu et rend l'entrée
+  « à vérifier ». Le bloc n'est lu que si la tête du titre (avant « : ») n'a pas de « -> » ; sous un titre à
+  l'ancien format, un bloc qui porte « répond à » ou « remplace » rend l'entrée « à vérifier ».
+- Clés : id, de, à, cc, répond à, statut, remplace (CLES). Casse, accents, espaces et soulignés
+  indifférents dans la clé (« Repond_a » vaut « répond à »).
+- Obligatoires : id, de, à. « répond à » prend un ou plusieurs identifiants séparés par des
+  virgules, avec ou sans « # ». « statut », « remplace », « à » et « cc » suivent les mêmes règles
+  que dans l'ancien format, ci-dessous (statut final, libellé avant le premier point, etc.).
+- Dans le doute, rien ne se ferme : une clé inconnue ou répétée rend l'entrée « à vérifier »
+  (elle reste une tâche pour ses destinataires, mais ses champs « répond à » et « remplace »
+  sont sans effet) ; un identifiant mal écrit dans « répond à » rend la réponse mal formée.
+- Le corps ne clôt ni ne remplace rien. Un bloc de code ou un commentaire HTML qu'il laisse
+  ouvert rend l'entrée « à vérifier », comme dans l'ancien format (un titre en colonne 1 placé
+  dedans ouvre quand même une entrée), et la règle des entrées « situées entre deux entrées qui
+  laissent un bloc ouvert » s'applique à toutes.
+- Les deux formats se lisent ensemble : une réponse à champs peut clore une tâche de l'ancien
+  format, et inversement. Une entrée sans bloc de champs est lue selon l'ancien format.
+
+Ancien format (titre à flèche, version 0.2.0), toujours lu à l'identique. Règles ci-dessous.
+
+Corps d'une entrée. Dans le corps, et dans lui seul, ne sont lus ni comme « Répond à »,
+ni comme « Statut », ni comme « Remplace » :
+- une citation (ligne qui commence par « > ») ;
+- un bloc de code entre deux barrières de trois accents graves ou de trois tildes,
+  ouvert et refermé dans la même entrée ;
+- une ligne en retrait de quatre espaces ou d'une tabulation.
+Une entrée dont le corps contient une barrière jamais refermée, ou un commentaire HTML
+(« <!-- », « --> »), est « à vérifier » : elle reste une tâche pour ses destinataires,
+mais ses lignes « Répond à » et « Remplace » ne closent ni ne remplacent rien. Elle est
+signalée à chaque rapport complet ; son auteur écrit une nouvelle entrée correcte.
+Il en va de même des entrées situées entre une entrée qui laisse un bloc ou un commentaire
+ouvert et la suivante dans le même cas : un exemple mal écrit peut s'étendre sur plusieurs
+titres. Cette règle peut faire réapparaître une tâche, jamais en faire disparaître une.
+
+Titre d'une entrée, sur une seule ligne :
+  ## AAAA-MM-JJ HH:MM - <Auteur> (<rôle>) -> <Destinataires>[, cc <Copies>][, avec le chef de projet] : TITRE [#identifiant]
+- Destinataires (avant « cc »), séparés par des virgules (le point-virgule est toléré) :
+  chacun reçoit une tâche.
+- Copies (après « cc ») : information seule, aucune tâche. « cc » n'ouvre les copies que s'il
+  suit une virgule, un point-virgule ou un espace : « Sol-cc-Nord » est un nom.
+- L'auteur d'une entrée n'en reçoit pas la tâche, même s'il se nomme ou écrit à « Tous ».
+- « Tous », « équipe », « all » et leurs variantes (TOUS) : tâche pour chaque agent.
+- Les noms sont comparés en entier, sans tenir compte de la casse : « Sol » n'est pas
+  « Sol Nord ». « Opus et Sol » est un seul nom : la veille le signale à Opus et à Sol
+  comme « destinataire ambigu », sans leur attribuer la tâche.
+- Noms réservés, qu'un agent ne peut pas porter : « cc » et les formes collectives (NOMS_RESERVES).
+
+Identifiant. Lettres non accentuées et chiffres (ASCII), en groupes séparés par un tiret.
+La même grammaire sert à le produire (« --nouvel-id »), à le lire au bout d'un titre et à
+le lire dans une réponse. « --nouvel-id » donne [#AAMMJJ-HHMM-<agent>], suivi de « -2 »,
+« -3 » si l'identifiant existe déjà dans l'INBOX ou dans l'une de ses archives, lues une
+à une. Il ne change jamais. Une entrée sans identifiant valable en reçoit un de secours,
+son empreinte, affichée sous la forme [#?xxxxxxxx] ; elle est signalée hors format.
+L'empreinte d'une entrée est calculée sur son titre et son corps, sans les lignes vides ni
+le séparateur « --- » qui les terminent.
+
+Clôture d'une tâche. L'agent ajoute une entrée contenant, en début de ligne,
+« Répond à : #identifiant » et « Statut : <statut final> ». Dans le doute, rien ne se ferme.
+- Une ligne « Répond à » porte un identifiant et rien d'autre. Plusieurs tâches :
+  une ligne par identifiant. Si une ligne « Répond à » de l'entrée contient autre chose
+  (commentaire, second identifiant, identifiant mal écrit), ou si le nom du champ est
+  mal écrit (« Répond a »), l'entrée ne clôt rien : les tâches qu'elle désigne
+  correctement passent « RÉPONSE MAL FORMÉE, À VÉRIFIER ». « Repond à », sans accent,
+  est accepté.
+- Statuts finaux : FAIT, LOT CLOS, PRÊT POUR LA REVUE, REFUS. Le libellé lu s'arrête au
+  premier point ; la casse, les espaces répétés et l'accent de PRÊT sont indifférents ;
+  rien d'autre n'est toléré (« FAIT! », « FAIT : suite », « FAIT PARTIELLEMENT » ne
+  closent pas). Commentaire après un point : « Statut : FAIT. GO après corrections. »
+- Tout autre statut, ou aucun : la tâche passe dans « en cours, bloquées ou en attente ».
+- Un statut par entrée : deux statuts différents dans une même entrée ne closent rien.
+- Le fichier est lu dans l'ordre : une réponse n'agit que sur une entrée déjà écrite, et
+  selon l'état du fichier à cet endroit. Une clôture acquise reste acquise.
+- Identifiant en double. Tant que deux entrées portent le même identifiant, une réponse
+  ne peut clore ni l'une ni l'autre. L'auteur de l'entrée en trop la réémet avec la ligne
+  « Remplace : #?xxxxxxxx » (l'empreinte de l'entrée remplacée, affichée par la veille).
+  Le remplacement n'est appliqué que si la réémission est du même auteur, porte un
+  identifiant valable encore libre, garde les mêmes destinataires principaux, ne contient
+  qu'une ligne « Remplace », et vise une entrée dont l'identifiant est en double. Sinon
+  il est refusé, signalé avec son motif, et l'ancienne tâche reste visible. Entre deux
+  entrées de même empreinte (titre et corps identiques), la plus récente est remplacée.
+  Changer de destinataire n'est pas un remplacement : c'est une nouvelle entrée.
+Sans « Répond à » qui la désigne, une tâche suivie d'une entrée de l'agent est
+« à confirmer » ; une tâche sans aucune entrée de l'agent après elle est « ouverte ».
+
+Archivage. L'état des tâches est calculé sur l'actif seul. Retirer une réponse peut donc
+rouvrir la tâche qu'elle fermait. Avant tout retrait, « --controle-archivage » compare,
+pour chaque membre de l'équipe et chaque entrée conservée, l'état avant et après : toute
+réponse dont dépend l'état d'une entrée conservée reste dans l'actif. Les membres sont
+ceux de la liste « equipe » d'agents-ide.json, plus tous les noms présents dans l'INBOX
+(auteurs, destinataires, copies). Sans cette liste, si elle contient une valeur qui ne nomme
+personne, ou si elle omet un nom présent dans l'INBOX, le retrait d'une entrée adressée à
+« Tous » est refusé. Un agent absent à la fois de la liste et de l'INBOX reste invisible du
+contrôle : tenir la liste à jour est une obligation de l'orchestrateur. Le contrôle porte sur l'état des tâches ; la conservation
+des entrées, octet pour octet, se prouve à part (AGENTS.md § 7).
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import sys
+import unicodedata
+from datetime import datetime
+from pathlib import Path
+
+ICI = Path(__file__).resolve().parent
+INBOX = ICI.parent / "010-INBOX.md"
+A_TRANCHER = ICI.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
+AGENTS_IDE = ICI / "agents-ide.json"
+VERSION = ICI.parent.parent / "VERSION"  # version du modèle AgoraMesh-MD dont part le projet
+
+# Grammaire unique des identifiants (ASCII) : production, lecture des titres, lecture des réponses.
+ID = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+SECOURS = r"\?[0-9a-f]{8}"
+ASCII_SANS_CASSE = re.I | re.A
+TITRE = re.compile(r"^## (\d{4}-\d{2}-\d{2}.*)$", re.A)            # colonne 1 : toujours une entrée réelle
+FORMAT = re.compile(rf"^\d{{4}}-\d{{2}}-\d{{2}} \d{{2}}:\d{{2}}( [+-]\d{{2}}:?\d{{2}})? - .+? -> .+? : .+ \[#{ID}\]$", ASCII_SANS_CASSE)
+ID_TITRE = re.compile(rf"\s\[#({ID})\]\s*$", ASCII_SANS_CASSE)     # identifiant au bout du titre
+CHAMP = r"^ {{0,3}}{nom}[ \t]*:(.*)$"                              # champ en début de ligne (trois espaces au plus)
+REPOND = re.compile(CHAMP.format(nom="R[ée]pond à"), re.I)
+REPOND_APPROCHANT = re.compile(r"^ {0,3}repond\s*a\s*:")           # sur la ligne sans accents ni caractères invisibles
+STATUT = re.compile(CHAMP.format(nom="Statut"), re.I)
+REMPLACE = re.compile(CHAMP.format(nom="Remplace"), re.I)
+REF_ENTIERE = re.compile(rf"^[ \t]*#({ID}|{SECOURS})[ \t]*$", ASCII_SANS_CASSE)  # un identifiant, rien d'autre
+EMPREINTE_ENTIERE = re.compile(rf"^[ \t]*#({SECOURS})[ \t]*$", ASCII_SANS_CASSE)
+BARRIERE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
+# Format à champs : titre « AAAA-MM-JJ HH:MM [±zzzz] : OBJET », puis un bloc « - clé : valeur ».
+FORMAT_CHAMPS = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}( [+-]\d{2}:?\d{2})? : \S.*$", re.A)
+LIGNE_CHAMP = re.compile(r"^-[ \t]+([^:]+?)[ \t]*:[ \t]*(.*?)[ \t]*$")
+CLES = ("id", "de", "a", "cc", "repond a", "statut", "remplace")
+ID_CHAMP = re.compile(rf"^(?:\[#({ID})\]|#?({ID}))$", ASCII_SANS_CASSE)   # « #id », « id » ou « [#id] » (sortie de --nouvel-id)
+CHAMP_SUSPECT = "champ inconnu ou répété dans le bloc de champs"
+CHAMP_NON_REMPLI = "champ non rempli (valeur « <…> » du squelette)"
+CHAMP_HORS_BLOC = "champ « - clé : » hors du bloc qui suit le titre (non lu)"
+CHAMPS_SOUS_TITRE_FLECHE = "bloc de champs sous un titre à l'ancien format (non lu)"
+# « cc » ouvre le champ des copies seulement s'il est un mot à part : « Sol-cc-Nord » est un nom.
+COPIE = re.compile(r"(?:^\s*|\s*[,;]\s*|\s+)cc(?:\s*:\s*|\s+|\s*$)", re.I)
+INVISIBLES = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
+MAX_NOUVELLES = 15
+MAX_A_CONFIRMER = 5
+# Statuts qui closent une tâche (libellé avant le premier point, casse et espaces indifférents).
+# Tout autre statut, ou aucun, la laisse en cours.
+STATUTS_FINAUX = ("FAIT", "LOT CLOS", "PRÊT POUR LA REVUE", "PRET POUR LA REVUE", "REFUS")
+TOUS = ("tous", "tous les agents", "toute l'équipe", "toute l'equipe", "l'équipe", "l'equipe",
+        "équipe", "equipe", "all")
+NOMS_RESERVES = TOUS + ("cc",)
+MAL_FORMEE = "RÉPONSE MAL FORMÉE, À VÉRIFIER"
+A_VERIFIER = "ENTRÉE DE RÉPONSE À VÉRIFIER"
+BARRIERE_OUVERTE = "barrière de bloc de code jamais refermée dans l'entrée"
+COMMENTAIRE_HTML = "commentaire HTML"
+ENTRE_DEUX = "située entre deux entrées qui laissent un bloc de code ou un commentaire ouvert : exemple possible"
+
+
+def empreinte(octets: bytes) -> str:
+    return hashlib.sha256(octets).hexdigest()
+
+
+def version_modele() -> str:
+    """Contenu du fichier VERSION à la racine du projet, ou « inconnue »."""
+    try:
+        return VERSION.read_text(encoding="utf-8").strip() or "inconnue"
+    except OSError:
+        return "inconnue"
+
+
+def nom_fichier(agent: str) -> str:
+    """Clé de fichier propre à un nom d'agent, sans collision entre deux noms différents.
+    Un nom simple (lettres non accentuées, chiffres, tiret, souligné) donne lui-même.
+    Tout autre nom reçoit en plus une courte empreinte : « A+B » et « A B » ne partagent
+    ni pointeur ni rappel. Un nom simple qui ressemble à une clé fabriquée (finale
+    « -xxxxxxxx » en hexadécimal, préfixe « ide- », « commun ») reçoit lui aussi une
+    empreinte : les deux familles de clés ne se recoupent jamais."""
+    nom = " ".join(agent.split()).lower()
+    if not nom:
+        return "commun"
+    simple = re.sub(r"[^a-z0-9_-]+", "-", nom).strip("-")
+    reserve = nom == "commun" or nom.startswith("ide-") or re.search(r"-[0-9a-f]{8}$", nom)
+    if simple == nom and not reserve:
+        return simple
+    return f"{simple or 'agent'}-{hashlib.sha256(nom.encode('utf-8')).hexdigest()[:8]}"
+
+
+def cle_identifiant(agent: str) -> str:
+    """Partie « agent » d'un identifiant, dans la grammaire ID : « Jean_Dupont » donne « jean-dupont »."""
+    return re.sub(r"[^a-z0-9]+", "-", nom_fichier(agent)).strip("-") or "agent"
+
+
+def nom_reserve(agent: str) -> bool:
+    """Vrai si ce nom ne peut pas être celui d'un agent : il sert à lire les titres."""
+    return _norme(agent) in NOMS_RESERVES
+
+
+def _table_ide() -> dict:
+    try:
+        table = json.loads(AGENTS_IDE.read_text(encoding="utf-8"))
+        return table if isinstance(table, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def agent_de_l_ide(ide: str) -> str:
+    """Nom de l'agent qui travaille dans cet IDE : AGENT_NOM, sinon agents-ide.json."""
+    if os.environ.get("AGENT_NOM"):
+        return os.environ["AGENT_NOM"]
+    nom = _table_ide().get(ide.lower(), "")
+    return "" if not isinstance(nom, str) or "{{" in nom else nom
+
+
+def equipe_declaree() -> list[str]:
+    """Membres de l'équipe, d'après la liste « equipe » d'agents-ide.json. Les champs non
+    renseignés ({{...}}) et les noms réservés sont ignorés. Liste vide : équipe non déclarée."""
+    noms = _table_ide().get("equipe", [])
+    if not isinstance(noms, list):
+        return []
+    return [n.strip() for n in noms if isinstance(n, str) and n.strip() and "{{" not in n and not nom_reserve(n)]
+
+
+def equipe_non_resolue() -> list[str]:
+    """Valeurs de la liste « equipe » qui ne nomment personne : champ {{...}} non renseigné, nom
+    réservé, valeur vide ou qui n'est pas un texte. Tant qu'il en reste, la liste est incomplète."""
+    noms = _table_ide().get("equipe", [])
+    if not isinstance(noms, list):
+        return ["« equipe » n'est pas une liste"]
+    return [str(n) for n in noms if not isinstance(n, str) or not n.strip() or "{{" in n or nom_reserve(n)]
+
+
+def _ligne(brute: str) -> str:
+    """Ligne comparable : NFC, sans retour chariot ; les espaces insécables (devant « : » en
+    typographie française) sont lus comme des espaces."""
+    return unicodedata.normalize("NFC", brute.rstrip("\r")).replace(" ", " ").replace(" ", " ")
+
+
+def _plat(ligne: str) -> str:
+    """Ligne sans accents ni caractères invisibles, en minuscules : pour repérer un champ mal écrit."""
+    sans = "".join(c for c in unicodedata.normalize("NFD", ligne.translate(INVISIBLES)) if not unicodedata.combining(c))
+    return sans.lower()
+
+
+def _corps_actif(lignes: list[str]) -> tuple[list[str], list[str], bool]:
+    """(lignes lues, motifs « à vérifier », ouvert) du corps d'une entrée. `ouvert` : le corps
+    laisse une barrière sans fermeture, ou un commentaire HTML déséquilibré. Ne sont pas lues : les
+    citations, les lignes en retrait de quatre espaces ou d'une tabulation, et les blocs de
+    code ouverts et refermés dans ce corps. Une barrière sans fermeture dans le corps
+    n'ouvre pas de bloc. Motifs : barrière jamais refermée, commentaire HTML."""
+    actives: list[str] = []
+    motifs: list[str] = []
+    n, i = len(lignes), 0
+    ouvertures = fermetures = 0
+    while i < n:
+        l = lignes[i]
+        m = BARRIERE.match(l)
+        if m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            car, longueur = m.group(1)[0], len(m.group(1))
+            fermeture = re.compile(rf"^ {{0,3}}{re.escape(car)}{{{longueur},}}[ \t]*$")
+            j = next((k for k in range(i + 1, n) if fermeture.match(lignes[k])), None)
+            if j is None:
+                motifs.append(BARRIERE_OUVERTE)
+                i += 1
+            else:
+                i = j + 1
+            continue
+        if not (re.match(r"^ {0,3}>", l) or (re.match(r"^( {4}|\t)", l) and l.strip())):
+            if "<!--" in l or "-->" in l:
+                motifs.append(COMMENTAIRE_HTML)
+                ouvertures += l.count("<!--")
+                fermetures += l.count("-->")
+            actives.append(l)
+        i += 1
+    return actives, list(dict.fromkeys(motifs)), BARRIERE_OUVERTE in motifs or ouvertures != fermetures
+
+
+def _cle(brute: str) -> str:
+    """Clé de champ comparable : sans accents, minuscules, espaces et soulignés réduits."""
+    return " ".join(_plat(brute).replace("_", " ").split())
+
+
+def _bloc_champs(brut: list[str]) -> tuple[list[tuple[str, str]], list[str]] | None:
+    """(champs, reste) : les champs (clé, valeur) du bloc qui suit le titre et les lignes du corps
+    après ce bloc, ou None si l'entrée n'en a pas : la première ligne non vide du corps doit être
+    un champ dont la clé est connue."""
+    i = next((k for k, l in enumerate(brut) if l.strip()), None)
+    if i is None:
+        return None
+    m = LIGNE_CHAMP.match(brut[i])
+    if not m or _cle(m.group(1)) not in CLES:
+        return None
+    champs = []
+    for k in range(i, len(brut)):
+        m = LIGNE_CHAMP.match(brut[k])
+        if not m:
+            return champs, brut[k:]
+        champs.append((_cle(m.group(1)), m.group(2)))
+    return champs, []
+
+
+def _lire_champs(e: dict, champs: list[tuple[str, str]]) -> None:
+    """Remplit l'entrée `e` d'après son bloc de champs. Les champs « répond à », « statut » et
+    « remplace » sont traduits en lignes de l'ancien format : une seule logique de clôture."""
+    cles = [c for c, _ in champs]
+    vals = {c: v for c, v in reversed(champs)}             # première occurrence
+    e["format"] = "champs"
+    e["suspect"] = list(dict.fromkeys(
+        ([CHAMP_SUSPECT] if any(c not in CLES or cles.count(c) > 1 for c in cles) else [])
+        + ([CHAMP_NON_REMPLI] if any(re.search(r"<[^>]*>", v) for _, v in champs) else [])))
+    ident = ID_CHAMP.match(vals.get("id", ""))
+    e["id"], e["explicite"] = ((ident.group(1) or ident.group(2)).lower(), True) if ident else ("", False)
+    e["auteur"] = vals.get("de", "")
+    e["auteur_nom"] = _norme(e["auteur"])
+    e["a_brut"], e["cc_brut"] = vals.get("a", ""), vals.get("cc", "")
+    e["dest"], e["cc"] = e["a_brut"].lower(), e["cc_brut"].lower()
+    m = re.match(r"^(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)", e["titre"])
+    e["horo"] = m.group(1) if m else e["titre"][:16]
+    e["objet"] = e["titre"].split(" : ", 1)[1] if " : " in e["titre"] else e["titre"]
+    lignes = []
+    for c, v in champs:
+        if c == "repond a":
+            refs = [r.strip() for r in v.split(",")] if v.strip() else [""]
+            for r in refs:
+                m = ID_CHAMP.match(r)
+                lignes.append(f"Répond à : #{m.group(1) or m.group(2)}" if m else f"Répond à : {r or '(vide)'}")
+        elif c == "statut":
+            lignes.append(f"Statut : {v}")
+        elif c == "remplace":
+            lignes.append(f"Remplace : {v}")
+    e["corps"] = "\n".join(lignes)
+
+
+def entrees(texte: str) -> list[dict]:
+    """Découpe l'INBOX en entrées. Un titre daté en colonne 1 ouvre toujours une entrée ;
+    les blocs de code ne sont cherchés que dans le corps de chaque entrée."""
+    brutes = texte.split("\n")
+    res: list[dict] = []
+    position = 0
+    for i, brute in enumerate(brutes):
+        l = _ligne(brute)
+        m_titre = TITRE.match(l)
+        if m_titre:
+            titre = m_titre.group(1).rstrip()
+            tete = ID_TITRE.sub("", titre).split(" : ", 1)[0]
+            gauche, _, droite = tete.partition("->")
+            m = re.match(r"^(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)(?: [+-]\d{2}:?\d{2})?\s*-\s*(.*)$", gauche.strip())
+            horo, auteur = (m.group(1), m.group(2).strip()) if m else (titre[:16], gauche.strip())
+            droite = re.sub(r",?\s*avec le chef de projet", "", droite, flags=re.I)
+            coupe = COPIE.search(droite)
+            dest, cc = (droite[:coupe.start()], droite[coupe.end():]) if coupe else (droite, "")
+            ident = ID_TITRE.search(titre)
+            res.append({
+                "id": ident.group(1).lower() if ident else "", "explicite": bool(ident),
+                "titre": titre, "horo": horo, "auteur_nom": _norme(auteur),
+                "dest": dest.lower(), "cc": cc.lower(), "brut": [],
+                "debut": position, "ligne": i + 1,
+            })
+        elif res:
+            res[-1]["brut"].append(l)
+        position += len(brute) + 1
+    for e in res:
+        brut = e.pop("brut")
+        actives, e["a_verifier"], e["ouvre"] = _corps_actif(brut)
+        e["corps"] = "\n".join(actives)
+        e["format"] = "titre"
+        bloc = _bloc_champs(brut)
+        if bloc is not None and "->" not in re.split(r"\s*:\s", e["titre"], maxsplit=1)[0]:   # tête du titre, pas l'OBJET
+            # Format à champs : seul le bloc est lu. Le corps ne clôt rien, mais un bloc de code ou
+            # un commentaire qu'il laisse ouvert rend l'entrée « à vérifier » (un titre placé
+            # dedans ouvre quand même une entrée), comme à l'ancien format.
+            champs, reste = bloc
+            _lire_champs(e, champs)
+            hors_bloc = [CHAMP_HORS_BLOC] if any(
+                (m := LIGNE_CHAMP.match(l)) and _cle(m.group(1)) in CLES for l in reste) else []
+            e["a_verifier"] = list(dict.fromkeys(
+                e["suspect"] + hors_bloc + (e["a_verifier"] if e["ouvre"] else [])))
+        elif bloc is not None and any(c in ("repond a", "remplace") for c, _ in bloc[0]):
+            # Titre à l'ancien format suivi d'un bloc de champs : le bloc n'est pas lu (le corps à
+            # l'ancien format reste lu à l'identique), mais l'intention de répondre est signalée.
+            e["a_verifier"] = e["a_verifier"] + [CHAMPS_SOUS_TITRE_FLECHE]
+        # Empreinte : titre et corps, sans les lignes vides ni le séparateur « --- » de la fin,
+        # pour qu'un séparateur ajouté ensuite par l'entrée suivante ne la change pas.
+        while brut and (not brut[-1].strip() or re.fullmatch(r"\s*-{3,}\s*", brut[-1])):
+            brut = brut[:-1]
+        contenu = "\n".join([e["titre"], *brut]).strip()
+        e["marque"] = "?" + hashlib.sha256(contenu.encode("utf-8")).hexdigest()[:8]
+        if not e["explicite"]:
+            e["id"] = e["marque"]
+    # Un exemple mal écrit peut s'étendre sur plusieurs titres : entre une entrée qui laisse un
+    # bloc ou un commentaire ouvert et la suivante dans le même cas, rien ne clôt ni ne remplace.
+    # Toutes les paires consécutives : un « <!-- » isolé ne décale pas l'appariement, et la règle
+    # ne peut qu'ajouter des « à vérifier », jamais clore une tâche.
+    ouvrantes = [k for k, e in enumerate(res) if e["ouvre"]]
+    for i, j in zip(ouvrantes, ouvrantes[1:]):
+        for k in range(i + 1, j):
+            res[k]["a_verifier"] = res[k]["a_verifier"] + [ENTRE_DEUX]
+    return res
+
+
+def _norme(nom: str) -> str:
+    """Nom d'agent comparable : sans rôle entre parenthèses, espaces réduits, minuscules."""
+    nom = re.sub(r"\([^)]*\)", " ", nom).replace("’", "'")
+    return " ".join(nom.split()).lower()
+
+
+def _noms(champ: str) -> list[str]:
+    """Noms d'un champ « destinataires », séparés par virgule ou point-virgule."""
+    champ = re.sub(r"\([^)]*\)", " ", champ)
+    return [n for n in (_norme(p) for p in re.split(r"[,;]", champ)) if n]
+
+
+def _collective(e: dict) -> bool:
+    """Vrai si l'entrée s'adresse à toute l'équipe."""
+    return any(n in TOUS for n in _noms(e["dest"]))
+
+
+def _nomme(champ: str, agent: str) -> bool:
+    """Vrai si le champ nomme exactement l'agent, ou toute l'équipe. « Sol » n'est pas
+    « Sol Nord », « all » ne désigne pas « Gallo », « Opus et Sol » ne nomme ni Opus ni Sol."""
+    a = _norme(agent)
+    return any(n == a or n in TOUS for n in _noms(champ))
+
+
+def _ambigu(champ: str, agent: str) -> bool:
+    """Vrai si le champ ne nomme pas l'agent, mais qu'un destinataire contient son nom
+    entre « et », « & » ou « / » : « Opus et Sol » pour Sol. À signaler, pas à attribuer."""
+    a = _norme(agent)
+    if _nomme(champ, a):
+        return False
+    for n in _noms(champ):
+        parts = [" ".join(p.split()) for p in re.split(r"[&/]|\bet\b", n)]
+        if len(parts) > 1 and a in parts:
+            return True
+    return False
+
+
+def _est_auteur(auteur_nom: str, agent: str) -> bool:
+    """Vrai si l'entrée est signée par l'agent : nom entier, à l'identique (casse ignorée)."""
+    return _norme(auteur_nom) == _norme(agent)
+
+
+def _ambigus(liste: list[dict], agent: str) -> list[str]:
+    return [_libelle(e) for e in liste if not _est_auteur(e["auteur_nom"], agent) and _ambigu(e["dest"], agent)]
+
+
+def destinataires_ambigus(texte: str, agent: str) -> list[str]:
+    """Titres dont un destinataire contient le nom de l'agent sans le nommer exactement."""
+    return _ambigus(entrees(texte), agent)
+
+
+def _references(corps: str) -> tuple[list[str], bool]:
+    """(identifiants, mal_formee) d'après les lignes « Répond à : ». Une ligne porte un
+    identifiant entier et rien d'autre. Valeur invalide, ou nom de champ approchant
+    (« Répond a », caractère invisible) : l'entrée est mal formée et ne clôt rien."""
+    ids: list[str] = []
+    mal = False
+    for ligne in corps.split("\n"):
+        m = REPOND.match(ligne)
+        if not m:
+            mal = mal or bool(REPOND_APPROCHANT.match(_plat(ligne)))
+            continue
+        ref = REF_ENTIERE.match(m.group(1))
+        if ref:
+            ids.append(ref.group(1).lower())
+        else:
+            mal = True
+    return list(dict.fromkeys(ids)), mal
+
+
+def _remplacements(corps: str) -> tuple[list[str], bool]:
+    """(empreintes, mal_formee) d'après les lignes « Remplace : #?xxxxxxxx »."""
+    res, mal = [], False
+    for ligne in corps.split("\n"):
+        m = REMPLACE.match(ligne)
+        if not m:
+            continue
+        ref = EMPREINTE_ENTIERE.match(m.group(1))
+        if ref:
+            res.append(ref.group(1).lower())
+        else:
+            mal = True
+    return res, mal        # sans dédoublonnage : deux lignes, même identiques, sont deux lignes
+
+
+def _statut(corps: str) -> tuple[bool, str]:
+    """(final, libellé) d'après les lignes qui commencent par « Statut : ».
+    Le libellé est ce qui précède le premier point, espaces réduits, en capitales.
+    Final seulement s'il est l'un des STATUTS_FINAUX. Aucun statut, ou deux statuts
+    différents dans l'entrée : non final."""
+    trouves = [m.group(1) for m in (STATUT.match(l) for l in corps.split("\n")) if m]
+    libelles = [" ".join(s.split(".")[0].split()).upper() for s in trouves]
+    if not libelles:
+        return False, "SANS STATUT"
+    if len(set(libelles)) > 1:
+        return False, "PLUSIEURS STATUTS, À VÉRIFIER"
+    return libelles[0] in STATUTS_FINAUX, (libelles[0][:40] or "SANS STATUT")
+
+
+def _libelle(e: dict) -> str:
+    """Titre d'une entrée tel que l'affiche la veille. Une entrée à champs est montrée sous la
+    forme d'un titre de l'ancien format (« date - auteur -> destinataires, cc copies : objet [#id] »),
+    pour que les deux formats se lisent de la même façon dans le rapport."""
+    if e.get("format") != "champs":
+        return e["titre"]
+    copies = f", cc {e['cc_brut']}" if e["cc_brut"].strip() else ""
+    fin = f" [#{e['id']}]" if e["explicite"] else ""
+    return f"{e['horo']} - {e['auteur'] or '?'} -> {e['a_brut'] or '?'}{copies} : {e['objet']}{fin}"
+
+
+def _affiche(e: dict) -> str:
+    """Titre d'une entrée, avec son identifiant de secours si elle n'en porte pas."""
+    return _libelle(e) if e["explicite"] else f"{_libelle(e)} [#{e['id']}]"
+
+
+def _retraits(liste: list[dict]) -> tuple[dict[int, list[int]], list[tuple[int, str]]]:
+    """Régularisation des identifiants en double : ({rang de la réémission : rangs
+    remplacés}, [(rang de la réémission, motif du refus)]). Le fichier est lu dans l'ordre.
+    Un remplacement n'est appliqué que si la réémission n'est pas « à vérifier », porte une
+    seule ligne « Remplace » bien formée, est du même auteur que l'entrée visée, porte un
+    identifiant valable que nulle entrée non remplacée ne porte déjà, garde les mêmes
+    destinataires principaux, et vise une entrée non encore remplacée dont l'identifiant
+    est en double à cet endroit. Entre deux entrées de même empreinte, la plus récente."""
+    vus: dict[str, int] = {}
+    retirees: set[int] = set()
+    res: dict[int, list[int]] = {}
+    refus: list[tuple[int, str]] = []
+    for k, e in enumerate(liste):
+        marques, mal = _remplacements(e["corps"])
+        if marques or mal:
+            motif = ""
+            cibles = [j for j in range(k) if marques and liste[j]["marque"] == marques[0] and j not in retirees]
+            if e["a_verifier"]:
+                motif = "la réémission est une entrée à vérifier (" + ", ".join(e["a_verifier"]) + ")"
+            elif mal or len(marques) != 1:
+                motif = "une seule ligne « Remplace : #?xxxxxxxx » est attendue, bien formée"
+            elif not cibles:
+                motif = "empreinte inconnue, ou entrée déjà remplacée"
+            else:
+                c = liste[cibles[-1]]
+                if c["auteur_nom"] != e["auteur_nom"]:
+                    motif = "l'entrée visée est d'un autre auteur"
+                elif vus.get(c["id"], 0) <= 1:
+                    motif = "l'identifiant de l'entrée visée n'est pas en double"
+                elif not e["explicite"]:
+                    motif = "la réémission ne porte pas d'identifiant valable"
+                elif vus.get(e["id"], 0) > 0:
+                    motif = "l'identifiant de la réémission est déjà utilisé : en demander un neuf (--nouvel-id)"
+                elif not _noms(e["dest"]) or sorted(set(_noms(e["dest"]))) != sorted(set(_noms(c["dest"]))):
+                    motif = "les destinataires diffèrent de ceux de l'entrée visée (changer de destinataire n'est pas un remplacement)"
+            if motif:
+                refus.append((k, motif))
+            else:
+                j = cibles[-1]
+                retirees.add(j)
+                vus[liste[j]["id"]] -= 1
+                res.setdefault(k, []).append(j)
+        vus[e["id"]] = vus.get(e["id"], 0) + 1
+    return res, refus
+
+
+def _calcul(liste: list[dict], agent: str) -> tuple[list[dict], dict[str, int], int]:
+    """Tâches de l'agent, dans l'ordre du fichier, avec leur état : (tâches, nombre
+    d'entrées non remplacées par identifiant, rang de sa dernière entrée).
+    Le fichier est lu dans l'ordre. Une référence n'agit que si son identifiant est porté
+    par une seule entrée déjà écrite, et que cette entrée est une tâche de l'agent."""
+    a = _norme(agent)
+    retraits, _ = _retraits(liste)
+    vus: dict[str, int] = {}          # identifiant -> entrées déjà lues, non remplacées, qui le portent
+    mes: list[dict] = []              # tâches de l'agent, dans l'ordre du fichier
+    dernier_ecrit = -1
+    for k, e in enumerate(liste):
+        for j in retraits.get(k, []):
+            vus[liste[j]["id"]] -= 1
+            for m in mes:
+                if m["i"] == j:
+                    m["retiree"] = True
+        if _est_auteur(e["auteur_nom"], a):
+            dernier_ecrit = k
+            final, libelle = _statut(e["corps"])
+            refs, mal = _references(e["corps"])
+            for ref in refs:
+                cibles = [m for m in mes if m["id"] == ref and not m["retiree"]]
+                if vus.get(ref, 0) != 1 or len(cibles) != 1 or cibles[0]["close"]:
+                    continue              # inconnu, en double, pas une tâche de l'agent, ou déjà close
+                if e["a_verifier"]:
+                    cibles[0]["suivi"] = A_VERIFIER
+                elif mal:
+                    cibles[0]["suivi"] = MAL_FORMEE
+                elif final:
+                    cibles[0]["close"], cibles[0]["suivi"] = True, ""
+                else:
+                    cibles[0]["suivi"] = libelle
+        elif _nomme(e["dest"], a):
+            mes.append({"i": k, "id": e["id"], "close": False, "suivi": "", "retiree": False})
+        vus[e["id"]] = vus.get(e["id"], 0) + 1
+    return mes, vus, dernier_ecrit
+
+
+def taches_detail(texte: str, agent: str) -> tuple[list[str], list[str], list[str]]:
+    """Renvoie (ouvertes, a_confirmer, en_cours) pour l'agent.
+    - ouvertes : il est destinataire et n'a rien écrit depuis ;
+    - a_confirmer : il a écrit depuis, sans « Répond à : #identifiant » qui désigne la tâche ;
+    - en_cours : sa dernière réponse à la tâche n'a pas de statut final, est mal formée,
+      ou est une entrée à vérifier."""
+    liste = entrees(texte)
+    mes, vus, dernier_ecrit = _calcul(liste, agent)
+    ouvertes, a_confirmer, en_cours = [], [], []
+    for m in mes:
+        if m["close"] or m["retiree"]:
+            continue
+        e = liste[m["i"]]
+        titre = _affiche(e) + (f" [IDENTIFIANT EN DOUBLE, empreinte #{e['marque']}]" if vus[m["id"]] > 1 else "")
+        if m["suivi"]:
+            en_cours.append(f"{titre} [{m['suivi']}]")
+        elif dernier_ecrit > m["i"]:
+            a_confirmer.append(titre)
+        else:
+            ouvertes.append(titre)
+    return ouvertes, a_confirmer, en_cours
+
+
+def etats(liste: list[dict], agent: str) -> dict[int, str]:
+    """État de chaque tâche de l'agent, par rang d'entrée : « close », « remplacée »,
+    « en cours [libellé] » ou « à traiter » (ouverte ou à confirmer)."""
+    mes, _, _ = _calcul(liste, agent)
+    res = {}
+    for m in mes:
+        res[m["i"]] = ("remplacée" if m["retiree"] else "close" if m["close"]
+                       else f"en cours [{m['suivi']}]" if m["suivi"] else "à traiter")
+    return res
+
+
+def agents_connus(liste: list[dict]) -> list[str]:
+    """Noms (en minuscules) de tous les auteurs, destinataires et copies de l'INBOX, hors noms réservés."""
+    noms = set()
+    for e in liste:
+        noms.add(e["auteur_nom"])
+        noms.update(_noms(e["dest"]))
+        noms.update(_noms(e["cc"]))
+    return sorted(n for n in noms if n and n not in NOMS_RESERVES)
+
+
+def entrees_a_verifier(liste: list[dict]) -> list[str]:
+    """Entrées dont le corps contient une barrière jamais refermée ou un commentaire HTML."""
+    return [f"{_affiche(e)} : {', '.join(e['a_verifier'])}" for e in liste if e["a_verifier"]]
+
+
+def remplacements_refuses(liste: list[dict]) -> list[tuple[int, str]]:
+    """(rang, texte) des réémissions dont la ligne « Remplace » n'a pas été appliquée."""
+    return [(k, f"{_affiche(liste[k])} : {motif}") for k, motif in _retraits(liste)[1]]
+
+
+def controle_archivage(avant: str, apres: str, sauf: tuple[str, ...] = (), equipe: tuple[str, ...] = (),
+                       non_resolus: tuple[str, ...] = ()) -> list[str]:
+    """Écarts entre l'INBOX actuelle (avant) et l'actif prévu après archivage (apres).
+    Liste vide : le retrait ne change l'état d'aucune tâche, pour aucun membre de l'équipe.
+    Les membres sont ceux de `equipe`, plus tous les noms présents dans l'INBOX.
+    Sont signalés : une entrée de l'actif prévu absente, modifiée ou déplacée ; une entrée
+    retirée qui est encore une tâche non close pour un membre ; une entrée conservée dont
+    l'état change pour un membre ; le retrait d'une entrée adressée à « Tous » quand la
+    liste de l'équipe est absente, contient une valeur non résolue (`non_resolus`), ou omet un
+    nom présent dans l'INBOX (auteur, destinataire ou copie).
+    `sauf` : destinataires qui ne répondent pas dans l'INBOX (le chef de projet). Le retrait
+    d'une entrée qui leur est adressée n'est pas signalé pour eux ; les autres destinataires
+    restent contrôlés."""
+    la, lb = entrees(avant), entrees(apres)
+    ecarts: list[str] = []
+    correspondance: dict[int, int] = {}       # rang dans apres -> rang dans avant
+    k = 0
+    for jb, eb in enumerate(lb):
+        while k < len(la) and (la[k]["titre"], la[k]["marque"]) != (eb["titre"], eb["marque"]):
+            k += 1
+        if k == len(la):
+            ecarts.append(f"Entrée de l'actif prévu absente de l'INBOX, modifiée ou déplacée : {eb['titre']}")
+            return ecarts
+        correspondance[jb] = k
+        k += 1
+    conservees = set(correspondance.values())
+    exclus = {_norme(n) for n in sauf}
+    declares = {_norme(n) for n in equipe if n.strip() and not nom_reserve(n)}
+    presents = set(agents_connus(la))
+    collectives = [e for j, e in enumerate(la) if j not in conservees and _collective(e)]
+    if collectives:
+        oublies = sorted(presents - declares - exclus)
+        if not declares:
+            ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe est absente "
+                          "(agents-ide.json, « equipe ») : " + " ; ".join(_affiche(e) for e in collectives))
+        elif non_resolus:
+            ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe contient des valeurs "
+                          f"qui ne nomment personne ({', '.join(non_resolus)}) : renseigner « equipe » dans agents-ide.json.")
+        if declares and oublies:
+            ecarts.append("Entrée adressée à toute l'équipe retirée alors que la liste de l'équipe omet des noms présents "
+                          f"dans l'INBOX ({', '.join(oublies)}) : compléter « equipe » dans agents-ide.json, ou les nommer dans --sauf.")
+    for agent in sorted(presents | declares):
+        ea, eb_ = etats(la, agent), etats(lb, agent)
+        for ja, etat in ea.items():
+            if ja not in conservees and etat not in ("close", "remplacée") and agent not in exclus:
+                ecarts.append(f"Pour {agent} : entrée retirée alors qu'elle est « {etat} » : {_affiche(la[ja])}")
+        for jb, ja in correspondance.items():
+            x, y = ea.get(ja, "sans tâche"), eb_.get(jb, "sans tâche")
+            if x != y:
+                ecarts.append(f"Pour {agent} : « {x} » devient « {y} » : {_affiche(la[ja])}. "
+                              "Conserver dans l'actif la réponse (ou l'entrée « Remplace ») dont dépend cet état.")
+    return ecarts
+
+
+def _doubles(liste: list[dict], nouvelles: list[dict]) -> list[str]:
+    retirees = {j for js in _retraits(liste)[0].values() for j in js}
+    compte: dict[str, int] = {}
+    for k, e in enumerate(liste):
+        if k not in retirees:
+            compte[e["id"]] = compte.get(e["id"], 0) + 1
+    recents = {e["id"] for e in nouvelles}
+    return [f"{_libelle(e)} (empreinte #{e['marque']})" for k, e in enumerate(liste)
+            if k not in retirees and compte[e["id"]] > 1 and e["id"] in recents]
+
+
+def identifiants_en_double(texte: str, nouveau: str) -> list[str]:
+    """Entrées non remplacées qui partagent un identifiant, si l'une d'elles est nouvelle."""
+    return _doubles(entrees(texte), entrees(nouveau))
+
+
+def nouvel_id(agent: str, texte: str, maintenant: datetime | None = None, autres: tuple[str, ...] = ()) -> str:
+    """Identifiant libre pour une nouvelle entrée de l'agent : AAMMJJ-HHMM-<agent>[-n].
+    `texte` est l'INBOX, `autres` ses archives : chaque fichier est lu séparément, et un
+    identifiant présent dans l'un d'eux n'est pas redonné."""
+    base = (maintenant or datetime.now()).strftime("%y%m%d-%H%M") + "-" + cle_identifiant(agent)
+    pris = {e["id"] for t in (texte, *autres) for e in entrees(t)}
+    ident, n = base, 1
+    while ident in pris:
+        n += 1
+        ident = f"{base}-{n}"
+    return ident
+
+
+def textes_des_archives() -> list[str]:
+    """Contenu de chaque archive de l'INBOX (010-INBOX-archive-*.md). Lève OSError ou ValueError
+    si l'une d'elles est illisible ou n'est pas de l'UTF-8 valide : l'unicité d'un nouvel
+    identifiant ne serait plus garantie."""
+    return [f.read_bytes().decode("utf-8") for f in sorted(INBOX.parent.glob("010-INBOX-archive-*.md"))]
+
+
+def taches(texte: str, agent: str) -> tuple[list[str], list[str]]:
+    """Renvoie (ouvertes, a_confirmer) pour l'agent. Voir taches_detail pour les tâches en cours."""
+    o, c, _ = taches_detail(texte, agent)
+    return o, c
+
+
+def taches_ouvertes(texte: str, agent: str) -> list[str]:
+    """Compatibilité : tâches ouvertes et à confirmer réunies."""
+    o, c = taches(texte, agent)
+    return o + c
+
+
+def _defauts_champs(e: dict) -> list[str]:
+    """Ce qui manque à une entrée à champs pour être au format."""
+    defauts = []
+    if not FORMAT_CHAMPS.match(e["titre"]):
+        defauts.append("titre attendu : AAAA-MM-JJ HH:MM [±zzzz] : OBJET")
+    if not e["explicite"]:
+        defauts.append("champ « id » absent ou mal écrit")
+    if not e["auteur_nom"]:
+        defauts.append("champ « de » absent ou vide")
+    if not _noms(e["dest"]):
+        defauts.append("champ « à » absent ou vide")
+    defauts += e["suspect"]
+    return defauts
+
+
+def _mal_formes(liste: list[dict]) -> list[str]:
+    res = []
+    for e in liste:
+        if e.get("format") == "champs":
+            defauts = _defauts_champs(e)
+            if defauts:
+                res.append(f"{e['titre']}  ({' ; '.join(defauts)})")
+        elif not FORMAT.match(e["titre"]) or not _noms(e["dest"]):
+            res.append(e["titre"] + ("" if _noms(e["dest"]) else "  (aucun destinataire avant « cc »)"))
+    return res
+
+
+def titres_mal_formes(texte: str) -> list[str]:
+    """Titres hors format, sans identifiant valable, ou sans destinataire principal."""
+    return _mal_formes(entrees(texte))
+
+
+def entrees_json(texte: str) -> list[dict]:
+    """Entrées de l'INBOX sous une forme lisible par un autre outil, dans l'ordre du fichier."""
+    res = []
+    for e in entrees(texte):
+        refs, mal = _references(e["corps"])
+        final, libelle = _statut(e["corps"])
+        res.append({
+            "ligne": e["ligne"], "format": e["format"], "id": e["id"], "id_de_secours": not e["explicite"],
+            "empreinte": e["marque"], "horodatage": e["horo"], "titre": _libelle(e),
+            "auteur": e["auteur_nom"], "destinataires": _noms(e["dest"]), "copies": _noms(e["cc"]),
+            "repond_a": refs, "repond_a_mal_forme": mal, "statut": libelle, "statut_final": final,
+            "a_verifier": e["a_verifier"],
+        })
+    return res
+
+
+def modele_entree(agent: str, ident: str, maintenant: datetime | None = None) -> str:
+    """Squelette d'une nouvelle entrée au format à champs, heure lue sur l'horloge."""
+    horo = (maintenant or datetime.now().astimezone()).strftime("%Y-%m-%d %H:%M %z")
+    return (f"## {horo} : OBJET EN CAPITALES\n\n- id : #{ident}\n- de : {agent}\n- à : <destinataires, séparés par des virgules>\n"
+            "- cc : <copies, ou retirer la ligne>\n- répond à : <#identifiant de la tâche, ou retirer la ligne>\n"
+            "- statut : <FAIT, EN COURS, BLOQUÉ, PRÊT POUR LA REVUE…, ou retirer la ligne>\n\n"
+            "<corps : faits, preuves, chemins relatifs>\n\n" + agent + "\n\n---\n")
+
+
+def points_en_attente() -> list[str]:
+    if not A_TRANCHER.exists():
+        return []
+    texte = re.sub(r"```.*?```", "", A_TRANCHER.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+    points = []
+    for bloc in re.split(r"^### ", texte, flags=re.M)[1:]:
+        titre = bloc.splitlines()[0].strip()
+        statuts = re.findall(r"\*\*Statut :\*\*\s*([^\n]*)", bloc)
+        if statuts and statuts[-1].upper().startswith("EN ATTENTE"):
+            auteur = re.search(r"\*\*Posée par :\*\*\s*([^\n]*)", bloc)
+            points.append(f"{titre} (posée par {auteur.group(1).strip() if auteur else '?'})")
+    return points
+
+
+def suffixe_lecteur(agent: str = "", ide: str = "") -> str:
+    """Suffixe des fichiers propres à un lecteur : l'agent, sinon l'IDE, sinon "" (mode commun).
+    Tant que agents-ide.json n'est pas renseigné, chaque IDE garde ainsi son propre pointeur :
+    la lecture de l'un ne masque rien aux autres (AGENTS.md § 7)."""
+    if agent:
+        return nom_fichier(agent)
+    return f"ide-{nom_fichier(ide)}" if ide else ""
+
+
+def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = False,
+            ide: str = "") -> tuple[str, int]:
+    """Construit le rapport ; renvoie (texte, nombre d'entrées nouvelles).
+    Avec seulement_si_nouveau, renvoie un texte vide s'il n'y a rien de nouveau."""
+    if not INBOX.exists():
+        return ("INBOX introuvable : 100-equipe/010-INBOX.md", 0)
+    suffixe = suffixe_lecteur(agent, ide)
+    pointeur = ICI / (f".inbox-lastread-{suffixe}" if suffixe else ".inbox-lastread")
+    fichier_rapport = ICI / (f"derniere-detection-{suffixe}.md" if suffixe else "derniere-detection.md")
+
+    octets = INBOX.read_bytes()
+    texte = octets.decode("utf-8", errors="replace")
+    vu = pointeur.read_text(encoding="utf-8", errors="replace").split() if pointeur.exists() else []
+    try:
+        taille = int(vu[0]) if len(vu) == 2 else -1
+    except ValueError:
+        taille = -1
+    prefixe_ok = not vu or (len(vu) == 2 and 0 <= taille <= len(octets) and empreinte(octets[:taille]) == vu[1])
+    # Sont nouvelles les entrées qui commencent après la partie déjà lue. Le découpage ne dépend
+    # que des titres : l'ajout d'une nouvelle entrée ne change jamais le découpage des précédentes.
+    liste = entrees(texte)
+    deja_lu = len(octets[:taille].decode("utf-8", errors="replace")) if (prefixe_ok and taille >= 0) else 0
+    rang_nouvelles = [k for k, e in enumerate(liste) if e["debut"] >= deja_lu]
+    nouvelles = [liste[k] for k in rang_nouvelles]
+    entetes = [_libelle(e) for e in nouvelles]
+
+    if seulement_si_nouveau and prefixe_ok and not entetes:
+        return ("", 0)
+
+    horodatage = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z")
+    lignes = [f"# Veille INBOX{' : ' + agent if agent else ''}", "", f"- Relevé : {horodatage}",
+              f"- Modèle : AgoraMesh-MD {version_modele()}"]
+    if agent and nom_reserve(agent):
+        lignes += ["", f"**ALERTE : « {agent} » est un nom réservé (cc, Tous, équipe, all et leurs variantes).** Un agent qui "
+                       "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]
+    if not prefixe_ok:
+        lignes += ["", "**ALERTE : la partie déjà lue de l'INBOX a changé (réécriture, archivage ou autre poste).** Relire le fichier en entier."]
+    lignes += [f"- Entrées nouvelles : {len(entetes)}", ""]
+    if len(entetes) > MAX_NOUVELLES:
+        lignes += [f"- ({len(entetes) - MAX_NOUVELLES} plus anciennes non listées : relire l'INBOX)"]
+    lignes += [f"- {e}" for e in entetes[-MAX_NOUVELLES:]] or ["- (aucune)"]
+
+    if agent:
+        ouvertes, a_confirmer, en_cours = taches_detail(texte, agent)
+        lignes += ["", f"## Tâches ouvertes pour {agent} : {len(ouvertes)}",
+                   "Vous êtes destinataire et n'avez rien écrit depuis. À traiter avant toute autre tâche (AGENTS.md § 7) :", ""]
+        lignes += [f"- [ ] {t}" for t in ouvertes] or ["- (aucune)"]
+        if a_confirmer:
+            lignes += ["", f"## À confirmer pour {agent} : {len(a_confirmer)}",
+                       "Vous avez écrit depuis, sans champ « répond à » (ou ligne « Répond à : #identifiant ») qui les "
+                       "désigne (l'identifiant est entre crochets au bout de chaque titre ci-dessous). Vérifier qu'elles "
+                       "sont traitées ; "
+                       f"les {MAX_A_CONFIRMER} plus récentes :", ""]
+            lignes += [f"- [ ] {t}" for t in a_confirmer[-MAX_A_CONFIRMER:]]
+        if en_cours:
+            lignes += ["", f"## En cours, bloquées ou en attente pour {agent} : {len(en_cours)}",
+                       "Votre dernière réponse n'a pas de statut final, ou sa ligne « Répond à » est mal formée (un "
+                       "identifiant par ligne, rien d'autre), ou elle est une entrée à vérifier. À reprendre, ou à relancer "
+                       "auprès de qui peut débloquer ; elles restent ici jusqu'à une réponse « Répond à : #identifiant » dont "
+                       "le statut est FAIT, LOT CLOS, PRÊT POUR LA REVUE ou REFUS (commentaire permis après un point) :", ""]
+            lignes += [f"- [ ] {t}" for t in en_cours]
+    else:
+        lignes += ["", "(Agent inconnu : lancer avec --agent \"<Nom>\", ou renseigner "
+                       "100-equipe/outil-veille-inbox/agents-ide.json, pour relever vos tâches.)"]
+
+    if agent:
+        ambigus = _ambigus(nouvelles, agent)
+        if ambigus:
+            lignes += ["", f"## Destinataires ambigus à vérifier : {len(ambigus)}",
+                       f"Ces entrées nouvelles nomment un destinataire qui contient « {agent} » sans être exactement ce nom "
+                       "(par exemple « Opus et Sol » sans virgule). Elles ne vous sont PAS attribuées : demander à l'auteur "
+                       "une nouvelle entrée avec les destinataires séparés par des virgules.", ""]
+            lignes += [f"- {t}" for t in ambigus]
+
+    attente = points_en_attente()
+    lignes += ["", f"## Points EN ATTENTE du chef de projet : {len(attente)}",
+               "Ceux que vous avez posés et pas encore soumis dans le chat : les poser maintenant (AGENTS.md § 7 bis).", ""]
+    lignes += [f"- {p}" for p in attente] or ["- (aucun)"]
+
+    doubles = _doubles(liste, nouvelles)
+    if doubles:
+        lignes += ["", f"## Identifiants en double : {len(doubles)}",
+                   "Ces entrées portent le même identifiant : tant que le doublon existe, une réponse ne peut clore ni "
+                   "l'une ni l'autre. L'auteur de l'entrée en trop la réémet, pour les mêmes destinataires, sous un nouvel "
+                   "identifiant (--nouvel-id), avec la ligne « Remplace : #?empreinte » de l'entrée remplacée (empreinte "
+                   "ci-dessous).", ""]
+        lignes += [f"- {t}" for t in doubles]
+
+    refuses = [t for k, t in remplacements_refuses(liste)
+               if k in rang_nouvelles or (agent and _est_auteur(liste[k]["auteur_nom"], agent))]
+    if refuses:
+        lignes += ["", f"## Remplacements refusés : {len(refuses)}",
+                   "La ligne « Remplace » de ces entrées n'a rien remplacé : l'ancienne tâche reste visible chez ses "
+                   "destinataires. Leur auteur écrit une nouvelle réémission conforme (AGENTS.md § 7).", ""]
+        lignes += [f"- {t}" for t in refuses]
+
+    douteuses = entrees_a_verifier(liste)
+    if douteuses:
+        lignes += ["", f"## Entrées à vérifier dans l'INBOX : {len(douteuses)}",
+                   "Leur corps contient une barrière de bloc de code jamais refermée ou un commentaire HTML, ou elles se "
+                   "trouvent entre deux entrées qui en laissent un ouvert. Elles restent "
+                   "des tâches pour leurs destinataires, mais leurs lignes « Répond à » et « Remplace » sont sans effet. "
+                   "Leur auteur écrit une nouvelle entrée correcte. Dans un exemple, un titre daté s'écrit en citation "
+                   "(« > ## 2026-… ») : en colonne 1, il ouvre une entrée réelle.", ""]
+        lignes += [f"- {t}" for t in douteuses]
+
+    mal = _mal_formes(nouvelles)
+    if mal:
+        lignes += ["", f"## Titres hors format ou sans identifiant : {len(mal)}",
+                   "Format attendu : un titre « ## AAAA-MM-JJ HH:MM +zzzz : OBJET », puis les champs « - id : », "
+                   "« - de : », « - à : » (AGENTS.md § 7). Squelette prêt à remplir : --modele-entree.", ""]
+        lignes += [f"- {t}" for t in mal]
+    lignes += ["", "Ne pas réagir depuis ce rapport seul : lire directement `100-equipe/010-INBOX.md`."]
+    sortie = "\n".join(lignes)
+
+    try:
+        fichier_rapport.write_text(sortie + "\n", encoding="utf-8")
+        if maj:
+            pointeur.write_text(f"{len(octets)} {empreinte(octets)}\n", encoding="utf-8")
+    except OSError:
+        pass
+    return (sortie, len(entetes))
+
+
+def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--agent", default="", help='nom de l\'agent, entre guillemets s\'il contient un espace ("Sol Nord")')
+    ap.add_argument("--ide", default="", help="claude, codex, antigravity... : agent lu dans agents-ide.json")
+    ap.add_argument("--sans-maj", action="store_true", help="ne pas avancer le pointeur")
+    ap.add_argument("--nouvel-id", action="store_true",
+                    help="afficher l'identifiant à mettre au bout du titre d'une nouvelle entrée, sans rien lire d'autre")
+    ap.add_argument("--modele-entree", action="store_true",
+                    help="afficher le squelette d'une nouvelle entrée au format à champs (heure, identifiant neuf, auteur)")
+    ap.add_argument("--json", action="store_true", help="afficher les entrées de l'INBOX en JSON, sans avancer le pointeur")
+    ap.add_argument("--controle-archivage", metavar="FICHIER", default="",
+                    help="comparer l'INBOX à l'actif prévu après archivage (FICHIER) : code 0 si aucun état de tâche ne change")
+    ap.add_argument("--sauf", default="", metavar="NOMS",
+                    help="avec --controle-archivage : destinataires qui ne répondent pas dans l'INBOX (le chef de projet), "
+                         "séparés par des virgules ; le retrait d'une entrée qui leur est adressée n'est pas signalé pour eux")
+    args = ap.parse_args()
+    if args.controle_archivage:
+        try:
+            apres = Path(args.controle_archivage).read_text(encoding="utf-8", errors="replace")
+            avant = INBOX.read_text(encoding="utf-8", errors="replace")
+        except OSError as erreur:
+            print(f"Lecture impossible : {erreur}", file=sys.stderr)
+            return 2
+        equipe = equipe_declaree()
+        ecarts = controle_archivage(avant, apres, tuple(n for n in args.sauf.split(",") if n.strip()), tuple(equipe),
+                                    tuple(equipe_non_resolue()))
+        print("Équipe contrôlée (agents-ide.json, « equipe ») : " + (", ".join(equipe) if equipe else "non déclarée")
+              + " ; plus les noms présents dans l'INBOX.")
+        if not ecarts:
+            print("Contrôle d'archivage : aucun état de tâche ne change. Ce contrôle porte sur les tâches ; la conservation "
+                  "des entrées se prouve à part, par leurs empreintes (AGENTS.md § 7).")
+            return 0
+        print(f"Contrôle d'archivage : {len(ecarts)} écart(s). Ne pas retirer ces entrées en l'état.\n")
+        print("\n".join(f"- {e}" for e in ecarts))
+        return 1
+    if args.json:
+        try:
+            texte = INBOX.read_text(encoding="utf-8", errors="replace")
+        except OSError as erreur:
+            print(f"Lecture impossible : {erreur}", file=sys.stderr)
+            return 2
+        print(json.dumps(entrees_json(texte), ensure_ascii=False, indent=2))
+        return 0
+    agent = args.agent or (agent_de_l_ide(args.ide) if args.ide else os.environ.get("AGENT_NOM", ""))
+    if args.nouvel_id or args.modele_entree:
+        option = "--modele-entree" if args.modele_entree else "--nouvel-id"
+        if not agent:
+            print(f"Agent inconnu : {option} demande --agent \"<Nom>\" (ou AGENT_NOM).", file=sys.stderr)
+            return 2
+        try:
+            texte = INBOX.read_bytes().decode("utf-8") if INBOX.exists() else ""
+            archives = textes_des_archives()
+        except (OSError, ValueError) as erreur:
+            print(f"Lecture impossible, identifiant non garanti unique : {erreur}", file=sys.stderr)
+            return 2
+        ident = nouvel_id(agent, texte, autres=tuple(archives))
+        print(modele_entree(agent, ident) if args.modele_entree else f"[#{ident}]")
+        return 0
+    texte, _ = rapport(agent, maj=not args.sans_maj, ide=args.ide)
+    print(texte)
+    return 0 if INBOX.exists() else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
