@@ -106,7 +106,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 |---|---|---|
 | `{{DOSSIER_CODE_RECU}}/` *(optionnel)* | **L seul pour tous** | Code reçu, référence gelée. Jamais modifié, jamais déplacé. |
 | `Dev/` | Développeur : L A M ; agents ponctuels : L, et A M sur dispatch tracé ; autres : L | Code du projet, sous git. Arborescence théorique adaptable par le développeur, en accord avec l'orchestrateur ; toute réorganisation est tracée dans l'INBOX. |
-| `.claude/`, `.codex/`, `.agents/` | Orchestrateur : L A M ; autres : L | Déclencheurs de veille de Claude Code, Codex et Antigravity. |
+| `.claude/`, `.codex/`, `.agents/` | Orchestrateur : L A M ; autres : L | Déclencheurs de veille de Claude Code, Codex et Antigravity, et procédures (`.agents/skills/`, renvois dans `.claude/skills/`, § 6). |
 | `.<agent>-suivi/` *(optionnel)* | L'agent nommé : L A M ; autres : L | Suivi propre à un agent, s'il en tient un (ex. `.codex-suivi/`, dont Codex est le seul rédacteur). |
 | `{{CORPUS_LOCAL}}/` *(optionnel)* | **L seul pour tous** | Données réelles locales (corpus de recette). Jamais modifiées, jamais copiées dans `Dev/`, git ni `100-equipe/`, jamais transmises à un service externe sans décision. Les traitements et captures vont dans un dossier de sortie du projet hors git ; seuls des résultats chiffrés, sans extrait de donnée réelle, vont dans `100-equipe/`. |
 | `AGENTS.md`, `100-equipe/009-Archives-AGENTS/` | Orchestrateur : L A M sur décision du chef de projet ; autres : L | Amendements (§ 13) ; la version sortante est archivée avant toute modification. |
@@ -152,6 +152,18 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 | **D** | Irréversible (suppression, diffusion de données, écrasement, livraison d'un paquet hors de l'équipe) | Décision du chef de projet **avant** exécution |
 
 Trois libertés pour tout expert : s'arrêter, refuser une demande hors périmètre, rendre vide.
+
+### Procédures (skills)
+
+Les procédures répétées sont décrites pas à pas dans `.agents/skills/<nom>/SKILL.md`, lu par Codex ; `.claude/skills/<nom>/SKILL.md` y renvoie pour Claude Code. Dans un autre IDE, l'agent lit le fichier lui-même. Un skill applique les règles de ce fichier sans les changer : en cas d'écart, `AGENTS.md` prime et l'agent le signale dans l'INBOX. Le moment de chaque skill est obligatoire :
+
+| Skill | Qui | Quand, obligatoirement |
+|---|---|---|
+| `emargement` | tout agent | à l'arrivée, avant toute mission |
+| `repondre-a-une-tache` | tout agent | avant chaque ajout dans l'INBOX |
+| `dispatch` | orchestrateur | avant de confier un lot, à un développeur ou à un agent ponctuel |
+| `revue-croisee` | auditeur | à chaque demande `PRÊT POUR LA REVUE`, et pour la contre-vérification |
+| `archivage-inbox` | orchestrateur | au rituel de remise au propre (§ 7) |
 
 ## 7. INBOX
 

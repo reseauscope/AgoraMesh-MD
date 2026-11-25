@@ -1,0 +1,17 @@
+---
+name: dispatch
+description: Confier un lot de travail dans AgoraMesh-MD, avec un handoff et une entrée INBOX de dispatch. À utiliser par l'orchestrateur avant toute exécution par le développeur ou un agent ponctuel.
+---
+
+# Dispatch d'un lot
+
+Règles : `AGENTS.md` § 4 (sous-traitance, échange direct développeur et auditeur), § 6 (cycle d'un chantier, découpage en lots), charte § 3.1.
+
+1. Vérifier l'état réel : relire l'INBOX, lister `030-Handoffs/` et `040-Revues/`, constater que le lot n'est pas déjà fait ou en cours. Si c'est le cas, le dire en une ligne avec la preuve.
+2. Faire la sauvegarde (archive datée, ou commit s'il a reçu le feu vert).
+3. Rédiger le handoff : copier `100-equipe/030-Handoffs/_GABARIT-handoff.md` en `AAAAMMJJ-handoff-<chantier>[-<agent>].md`. Nommer un exécutant et un auditeur différents ; périmètre exact (à créer, à modifier, interdit) ; livrables ; critères d'acceptation avec commande et résultat attendu, s'ils sont prévus par le gabarit.
+4. Écrire l'entrée de dispatch (skill `repondre-a-une-tache` pour le format) : `- à :` l'exécutant ; `- cc :` l'auditeur, et le développeur dès qu'un agent ponctuel touche `Dev/` ; dans le corps, le chemin du handoff, les fichiers confiés et, pour un chantier de code, la liste d'étapes de `030-Handoffs/_GABARIT-etapes-coding.md`.
+5. Ne pas relayer ensuite la revue : la demande de revue, le verdict et les corrections s'échangent directement entre l'exécutant et l'auditeur, vous en copie. Vous gardez le périmètre et le commit.
+6. Ajouter une ligne à `Log_Works.md` (type `ORGA`).
+
+Ne pas faire : fixer une date ou une priorité (réservé au chef de projet), écrire le code, confier à un agent ponctuel des fichiers que le développeur modifie au même moment, commiter sans le GO de l'auditeur et le feu vert du chef de projet.
