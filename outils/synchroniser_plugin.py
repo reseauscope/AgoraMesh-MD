@@ -22,6 +22,7 @@ import hashlib
 import json
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,12 +36,25 @@ MANIFESTES = (PLUGIN / ".claude-plugin" / "plugin.json", PLUGIN / ".codex-plugin
 CATALOGUE_CLAUDE = RACINE / ".claude-plugin" / "marketplace.json"
 
 
+def fichiers_livres(dossier: Path):
+    """Fichiers suivis par git (ceux qu'une installation reçoit) : un .DS_Store ou un __pycache__ local ne
+    change pas l'empreinte. Hors d'un dépôt git (copie de test), tous les fichiers du dossier."""
+    try:
+        r = subprocess.run(["git", "-C", str(dossier), "ls-files", "-z", "--", "."],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        r = None
+    if r is not None and r.returncode == 0:
+        return [dossier / n for n in r.stdout.decode("utf-8").split("\0") if n and (dossier / n).is_file()]
+    return [p for p in dossier.rglob("*") if p.is_file()]
+
+
 def empreinte_plugin(dossier: Path = PLUGIN) -> str:
     """SHA-256 du dossier du plugin : chemins relatifs (séparateur /) et contenu de chaque fichier,
     dans l'ordre des chemins. Le dépôt garde les octets tels quels (.gitattributes : -text), donc
     la même empreinte sous Linux et sous Windows."""
     h = hashlib.sha256()
-    for f in sorted((p for p in dossier.rglob("*") if p.is_file()), key=lambda p: p.relative_to(dossier).as_posix()):
+    for f in sorted(fichiers_livres(dossier), key=lambda p: p.relative_to(dossier).as_posix()):
         contenu = f.read_bytes()
         h.update(f.relative_to(dossier).as_posix().encode("utf-8") + b"\0")
         h.update(str(len(contenu)).encode("ascii") + b"\0" + contenu)

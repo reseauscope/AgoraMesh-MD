@@ -207,7 +207,7 @@ class Plugin(unittest.TestCase):
         for texte in textes:
             for mot in ("démarrage", "message", "lecture",  # SessionStart, UserPromptSubmit, PostToolUse
                         "réécriture de 010-INBOX.md",  # PreToolUse : refus
-                        "Hors d'un projet AgoraMesh-MD", "Aucun accès réseau"):
+                        "Hors d'un projet AgoraMesh-MD", "Aucun accès réseau", "100-equipe/outil-veille-inbox/"):
                 self.assertIn(mot, texte)
 
     def test_copies_identiques_au_modele(self):
