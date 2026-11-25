@@ -38,7 +38,7 @@ Les choix faits par l'exécutant **dans son périmètre** (structure du code, no
 
 ## 4. Bilan
 
-Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la levée des réserves. L'auditeur le lit avant de relire le code.
+Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la levée des réserves. L'auditeur le lit après s'être fait sa propre lecture du diff, pour y chercher ce qu'il a manqué (`REVIEW.md` § 1).
 
 - **Livré :** <fichiers créés ou modifiés, chemins relatifs>
 - **Candidat livré :** commit de base `<empreinte courte>` ; empreinte SHA-256 de chaque fichier livré, ou empreinte unique donnée par `python 100-equipe/outil-veille-inbox/veille_inbox.py --empreinte-candidat <base>` (`git diff` et fichiers non suivis, hors INBOX, revues et `Log_Works.md`). La même empreinte figure dans l'entrée `PRÊT POUR LA REVUE` ; elle change à chaque correction.

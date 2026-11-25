@@ -7,6 +7,8 @@
 - Vous n'êtes pas l'exécutant du lot, et vous travaillez dans une autre session que lui (`AGENTS.md` § 4). Un sous-agent peut donner un avis, jamais la revue.
 - Recalculez l'empreinte du candidat (commit de base et SHA-256 des fichiers, ou `veille_inbox.py --empreinte-candidat <base>`). Si elle diffère de celle de l'entrée `PRÊT POUR LA REVUE`, ne relisez pas : dites-le à l'exécutant.
 - Rejouez vous-même chaque critère d'acceptation du handoff (`C1`, `C2`…). Un critère non rejoué interdit le GO.
+- **Le code avant le compte rendu** (repris du vérificateur de `/triage` et du relecteur de `/patch`, `anthropics/defending-code-reference-harness`). Lisez le handoff et l'entrée `PRÊT POUR LA REVUE` pour le candidat, puis le diff, et faites-vous votre propre lecture avant d'ouvrir le bilan et le reste du journal de l'exécutant : qui part de son résumé hérite de ses erreurs de lecture. Lisez-les ensuite, pour chercher ce que votre lecture a manqué ; chaque affirmation qu'ils font reste à prouver.
+- **Un avis de sous-agent part d'un contexte neuf.** Lancez un agent neuf, jamais une copie de votre session (une copie hérite de tout ce que vous avez lu, à commencer par vos conclusions), et donnez-lui les pièces : candidat, critères, fichiers à lire. Pas votre hypothèse ni le rapport de l'exécutant. Son avis reste un avis : ce qui fonde un constat, vous le rejouez vous-même.
 - Aucun service payant pour relire : ni API facturée, ni jetons, ni service de revue en ligne payant, sauf validation explicite du chef de projet (`AGENTS.md` § 12). La revue se fait dans votre session.
 
 ## 2. Trois classes de constats
@@ -22,6 +24,7 @@ Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable e
 - Un défaut préexistant que le lot aggrave ou rend plus facile à déclencher est **Important**, pas préexistant.
 - Une préférence, une crainte sans déclencheur ou une amélioration hors périmètre n'est pas un constat : elle va en « Remarques hors constat ».
 - Un point `[supposé]` ne peut pas bloquer.
+- **Vérifier et classer sont deux jugements** (repris du classement de `/triage` : « réel » ne doit pas devenir « critique »). `[vérifié]` dit que le défaut est réel, pas qu'il est grave : la classe vient de la conséquence, pas de la certitude de l'auditeur, de l'insistance du rapport ni de l'effort de correction. Le déclencheur nomme toutes les conditions qu'il suppose, pour que le chef de projet voie ce que coûte un GO.
 - **Constat récurrent : corriger la règle, pas le cas** (repris du kit de migration d'anthropics). Dans un même lot, au troisième constat de même cause, l'auditeur cesse de les relever un par un : il en fait un seul constat d'origine « procédure » qui nomme la règle, le gabarit ou le skill en cause et liste les endroits touchés. D'un lot à l'autre, le gabarit de revue fixe la suite (« Corriger la procédure, pas seulement la réponse ») : au deuxième passage cité, l'orchestrateur confie la correction comme lot à part ; si la cause est dans `AGENTS.md`, la charte ou `APPROBATIONS.md`, qu'il ne change pas seul, il pose l'amendement dans `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md`. Le lot relu n'amende jamais lui-même la règle qui le juge.
 
 ## 3. Ce que la revue vérifie toujours

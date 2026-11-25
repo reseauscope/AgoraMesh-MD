@@ -282,5 +282,50 @@ class LexiqueDuProjet(unittest.TestCase):
         self.assertIn("`100-equipe/000-Cadrage/LEXIQUE.md`", texte(MODELE / "LISEZ-MOI.md"))
 
 
+class RevueSansAncrage(unittest.TestCase):
+    """Repris d'anthropics/defending-code-reference-harness (skills triage, patch, dnr-hunt) : l'auditeur lit
+    le code avant le compte rendu, un avis de sous-agent part d'un contexte neuf, vérifier n'est pas classer,
+    un nombre cité vient d'une commande."""
+
+    def test_review_md(self):
+        review = texte(MODELE / "REVIEW.md")
+        un, deux = review.split("\n## 2.", 1)[0], review.split("\n## 2.", 1)[1].split("\n## 3.", 1)[0]
+        for phrase in ("**Le code avant le compte rendu**", "avant d'ouvrir le bilan", "hérite de ses erreurs de lecture",
+                       "reste à prouver", "**Un avis de sous-agent part d'un contexte neuf.**",
+                       "jamais une copie de votre session", "Pas votre hypothèse ni le rapport de l'exécutant",
+                       "vous le rejouez vous-même"):
+            with self.subTest(section=1, phrase=phrase):
+                self.assertIn(phrase, un)
+        for phrase in ("**Vérifier et classer sont deux jugements**", "pas qu'il est grave",
+                       "pas de la certitude de l'auditeur", "toutes les conditions qu'il suppose"):
+            with self.subTest(section=2, phrase=phrase):
+                self.assertIn(phrase, deux)
+
+    def test_ordre_de_lecture_du_skill_et_du_journal(self):
+        skill = texte(MODELE / ".agents" / "skills" / "revue-croisee" / "SKILL.md")
+        etape2 = skill.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
+        self.assertLess(etape2.index("puis le diff"), etape2.index("**avant** le bilan"))
+        self.assertIn("hériter de ses erreurs de lecture", etape2)
+        self.assertIn("jamais en copie de votre session", skill.split("\n2. ", 1)[0])
+        journal = texte(MODELE / "100-equipe" / "030-Handoffs" / "_GABARIT-journal-de-chantier.md")
+        self.assertNotIn("avant de relire le code", journal)
+        self.assertIn("après s'être fait sa propre lecture du diff", journal)
+        self.assertIn("ni de la certitude du constat",
+                      texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
+
+    def test_charte(self):
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        fait = charte.split("### 4.1 Fait vérifié", 1)[1].split("\n### ", 1)[0]
+        for phrase in ("la sortie d'une commande lancée dans la session, citée avec elle",
+                       "déjà notée `[vérifié]` au journal de chantier", "ne s'estime jamais de mémoire"):
+            with self.subTest(paragraphe="4.1", phrase=phrase):
+                self.assertIn(phrase, fait)
+        audit = charte.split("### 4.9 Auto-audit", 1)[1].split("\n### ", 1)[0]
+        for phrase in ("Il ne valide jamais.", "part d'un contexte neuf", "pas d'une copie de la session",
+                       "plutôt que la conclusion à confirmer"):
+            with self.subTest(paragraphe="4.9", phrase=phrase):
+                self.assertIn(phrase, audit)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

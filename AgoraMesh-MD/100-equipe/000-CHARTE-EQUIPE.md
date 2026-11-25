@@ -80,6 +80,7 @@ Règles :
 
 ### 4.1 Fait vérifié
 Chaque constat est marqué `[vérifié]` (l'agent l'a constaté lui-même) ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer un lot.
+Un nombre cité dans un journal, une entrée ou une revue (tests passés, octets, entrées, tâches ouvertes) est la sortie d'une commande lancée dans la session, citée avec elle, ou repris avec sa source d'une preuve déjà notée `[vérifié]` au journal de chantier ; il ne s'estime jamais de mémoire (repris de `dnr-hunt`, `anthropics/defending-code-reference-harness` : « chaque nombre est le résultat d'une requête »).
 
 ### 4.2 Escalade vers le chef de projet
 Sont remontés : les désaccords non résolus entre agents, les doutes sur les règles, toute action irréversible (régime D), toute donnée sensible qui sortirait du projet. Toute question qui demande l'arbitrage du chef de projet suit le protocole de `AGENTS.md` § 7 bis : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md`, question posée aussitôt dans le chat de l'IDE avec trois options numérotées (la première recommandée et détaillée), statut `RÉSOLU` après réponse, par l'auteur de la question.
@@ -105,7 +106,7 @@ Secrets, jetons, mots de passe, données personnelles, données sensibles brutes
 Toute modification de code est relue par l'auditeur, toujours différent de l'exécutant, avant le feu vert du chef de projet. La revue suit `040-Revues/_GABARIT-revue.md` et rend un verdict : GO, GO après corrections, NO-GO ou arbitrage requis. Un NO-GO corrigé repasse en contre-vérification par le même auditeur. Après un « GO après corrections », le même auditeur constate la levée des réserves par une entrée INBOX : le commit attend ce constat. Les lots qui touchent l'interface ou un comportement visible reçoivent en plus la relecture finale du consultant, s'il existe.
 
 ### 4.9 Auto-audit
-Un sous-agent interne peut donner un avis. Il ne valide jamais.
+Un sous-agent interne peut donner un avis. Il ne valide jamais. Pour que l'avis serve, il part d'un contexte neuf, pas d'une copie de la session qui le lance, et reçoit les pièces (fichiers, critères, candidat) plutôt que la conclusion à confirmer : un avis qui hérite du raisonnement de son demandeur en répète les angles morts (repris de `anthropics/defending-code-reference-harness`, skills `triage` et `patch`).
 
 ### 4.10 Échéances
 Aucun agent ne fixe de date ni d'heure butoir. On écrit « dès que possible » ou « dès que [étape nommée] est terminée ».
