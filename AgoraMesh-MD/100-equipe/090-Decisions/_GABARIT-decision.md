@@ -6,7 +6,7 @@
 - **Décideur :** <chef de projet> (consignée par l'orchestrateur : <nom>)
 - **Demande d'origine :** `#<identifiant de l'entrée INBOX>` ou point n° <N> de `005-A-TRANCHER-CHEF-DE-PROJET.md`
 - **Régime :** L | C | D *(pour D : action et cible autorisées, nommées dans « Portée » ; `AGENTS.md` § 6, « dans le doute, c'est non »)*
-- **Motif :** <pourquoi ce choix, dans les mots du décideur> *(obligatoire : une règle dont on connaît la raison s'applique mieux dans les cas qu'elle n'a pas prévus, charte § 9.5. Si le décideur n'en a pas donné, l'orchestrateur la lui demande et écrit « non donné » en attendant ; jamais une raison supposée, § 12)*
+- **Motif :** <pourquoi ce choix, dans les mots du décideur> *(obligatoire : une règle dont on connaît la raison s'applique mieux dans les cas qu'elle n'a pas prévus, charte § 9.5. Si le décideur n'en a pas donné, l'orchestrateur écrit « non donné » et la lui demande ; la réponse s'ajoute dessous sur sa propre ligne, « - **Motif reçu le** <date lue> : … », sans réécrire celle-ci (`090-Decisions/` est en L A, charte § 9.3). Jamais une raison supposée, § 12)*
 
 ## Contexte
 <Pourquoi cette question se pose. Entrée INBOX ou point n° de `005-A-TRANCHER-CHEF-DE-PROJET.md`, avec les options proposées et l'option retenue.>

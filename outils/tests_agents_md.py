@@ -137,7 +137,8 @@ class RaisonsDesInterdictions(unittest.TestCase):
             with self.subTest(decision=chemin.name):
                 motif = re.search(r"(?m)^- \*\*Motif :\*\* *(.*)$", texte(chemin))
                 self.assertIsNotNone(motif, "ligne « - **Motif :** » absente")
-                self.assertTrue(motif.group(1).strip() and not motif.group(1).startswith("<"),
+                valeur = motif.group(1).strip()
+                self.assertTrue(valeur and not valeur.startswith(("<", "*(")),
                                 "motif vide ou laissé au gabarit (écrire « non donné » à défaut)")
 
     def test_renvoi_depuis_le_paragraphe_12(self):
