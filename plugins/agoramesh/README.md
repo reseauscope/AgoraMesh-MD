@@ -25,7 +25,9 @@ Dans l'application : **Add plugin marketplace**, source `reseauscope/AgoraMesh-M
 
 Ensuite, dans une **nouvelle** session Codex ouverte dans le projet : approuver les trois hooks du plugin avec `/hooks` (ligne de commande) ou « Review hooks » (application). Sans cette approbation, Codex ne les exécute pas.
 
-Mise à jour : `codex plugin marketplace upgrade agoramesh-md`, puis approuver à nouveau les hooks (voir ci-dessous).
+Mise à jour : `codex plugin marketplace upgrade agoramesh-md` rafraîchit le catalogue ; relancer ensuite `codex plugin add agoramesh@agoramesh-md` pour réinstaller le plugin `[supposé]`, puis approuver à nouveau les hooks (voir ci-dessous).
+
+`[vérifié]` le 2026-11-25 avec Codex 0.172.0 sous Linux : ces deux commandes installent le plugin depuis GitHub, et Codex liste ses trois hooks, « non approuvés », sans avertissement ni erreur. L'exécution dans une vraie session (après approbation) n'a pas été essayée.
 
 ## Plugin ou `.codex/` : choisir l'un des deux
 
