@@ -6,6 +6,8 @@ Ne touche pas à l'INBOX du projet : le calcul des tâches se fait en mémoire, 
 réels (commande de veille, hook) se font dans un dossier temporaire, supprimé à la fin.
 Code de sortie 0 si tous les cas réussissent, 1 sinon.
 """
+from __future__ import annotations
+
 import html
 import json
 import os
