@@ -1,6 +1,6 @@
 {
   "name": "agoramesh",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Claude Code : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md (ajout seul) avant Write, Edit, MultiEdit, Bash ou PowerShell. Refuse aussi toute écriture et commande tant que STOP.md (arrêt d'urgence du chef de projet) existe, et toute écriture de l'auditeur déclaré dans Dev/ ou l'outillage. En fin de tour, rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Hors d'un projet AgoraMesh-MD, ne regarde que le dossier de la session et ses parents, et ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/. Aucun accès réseau. Évite de copier les hooks de .claude/settings.json dans le projet ; les règles de permission du régime D ne viennent qu'avec le dossier du modèle.",
   "author": {
     "name": "reseauscope",

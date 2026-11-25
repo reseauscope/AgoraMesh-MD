@@ -184,6 +184,16 @@ def main() -> int:
         else:
             print("OK   veille, écriture permise partout : aucun fichier changé hors d'outil-veille-inbox/")
 
+        # 2 ter) Aucun droit d'écriture : la veille le dit (« fichier de la veille non écrit »)
+        # au lieu de rendre « ok » avec un pointeur qui n'avance jamais.
+        regl_aucune = reglages(tmp, "veille-aucune", [])
+        r = confine(srt, regl_aucune, lanceurs[0][1] + ["--evenement", "demarrage"], projet, env, "{}")
+        ok = r.returncode == 0 and "fichier de la veille non écrit" in r.stdout
+        print(f"{'OK  ' if ok else 'ÉCHEC'} veille sans droit d'écriture : l'alerte se voit (code {r.returncode})")
+        if not ok:
+            echecs.append("veille : écriture impossible passée sous silence")
+            print((r.stdout + r.stderr)[-1500:])
+
         # 3) Les suites du test de l'avion, confinées : écriture dans un dossier temporaire seul.
         for cwd, suite in SUITES:
             r = confine(srt, regl_suites, [py, "-B", str(cwd / suite)], cwd, env)

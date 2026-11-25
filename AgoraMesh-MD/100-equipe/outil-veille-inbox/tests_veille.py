@@ -596,6 +596,28 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     note(": SUITE" in hook("A B"), "hook : « A B » reçoit ensuite le rappel de la nouvelle entrée")
     note(hook("A B") == "", "hook : sans nouveauté, pas de second rappel")
 
+    # Écriture impossible (droits, disque plein, bac à sable en lecture seule) : la panne se voit,
+    # au lieu d'un « ok » dont le pointeur n'avance jamais (AGENTS.md § 6).
+    entete = "import sys; sys.path.insert(0, sys.argv[1]); import veille_inbox as v\n"
+    refus_ecriture = (entete + "def refuse(*a, **k):\n    raise PermissionError(13, 'Permission denied')\n"
+                      "v.ecrire_sur = refuse\nprint(v.rapport_et_etat('Sans Droit')[0])")
+    code, sortie = lancer(["-c", refus_ecriture, str(outil)])
+    pointeur_sd = outil / f".inbox-lastread-{v.nom_fichier('Sans Droit')}"
+    note(code == 0 and "État : alerte (fichier de la veille non écrit)" in sortie and pointeur_sd.name in sortie
+         and "PermissionError" in sortie and not pointeur_sd.exists(),
+         "écriture impossible : alerte dans le rapport, pointeur nommé, état alerte", sortie[:500])
+    code, sortie = lancer(["-c", refus_ecriture.replace("print(v.rapport_et_etat('Sans Droit')[0])",
+                                                        "print(v.rapport_et_etat('Sans Droit', maj=False)[2])"), str(outil)])
+    note(code == 0 and "fichier de la veille non écrit" in sortie,
+         "écriture impossible : le rapport seul qui ne s'écrit pas est aussi une alerte", sortie[:300])
+    lecture_seule = (entete + "v.os.access = lambda *a, **k: False\nsys.argv = ['veille_inbox.py', '--agent', 'Sans Droit', '--etat']\n"
+                     "sys.exit(v.main())")
+    code, sortie = lancer(["-c", lecture_seule, str(outil)])
+    note(code == 1 and '"etat": "alerte"' in sortie and "fichier de la veille non écrit" in sortie,
+         "écriture impossible : --etat signale un dossier de la veille en lecture seule (code 1)", sortie[:300])
+    code, sortie = lancer([veille, "--agent", "Sans Droit", "--etat"])
+    note(code == 0 and '"etat": "ok"' in sortie, "écriture possible : --etat reste ok", sortie[:300])
+
     code, sortie = lancer([veille, "--agent", "Sol Nord", "--sans-maj"])
     note(code == 0 and ouvertes_de(sortie).count("- [ ]") == 1 and ": NORD" in ouvertes_de(sortie),
          "commande de la consigne : --agent \"Sol Nord\" donne sa seule tâche, code 0", sortie[-300:])
