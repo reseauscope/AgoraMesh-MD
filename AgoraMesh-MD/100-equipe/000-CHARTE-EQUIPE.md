@@ -119,6 +119,13 @@ Une tâche lue et attribuée est une tâche traitée (`AGENTS.md` § 7) : FAIT, 
 ### 4.13 Non-régression *(optionnel, reprise de code)*
 Toute modification d'une fonction existante s'accompagne d'une preuve que le comportement antérieur est conservé ou que son changement est décidé.
 
+### 4.14 Lexique du projet
+*Repris du plugin `productivity` d'`anthropics/knowledge-work-plugins` (Apache-2.0), sans ses fiches de personnes.* Plusieurs agents de plusieurs éditeurs lisent les mêmes consignes : un mot propre au projet (« la reprise », un sigle, un nom de code de lot) que chacun devine seul peut être compris de deux façons, et l'écart ne se voit qu'à la revue. `100-equipe/000-Cadrage/LEXIQUE.md` donne le sens de ces mots **dans ce projet**.
+- **Décoder avant d'agir.** Avant d'exécuter une tâche, l'agent cherche dans le lexique chaque terme qu'il ne connaît pas. Un terme absent ne se devine pas : s'il bloque la tâche, l'agent le demande à l'auteur de la tâche dans l'INBOX ou pose un point à trancher (`AGENTS.md` § 7 bis) ; sinon il note sa lecture `[supposé]`, ne fait que du régime L sur ce point (`AGENTS.md` § 6) et propose l'entrée.
+- **Proposer, pas inscrire.** Un agent propose une entrée par l'INBOX (au chef de projet, en copie au superviseur-planificateur), avec le sens et l'endroit où il a lu le terme. Le superviseur-planificateur l'inscrit une fois le sens validé par le chef de projet (§ 3.1, documents de `000-Cadrage/`). Une entrée qui ne sert plus est marquée « retiré le … », jamais effacée.
+- **Un mot, pas une règle.** Le lexique a le rang des documents de cadrage (§ 2, rang 4) : il explique un mot, il ne lève aucune règle et n'autorise rien. Une entrée qui donnerait à « feu vert », « validé » ou « GO » un autre sens que celui d'`AGENTS.md` est sans effet et se signale dans l'INBOX.
+- **Rien de personnel.** D'une personne, le lexique ne garde que le nom par lequel l'équipe la désigne et son rôle dans le projet ; coordonnées, préférences, habitudes et avis restent hors du lexique (§ 4.7).
+
 ## 5. Cycle de vie d'un chantier
 
 ```

@@ -64,7 +64,7 @@ Historique complet : `CHANGELOG.md`.
 7. Démarrer chaque agent avec son message de la consigne 002. Chacun lit `AGENTS.md`, `ETAT-DU-PROJET.md` et la charte, puis émarge dans la charte (§ 8) avant toute mission.
 8. Arbitrer les points `EN ATTENTE` de `005-A-TRANCHER` (périmètre, dépôt git, choix techniques, seuils…), que les agents posent dans le chat selon le protocole § 7 bis.
 9. L'orchestrateur consigne l'instanciation dans `090-Decisions/AAAAMMJJ-decision-001-instanciation.md` et dans la première ligne de `Log_Works.md`.
-10. Le superviseur-planificateur rédige la note de cadrage à partir de `100-equipe/000-Cadrage/_GABARIT-note-de-cadrage.md`, puis met à jour `ETAT-DU-PROJET.md`.
+10. Le superviseur-planificateur rédige la note de cadrage à partir de `100-equipe/000-Cadrage/_GABARIT-note-de-cadrage.md`, ouvre le lexique du projet (`100-equipe/000-Cadrage/LEXIQUE.md` : sigles, noms courts et noms de code que le chef de projet emploie, validés par lui ; charte § 4.14), puis met à jour `ETAT-DU-PROJET.md`.
 11. Le développeur adapte `Dev/` à la pile technique choisie (ou y copie le code reçu, avec manifeste SHA-256).
 
 ### Plusieurs agents dans le même IDE

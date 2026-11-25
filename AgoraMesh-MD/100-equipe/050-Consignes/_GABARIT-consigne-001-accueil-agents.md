@@ -11,7 +11,7 @@
 ### 1. Recevoir
 1. Lire `AGENTS.md` (racine), puis `ETAT-DU-PROJET.md`, puis `100-equipe/000-CHARTE-EQUIPE.md`.
 2. Lire `100-equipe/010-INBOX.md` en entier, puis `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md`.
-3. Lire `100-equipe/060-Etats-des-lieux/` (brief d'accueil) et la note de cadrage de `100-equipe/000-Cadrage/`.
+3. Lire `100-equipe/060-Etats-des-lieux/` (brief d'accueil), la note de cadrage de `100-equipe/000-Cadrage/` et son lexique (`100-equipe/000-Cadrage/LEXIQUE.md`) : un terme du projet qu'on ne connaît pas ne se devine pas (charte § 4.14).
 4. Émarger dans la charte (§ 8), sur sa propre ligne uniquement.
 5. Lire la veille (elle se déclenche à la lecture de `AGENTS.md` ou de l'INBOX ; sinon `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`) et **traiter d'abord les tâches qui vous sont attribuées** (`AGENTS.md` § 7). Sinon, attendre un dispatch de l'orchestrateur ou une demande du chef de projet. Aucune mission avant l'émargement.
 

@@ -205,5 +205,43 @@ class ChargementParClaudeCode(unittest.TestCase):
         self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
 
 
+class LexiqueDuProjet(unittest.TestCase):
+    """Lexique du projet (repris du plugin productivity d'anthropics/knowledge-work-plugins) : un seul
+    fichier, trois tableaux, lu à l'accueil, sans rang de règle ni fiche de personne (charte § 4.14)."""
+
+    LEXIQUE = MODELE / "100-equipe" / "000-Cadrage" / "LEXIQUE.md"
+
+    def test_trois_tableaux(self):
+        lexique = texte(self.LEXIQUE)
+        for titre, entete in (("## 1. Termes et sigles", "| Terme | Sens dans ce projet | Proposé par | Validé |"),
+                              ("## 2. Noms courts et surnoms", "| Nom court | Désigne | Rôle dans le projet | Validé |"),
+                              ("## 3. Noms de code", "| Nom de code | Ce qu'il désigne | Dossier ou fichier | Validé |")):
+            with self.subTest(tableau=titre):
+                self.assertIn(titre, lexique)
+                self.assertIn(entete, lexique.split(titre, 1)[1])
+
+    def test_rang_et_donnees_personnelles(self):
+        lexique = texte(self.LEXIQUE)
+        self.assertIn("rang des documents de cadrage", lexique)
+        self.assertIn("charte § 4.14", lexique)
+        self.assertIn("charte § 4.7", lexique)
+        self.assertFalse(self.LEXIQUE.name.startswith("_GABARIT-"))
+
+    def test_regle_dans_la_charte(self):
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        section = charte.split("\n### 4.14 Lexique du projet", 1)
+        self.assertEqual(len(section), 2, "charte § 4.14 absente")
+        section = section[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
+        for regle in ("Décoder avant d'agir", "ne se devine pas", "Proposer, pas inscrire", "Un mot, pas une règle",
+                      "Rien de personnel", "`100-equipe/000-Cadrage/LEXIQUE.md`"):
+            with self.subTest(regle=regle):
+                self.assertIn(regle, section)
+
+    def test_lu_a_l_accueil(self):
+        accueil = texte(MODELE / "100-equipe" / "050-Consignes" / "_GABARIT-consigne-001-accueil-agents.md")
+        self.assertIn("`100-equipe/000-Cadrage/LEXIQUE.md`", accueil)
+        self.assertIn("`100-equipe/000-Cadrage/LEXIQUE.md`", texte(MODELE / "LISEZ-MOI.md"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
