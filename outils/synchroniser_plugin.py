@@ -1,6 +1,6 @@
 """Recopie dans le plugin Codex les scripts de veille du modèle, octet pour octet.
 
-Source unique : AgoraMesh-MD/100-equipe/outil-veille-inbox/ (veille_inbox.py, veille_hook.py).
+Source unique : AgoraMesh-MD/100-equipe/outil-veille-inbox/ (veille_inbox.py, veille_hook.py, veille.sh).
 Copie : plugins/agoramesh/scripts/. À lancer après toute modification des scripts du modèle,
 puis rejouer outils/tests_plugin.py. Toute modification du plugin change son empreinte :
 Codex redemande alors l'approbation de ses hooks.
@@ -29,7 +29,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 SOURCE = RACINE / "AgoraMesh-MD" / "100-equipe" / "outil-veille-inbox"
 CIBLE = RACINE / "plugins" / "agoramesh" / "scripts"
-FICHIERS = ("veille_inbox.py", "veille_hook.py")
+FICHIERS = ("veille_inbox.py", "veille_hook.py", "veille.sh")
 PLUGIN = RACINE / "plugins" / "agoramesh"
 REGISTRE = RACINE / "outils" / "plugin-version.json"
 MANIFESTES = (PLUGIN / ".claude-plugin" / "plugin.json", PLUGIN / ".codex-plugin" / "plugin.json")
