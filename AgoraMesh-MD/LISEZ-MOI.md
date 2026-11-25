@@ -30,9 +30,9 @@ Historique complet : `CHANGELOG.md`.
 - `100-equipe/010-INBOX.md` : canal d'échange en ajout seul.
 - `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` : ce qui attend une décision, au format du protocole.
 - Gabarits : `030-Handoffs/`, `040-Revues/`, `050-Consignes/` (accueil, reprise de session), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
-- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX. Table de déclenchement : `AGENTS.md` § 6.
 - `100-equipe/outil-veille-inbox/` : veille de l'INBOX par agent (`veille_inbox.py`), adaptateur de hooks (`veille_hook.py`), table IDE → agent (`agents-ide.json`), cas de test (`tests_veille.py`).
 - `.claude/`, `.codex/`, `.agents/` : déclencheurs de veille pour Claude Code, Codex (ChatGPT) et Antigravity.
+- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX. Table de déclenchement : `AGENTS.md` § 6.
 - `Dev/` : arborescence de code théorique et adaptable.
 
 ## Utilisation
