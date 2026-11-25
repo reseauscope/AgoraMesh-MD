@@ -129,9 +129,13 @@ class ChargementParClaudeCode(unittest.TestCase):
     def test_regime_d_demande_accord(self):
         import json
         regles = json.loads(texte(MODELE / ".claude" / "settings.json")).get("permissions", {}).get("ask", [])
-        for commande in ("rm -r", "rm -rf", "git reset --hard", "git clean", "git push --force", "git push -f"):
+        for commande in ("rm -r", "rm -rf", "rm -rfv", "git reset --hard", "git clean", "git checkout .",
+                        "git checkout -- .", "git restore .", "git push --force"):
             with self.subTest(commande=commande):
                 self.assertIn(f"Bash({commande}:*)", regles)
+        for joker in ("git push -f*", "git push * +*", "git -C * reset --hard*"):
+            with self.subTest(joker=joker):
+                self.assertIn(f"Bash({joker})", regles)
         self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
 
 
