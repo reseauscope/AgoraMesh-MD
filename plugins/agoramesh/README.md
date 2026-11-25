@@ -10,7 +10,8 @@ Le plugin est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèl
 
 - Quatre hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read ») ; celui de `PreToolUse` aussi (`Write`, `Edit`, `MultiEdit`, `Bash`, `PowerShell`, `apply_patch`).
 - `PreToolUse` refuse toute réécriture de `010-INBOX.md`, qui est en ajout seul (`AGENTS.md` § 7) ; l'ajout en fin de fichier passe. Si la veille tombe en panne, l'agent reçoit `VEILLE INBOX EN PANNE (<motif>)` au lieu d'un silence.
-- Python 3.9 ou plus, appelé `python` comme dans les hooks manuels. Aucune dépendance, aucun accès réseau.
+- Python 3.9 ou plus, cherché sous `python3`, `python` puis `py` par `scripts/veille.sh` (copie de celui du modèle). Sans Python utilisable, l'agent lit « VEILLE INBOX EN PANNE » et toute écriture qui nomme `010-INBOX.md` est refusée. Aucune dépendance, aucun accès réseau.
+- Claude Code 2.1.295 ou plus (`engines` du manifeste) : le contrôle avant écriture est réglé sur `"onFailure": "block"`, qu'une version plus ancienne ignorerait. **Sous Windows, Git for Windows est requis** pour Claude Code, qui lance `command` par Git Bash et ignore `commandWindows` ; Codex sous Windows lance `commandWindows` (`python` direct).
 - Hors d'un projet AgoraMesh-MD (pas de `100-equipe/010-INBOX.md` dans le dossier de la session ni au-dessus), il ne fait rien et ne dit rien.
 - Il reconnaît l'hôte tout seul : Codex fournit `PLUGIN_ROOT`, Claude Code seulement `CLAUDE_PLUGIN_ROOT`. L'agent est lu dans `agents-ide.json` sous la clé `codex` ou `claude`, comme avec l'installation manuelle, et chaque hôte garde son pointeur de lecture.
 - Il ne contient **pas** les skills par rôle. Elles restent dans le projet (`.agents/skills/`), car les renvois de `.claude/skills/` pointent vers elles et un doublon (`agoramesh:dispatch` à côté de `dispatch`) apparaîtrait dans les deux hôtes.
@@ -70,7 +71,7 @@ Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/skills/`, `100-equipe/`) 
 
 ## Version
 
-Le plugin a **sa propre version** (0.3.1 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
+Le plugin a **sa propre version** (0.3.2 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
 
 Elle change à **chaque** modification du dossier `plugins/agoramesh/`, même d'un texte. Claude Code range le plugin installé sous sa version (`~/.claude/plugins/cache/agoramesh-md/agoramesh/<version>/`) : tant qu'elle ne change pas, `claude plugin update` répond « already at the latest version » et garde l'ancien code, même si `main` a avancé `[vérifié]` (Claude Code 2.1.332, mise à jour simulée). Codex, lui, redemande l'approbation des hooks dès que le contenu change.
 
@@ -93,7 +94,7 @@ Le rapport affiche la version du **projet** (`- Modèle : AgoraMesh-MD …`). La
 
 - Source unique des scripts : `AgoraMesh-MD/100-equipe/outil-veille-inbox/`. Après toute modification, lancer `python outils/synchroniser_plugin.py`, puis `python -B outils/tests_plugin.py` (rejoué aussi par GitHub Actions).
 - Modifier `scripts/lancer_veille.py`, `hooks/hooks.json` ou les copies, c'est modifier les scripts de veille : revue de l'auditeur (`AGENTS.md` § 5) et `tests_veille.py` rejoué.
-- Toute modification de `plugins/agoramesh/` augmente la `version` (0.3.0 → 0.3.1, ou plus) dans les deux manifestes et dans `.claude-plugin/marketplace.json`, puis `python outils/synchroniser_plugin.py --enregistrer-version` met à jour `outils/plugin-version.json`. Il refuse une version égale ou inférieure à la précédente.
+- Toute modification de `plugins/agoramesh/` augmente la `version` (par exemple 0.3.2 → 0.3.3) dans les deux manifestes et dans `.claude-plugin/marketplace.json`, puis `python outils/synchroniser_plugin.py --enregistrer-version` met à jour `outils/plugin-version.json`. Il refuse une version égale ou inférieure à la précédente.
 - **Les noms ne changent plus** : `agoramesh` (plugin) et `agoramesh-md` (catalogue) sont les identifiants sous lesquels le plugin est installé ; un test les fige. Si un renommage devenait inévitable, Claude Code accepte une table `renames` (ancien nom → nouveau) dans le catalogue, qui migre les installations existantes.
 
 ### Grille de revue d'une PR qui touche le plugin
