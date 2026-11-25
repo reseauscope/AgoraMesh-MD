@@ -1,0 +1,45 @@
+{
+  "description": "Veille de l'INBOX d'AgoraMesh-MD (AGENTS.md § 7), livrée par le plugin : au démarrage, à chaque message, et après toute lecture de 010-INBOX.md ou AGENTS.md. Mêmes événements que .codex/hooks.json du modèle ; ne garder que l'un des deux. À approuver avec /hooks (CLI) ou « Review hooks » (application), puis à nouveau après chaque mise à jour du plugin. Hors d'un projet AgoraMesh-MD, la commande se tait (code 0).",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "timeout": 15,
+            "statusMessage": "Veille INBOX"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "timeout": 15,
+            "statusMessage": "Veille INBOX"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "^(Bash|.*[Rr]ead.*)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
