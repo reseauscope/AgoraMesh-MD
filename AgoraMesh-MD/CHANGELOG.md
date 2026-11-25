@@ -102,6 +102,9 @@ Contre-vérification 6 de Codex du 2026-11-19 (NO-GO : `CONTRE-VERIFICATION-6-0.
 - Documents : l'auteur d'une entrée n'en reçoit pas la tâche ; stabilité du découpage formulée pour « l'ajout d'une nouvelle entrée » ; notice de l'INBOX corrigée.
 - `tests_veille.py` : 290 cas (286 sans la présentation à côté du modèle).
 
+Compatibilité Python 3.9 (cartographie du dépôt du 2026-11-25) :
+- **Veille sous Python 3.9** : `veille_inbox.py` ne se chargeait pas (`TypeError` sur l'annotation `datetime | None`), alors que 3.9 est le minimum annoncé ; le hook taisait l'erreur et aucun rapport n'arrivait. `from __future__ import annotations` ajouté en tête de `veille_inbox.py` et de `tests_veille.py`. 290 cas réussis sous Python 3.9, 3.10 et 3.13.
+
 ## [0.1.2] : 2026-11-19
 
 Livrée le 2026-11-19 à 10:45 +0100, sur décision du chef de projet, **sans relecture croisée** : changements de documentation et de rangement seulement, aucun code modifié. Archive `AgoraMesh-MD_0.1.2.zip`, empreinte dans `AgoraMesh-MD_0.1.2.zip.sha256`.

@@ -99,6 +99,8 @@ personne, ou si elle omet un nom présent dans l'INBOX, le retrait d'une entrée
 contrôle : tenir la liste à jour est une obligation de l'orchestrateur. Le contrôle porte sur l'état des tâches ; la conservation
 des entrées, octet pour octet, se prouve à part (AGENTS.md § 7).
 """
+from __future__ import annotations
+
 import argparse
 import hashlib
 import json
