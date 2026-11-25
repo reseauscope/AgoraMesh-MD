@@ -13,7 +13,7 @@ CI d'AgoraMesh-MD fait déjà, pour qu'une modification ne le défasse pas sans 
   3. chaque action est épinglée par une empreinte de commit de 40 caractères, version en commentaire ;
   4. chaque `npm install -g` (ou `npm i -g`, `-g` où qu'il soit) et `pip install` nomme une version
      exacte (x.y.z, ou une variable d'`env:` qui la vaut) ;
-  5. rien après une suite sur sa ligne (`||`, `;`, `&`) et pas de `set +e` dans son étape ;
+  5. rien après une suite sur sa ligne (`||`, `|`, `;`, `&` ; `2>&1` permis), pas de `set +e` dans son étape ;
   6. permissions du jeton : `contents: read` seul en tête, aucune écriture par job ; canari
      hebdomadaire (`schedule`) présent dans tests.yml.
 
@@ -41,8 +41,9 @@ NPM = re.compile(r"\bnpm\s+(?:install|i|add)\b(.*)")
 PIP = re.compile(r"\bpip3?\s+install\b(.*)")
 VERSION_EXACTE = re.compile(r"^\d+\.\d+\.\d+[\w.+-]*$")
 CONTINUE = re.compile(r"""^\s*-?\s*["']?continue-on-error["']?\s*:""")
-# Après une suite, sur la même ligne : « || », « ; » ou « & » permettraient d'avaler son code de sortie.
-AVALE = re.compile(r"\|\||;|(?<!&)&(?!&)")
+# Après une suite, sur la même ligne : « || », un tube « | » (bash -e sans pipefail garde le code du dernier),
+# « ; » ou « & » permettraient d'avaler son code de sortie ; « 2>&1 » est permis.
+AVALE = re.compile(r"\|\|?|;|(?<![&>])&(?!&)")
 
 
 def workflows() -> dict:
@@ -114,7 +115,7 @@ def suites_lancees(texte: str) -> set:
     """Chemins des suites lancées par un « run: » actif, rapportés à la racine (working-directory compris)."""
     lancees = set()
     for e in etapes(texte):
-        if re.fullmatch(r"(\$\{\{\s*)?false(\s*\}\})?", e["if"]):
+        if re.match(r"""^["']?(\$\{\{\s*)?false\b""", e["if"]):
             continue
         for ligne in e["run"]:
             for chemin in LANCE_SUITE.findall(ligne):
@@ -125,7 +126,7 @@ def suites_lancees(texte: str) -> set:
 def version_exacte(paquet: str, texte: str, outil: str) -> bool:
     nom = paquet.strip("\"'")
     if outil == "pip":
-        return bool(re.search(r"==\d", nom))
+        return bool(re.search(r"==\d+\.\d+\.\d+[\w.+-]*$", nom))
     m = re.search(r".@([^@/\s]+)$", nom)
     if not m:
         return False
@@ -173,7 +174,7 @@ def ecarts(texte: str, exiger_canari: bool = True) -> list:
     for e in etapes(texte):
         script = e["run"]
         lance = any(LANCE_SUITE.search(l) for l in script)
-        if lance and any(re.match(r"^set\s+\+e\b", l) for l in script):
+        if lance and any(re.match(r"^set\s+\+\w*e", l) for l in script):
             trouves.append("« set +e » dans une étape qui lance une suite, son échec serait avalé")
         for ligne in script:
             m = LANCE_SUITE.search(ligne)
@@ -260,6 +261,9 @@ class ControlesSaventEchouer(unittest.TestCase):
                         "          sudo apt-get install -y -q bubblewrap socat ripgrep\n          pip install requests\n")
         self.assertTrue(any("pip install sans version" in x for x in e), e)
         e = self.altere("          sudo apt-get install -y -q bubblewrap socat ripgrep\n",
+                        "          sudo apt-get install -y -q bubblewrap socat ripgrep\n          pip install requests==2.*\n")
+        self.assertTrue(any("pip install sans version" in x for x in e), e)
+        e = self.altere("          sudo apt-get install -y -q bubblewrap socat ripgrep\n",
                         "          sudo apt-get install -y -q bubblewrap socat ripgrep\n          pip install requests==2.32.3\n")
         self.assertFalse([x for x in e if "pip" in x], e)
 
@@ -275,14 +279,21 @@ class ControlesSaventEchouer(unittest.TestCase):
         self.assertTrue(any("npm install sans version" in x for x in e), e)
 
     def test_suite_avalee(self):
-        for fin in (" || true", " ||true", " || :", "; true", " || exit 0"):
+        for fin in (" || true", " ||true", " || :", "; true", " || exit 0", " | tee log.txt"):
             with self.subTest(fin=fin):
                 e = self.altere("run: python -B outils/tests_skills.py", "run: python -B outils/tests_skills.py" + fin)
                 self.assertTrue(any("avaler" in x for x in e), e)
 
+    def test_redirection_permise(self):
+        e = self.altere("run: python -B outils/tests_skills.py", "run: python -B outils/tests_skills.py > log.txt 2>&1")
+        self.assertEqual(e, [])
+
     def test_set_plus_e(self):
         e = self.altere("        run: python -B outils/tests_skills.py\n",
                         "        run: |\n          set +e\n          python -B outils/tests_skills.py\n          echo fini\n")
+        self.assertTrue(any("set +e" in x for x in e), e)
+        e = self.altere("        run: python -B outils/tests_skills.py\n",
+                        "        run: |\n          set +eo pipefail\n          python -B outils/tests_skills.py\n")
         self.assertTrue(any("set +e" in x for x in e), e)
 
     def test_permissions_elargies(self):
@@ -318,6 +329,10 @@ class ControlesSaventEchouer(unittest.TestCase):
             "chemin dans le nom": self.texte.replace("run: python -B outils/tests_skills.py",
                                                      "run: echo python -B outils/tests_skills.py", 1),
             "étape désactivée": self.texte.replace(etape, etape.replace("        env:", "        if: false\n        env:"), 1),
+            "étape désactivée entre guillemets": self.texte.replace(
+                etape, etape.replace("        env:", "        if: 'false'\n        env:"), 1),
+            "étape désactivée par expression": self.texte.replace(
+                etape, etape.replace("        env:", "        if: false && github.event_name == 'push'\n        env:"), 1),
         }
         for nom, texte in variantes.items():
             with self.subTest(variante=nom):
