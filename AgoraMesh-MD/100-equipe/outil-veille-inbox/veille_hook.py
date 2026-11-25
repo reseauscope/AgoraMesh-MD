@@ -46,7 +46,7 @@ REECRITURE_SHELL = re.compile(
     + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
     + r"|\btee\b(?![^|;&\n]*\s(?:-a|--append)\b)" + _CIBLE_INBOX, re.I)
 INBOX_NOM = "010-inbox.md"
-PANNE = ("VEILLE INBOX EN PANNE ({motif}). Le rapport automatique n'a pas pu être établi : lisez "
+PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
          "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
          "veille, et signalez la panne au chef de projet.")

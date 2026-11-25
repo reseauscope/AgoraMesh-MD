@@ -38,7 +38,7 @@ sys.dont_write_bytecode = True  # pas de __pycache__ dans le plugin : il changer
 ICI = Path(__file__).resolve().parent
 OUTIL = Path("100-equipe") / "outil-veille-inbox"
 ENTREE = {"brut": ""}  # entrée du hook, gardée pour l'avis de panne
-PANNE = ("VEILLE INBOX EN PANNE ({motif}). Le rapport automatique n'a pas pu être établi : lisez "
+PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
          "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
          "veille, et signalez la panne au chef de projet.")
