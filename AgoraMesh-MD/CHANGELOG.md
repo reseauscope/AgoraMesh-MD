@@ -7,6 +7,7 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 **Incompatible avec les projets instanciés en 0.1.x** : rôles, droits et champs `{{...}}` changent.
 
 ### Modifié
+- **Feu vert « dans le doute, c'est non »** (« fail closed », repris de l'approbation humaine de l'OpenAI Agents SDK) : une autorisation du régime D, de commit ou d'archivage ne vaut que si elle vient du chef de projet, désigne la demande par son identifiant, porte sur une demande lisible sans doute et ne couvre que ce qu'elle nomme. `AGENTS.md` § 6 et § 11 ; gabarit de décision (demande d'origine, régime, portée).
 - **Équipe à six rôles** : chef de projet, superviseur-planificateur, orchestrateur, développeur, auditeur, consultant (optionnel), plus les agents ponctuels. L'ancien « lead » est réparti entre superviseur-planificateur (cadrage, lots, `ETAT-DU-PROJET.md`), orchestrateur (handoffs, INBOX, git) et développeur (code). Le « relecteur croisé » devient l'auditeur et ne code plus. `AGENTS.md` § 4, charte § 3.
 - **Droits** : le développeur écrit dans `Dev/` (un agent ponctuel aussi, sur dispatch tracé seulement) ; seul l'orchestrateur commite, après le GO de l'auditeur et le feu vert du chef de projet. `AGENTS.md` § 5, § 11, § 12.
 - **Champs renommés** : `{{LEAD}}` → `{{SUPERVISEUR}}`, `{{ORCHESTRATEUR}}`, `{{DEVELOPPEUR}}` selon le cas ; `{{RELECTEUR}}` → `{{AUDITEUR}}` ; `{{IDE_LEAD}}`, `{{IDE_RELECTEUR}}` → `{{IDE_SUPERVISEUR}}`, `{{IDE_ORCHESTRATEUR}}`, `{{IDE_DEVELOPPEUR}}`, `{{IDE_AUDITEUR}}`.
