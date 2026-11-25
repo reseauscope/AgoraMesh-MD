@@ -104,6 +104,10 @@ def main(argv) -> int:
 
 def avis_panne(argv, motif: str) -> None:
     """Rend la panne visible, avec les mêmes textes que veille_hook.py (copie du modèle)."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # l'IDE lit de l'UTF-8 ; sous Windows, la sortie serait en cp1252
+    except (AttributeError, ValueError, OSError):
+        pass
     motif = " ".join(motif.split())[:200]
     evenement = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--evenement"), "")
     brut = ENTREE["brut"]

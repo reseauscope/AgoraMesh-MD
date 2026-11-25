@@ -272,6 +272,10 @@ if __name__ == "__main__":
     except Exception as exc:  # dernier filet : la veille ne doit jamais bloquer l'agent
         print(f"[veille INBOX indisponible : {exc}]", file=sys.stderr)
         evenement = next((sys.argv[i + 1] for i, a in enumerate(sys.argv[:-1]) if a == "--evenement"), "")
+        try:
+            sys.stdout.reconfigure(encoding="utf-8")
+        except (AttributeError, ValueError, OSError):
+            pass
         if evenement in ("demarrage", "message"):
             print(avis_panne(evenement, _motif_court(exc)))
         sys.exit(0)
