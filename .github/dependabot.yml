@@ -1,0 +1,16 @@
+# Propose la mise à jour des actions GitHub épinglées par empreinte dans .github/workflows/.
+# Pas d'écosystème pip : la veille n'utilise que la bibliothèque standard.
+# Le délai de 45 jours laisse à une version nouvelle le temps d'être corrigée ou retirée avant d'être proposée.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 45
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

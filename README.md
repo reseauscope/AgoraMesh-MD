@@ -58,7 +58,7 @@ Vous (le **Chef de projet**) arbitrez les décisions ; les LLM exécutent, contr
 
 Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
 
-Les cas de test de l'outil de veille (`tests_veille.py`) sont rejoués automatiquement par GitHub Actions sous Python 3.9 à 3.13, à chaque poussée sur `main` et à chaque pull request (`.github/workflows/tests.yml`).
+Les cas de test de l'outil de veille (`tests_veille.py`) sont rejoués automatiquement par GitHub Actions sous Python 3.9 à 3.14, à chaque poussée sur `main`, à chaque pull request et chaque lundi matin (`.github/workflows/tests.yml`). Une passe hors réseau (`outils/tests_hors_reseau.py`) prouve que la veille et ses tests n'envoient rien hors du poste. Dependabot propose chaque mois la mise à jour des actions épinglées.
 
 **Plugin pour Codex et Claude Code (facultatif)** : le dépôt sert aussi de catalogue de plugins pour les deux hôtes. Le plugin `agoramesh`, un seul dossier avec deux manifestes, installe la veille de l'`INBOX` sans copier les hooks dans le projet.
 
