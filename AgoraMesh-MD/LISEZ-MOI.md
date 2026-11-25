@@ -32,7 +32,7 @@ Historique complet : `CHANGELOG.md`.
 - `100-equipe/000-CHARTE-EQUIPE.md` : fonctionnement de l'équipe, cycle d'un chantier, émargement.
 - `100-equipe/010-INBOX.md` : canal d'échange en ajout seul.
 - `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` : ce qui attend une décision, au format du protocole.
-- Gabarits : `030-Handoffs/` (handoff, suivi d'étapes, journal de chantier), `040-Revues/`, `050-Consignes/` (accueil, reprise de session, ajout d'un skill), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
+- Gabarits : `030-Handoffs/` (handoff, suivi d'étapes, journal de chantier), `040-Revues/`, `050-Consignes/` (accueil, reprise de session, ajout d'un skill), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`. Fichier vivant de `000-Cadrage/` : le lexique du projet (`LEXIQUE.md`), qui ne se copie pas.
 - `100-equipe/outil-veille-inbox/` : veille de l'INBOX par agent (`veille_inbox.py`), adaptateur de hooks (`veille_hook.py`) et son lanceur (`veille.sh`, qui trouve Python), table IDE → agent (`agents-ide.json`), cas de test (`tests_veille.py`).
 - `.claude/`, `.codex/`, `.agents/` : déclencheurs de veille pour Claude Code, Codex (ChatGPT) et Antigravity ; dans `.claude/settings.json`, en plus, l'accord humain demandé avant les commandes irréversibles courantes.
 - Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX, point d'avancement vérifié du plan d'action (`suivi-avancement`, avec son script `plan_stats.py`). Table de déclenchement : `AGENTS.md` § 6 ; pour en ajouter un : `100-equipe/050-Consignes/_GABARIT-skill.md`.
@@ -64,7 +64,7 @@ Historique complet : `CHANGELOG.md`.
 7. Démarrer chaque agent avec son message de la consigne 002. Chacun lit `AGENTS.md`, `ETAT-DU-PROJET.md` et la charte, puis émarge dans la charte (§ 8) avant toute mission.
 8. Arbitrer les points `EN ATTENTE` de `005-A-TRANCHER` (périmètre, dépôt git, choix techniques, seuils…), que les agents posent dans le chat selon le protocole § 7 bis.
 9. L'orchestrateur consigne l'instanciation dans `090-Decisions/AAAAMMJJ-decision-001-instanciation.md` et dans la première ligne de `Log_Works.md`.
-10. Le superviseur-planificateur rédige la note de cadrage à partir de `100-equipe/000-Cadrage/_GABARIT-note-de-cadrage.md`, ouvre le lexique du projet (`100-equipe/000-Cadrage/LEXIQUE.md` : sigles, noms courts et noms de code que le chef de projet emploie, validés par lui ; charte § 4.14), puis met à jour `ETAT-DU-PROJET.md`.
+10. Le superviseur-planificateur rédige la note de cadrage à partir de `100-equipe/000-Cadrage/_GABARIT-note-de-cadrage.md`, complète le lexique du projet (`100-equipe/000-Cadrage/LEXIQUE.md`, déjà présent et ouvert à la phase A : sigles, noms courts et noms de code que le chef de projet emploie, validés par lui ; charte § 4.14), puis met à jour `ETAT-DU-PROJET.md`.
 11. Le développeur adapte `Dev/` à la pile technique choisie (ou y copie le code reçu, avec manifeste SHA-256).
 
 ### Plusieurs agents dans le même IDE

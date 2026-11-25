@@ -210,30 +210,57 @@ class LexiqueDuProjet(unittest.TestCase):
     fichier, trois tableaux, lu à l'accueil, sans rang de règle ni fiche de personne (charte § 4.14)."""
 
     LEXIQUE = MODELE / "100-equipe" / "000-Cadrage" / "LEXIQUE.md"
+    TABLEAUX = (("## 1. Termes et sigles", ["Terme", "Sens dans ce projet", "Proposé par", "Validé"]),
+                ("## 2. Noms courts et surnoms", ["Nom court", "Désigne", "Rôle dans le projet", "Proposé par", "Validé"]),
+                ("## 3. Noms de code", ["Nom de code", "Ce qu'il désigne", "Dossier ou fichier", "Proposé par", "Validé"]))
 
-    def test_trois_tableaux(self):
+    @staticmethod
+    def section(texte_complet: str, titre: str) -> str:
+        morceaux = texte_complet.split(titre, 1)
+        return morceaux[1].split("\n## ", 1)[0].split("\n### ", 1)[0] if len(morceaux) == 2 else ""
+
+    def test_trois_tableaux_aux_colonnes_attendues(self):
         lexique = texte(self.LEXIQUE)
-        for titre, entete in (("## 1. Termes et sigles", "| Terme | Sens dans ce projet | Proposé par | Validé |"),
-                              ("## 2. Noms courts et surnoms", "| Nom court | Désigne | Rôle dans le projet | Validé |"),
-                              ("## 3. Noms de code", "| Nom de code | Ce qu'il désigne | Dossier ou fichier | Validé |")):
+        for titre, colonnes in self.TABLEAUX:
             with self.subTest(tableau=titre):
-                self.assertIn(titre, lexique)
-                self.assertIn(entete, lexique.split(titre, 1)[1])
+                section = self.section(lexique, titre)
+                self.assertTrue(section, f"section absente : {titre}")
+                lignes = [l for l in section.splitlines() if l.startswith("|")]
+                self.assertTrue(lignes, f"aucun tableau sous {titre}")
+                entete = [c.strip() for c in lignes[0].strip("|").split("|")]
+                self.assertEqual(entete, colonnes)
+                for ligne in lignes:
+                    self.assertEqual(ligne.count("|"), len(colonnes) + 1, ligne)
 
-    def test_rang_et_donnees_personnelles(self):
+    def test_rien_de_personnel(self):
+        lexique = texte(self.LEXIQUE).lower()
+        for mot in ("courriel", "e-mail", "téléphone", "coordonnées |", "| coordonn", "adresse"):
+            with self.subTest(mot=mot):
+                lignes = [l for l in lexique.splitlines() if l.startswith("|") and mot in l]
+                self.assertFalse(lignes, f"colonne ou ligne personnelle dans le lexique : {lignes}")
+        self.assertIn("charte § 4.7", texte(self.LEXIQUE))
+
+    def test_rang_du_lexique(self):
         lexique = texte(self.LEXIQUE)
-        self.assertIn("rang des documents de cadrage", lexique)
-        self.assertIn("charte § 4.14", lexique)
-        self.assertIn("charte § 4.7", lexique)
+        for phrase in ("(charte § 2, rang 4)", "n'autorise rien", "charte § 4.14", "ne pas le deviner"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, lexique)
         self.assertFalse(self.LEXIQUE.name.startswith("_GABARIT-"))
 
+    def test_champs_connus_du_lisez_moi(self):
+        lisez = texte(MODELE / "LISEZ-MOI.md")
+        for champ in sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", texte(self.LEXIQUE)))):
+            with self.subTest(champ=champ):
+                self.assertIn(f"`{champ}`", lisez, "champ absent du tableau des champs du LISEZ-MOI")
+
     def test_regle_dans_la_charte(self):
-        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
-        section = charte.split("\n### 4.14 Lexique du projet", 1)
-        self.assertEqual(len(section), 2, "charte § 4.14 absente")
-        section = section[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
-        for regle in ("Décoder avant d'agir", "ne se devine pas", "Proposer, pas inscrire", "Un mot, pas une règle",
-                      "Rien de personnel", "`100-equipe/000-Cadrage/LEXIQUE.md`"):
+        section = self.section(texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md"), "\n### 4.14 Lexique du projet")
+        self.assertTrue(section, "charte § 4.14 absente")
+        for regle in ("Décoder avant d'agir", "ne se devine pas", "régime L", "Proposer, pas inscrire",
+                      "superviseur-planificateur l'inscrit une fois le sens validé par le chef de projet",
+                      "ne vaut pas pour le lexique", "jamais effacée", "Un mot, pas une règle", "rang 4",
+                      "n'autorise rien", "est sans effet", "`INCID`", "Rien de personnel", "§ 4.7",
+                      "`100-equipe/000-Cadrage/LEXIQUE.md`"):
             with self.subTest(regle=regle):
                 self.assertIn(regle, section)
 
