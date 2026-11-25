@@ -131,6 +131,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 ## 6. Méthode de travail
 
 - **Fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer.
+- **Constat de revue.** Un constat nomme un déclencheur réel, que l'exécutant peut rejouer, et une conséquence observable ; un défaut qu'on ne sait pas déclencher, ou une préférence, va en remarque et n'entre pas dans le verdict. Seul un constat bloquant `[vérifié]` fonde un NO-GO (`040-Revues/_GABARIT-revue.md`).
 - **Cycle d'un chantier.** Besoin (chef de projet) → découpage en lots (superviseur-planificateur) → handoff (orchestrateur) → exécution (développeur) → revue croisée (auditeur ; demande, verdict et corrections s'échangent directement entre eux, orchestrateur en copie, § 4) → relecture finale si l'interface est touchée (consultant, s'il y en a un) → feu vert du chef de projet → commit et clôture (orchestrateur) → mise à jour de `ETAT-DU-PROJET.md` (superviseur-planificateur).
 - **Découpage en lots.** Un chantier important se découpe en lots courts (`L0`, `L1`…), chacun relu séparément (GO / NO-GO). `L0` constate l'état de référence avant toute modification.
 - *(optionnel)* **Reprise de code existant.** Avant de modifier un comportement existant, constater et consigner le comportement actuel (test, capture, sortie de commande). Une régression sur une fonction existante est un constat bloquant.
