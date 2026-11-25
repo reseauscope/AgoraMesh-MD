@@ -10,7 +10,7 @@
 ## 1. Ce que fait l'agent à chaque reprise
 
 1. **Veille.** Elle se déclenche d'elle-même à la lecture de `AGENTS.md` ou de l'INBOX (hooks Claude Code et Codex, règle Antigravity) ; sinon lancer `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Puis relire dans `100-equipe/010-INBOX.md` chaque entrée signalée : le rapport de veille n'est qu'un index.
-2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu.
+2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu. Pour un chantier déjà commencé, relire son journal de chantier (`030-Handoffs/AAAAMMJJ-journal-<chantier>-<agent>.md`), à commencer par le « Point de reprise ».
 3. **Traitement, une tâche après l'autre, dans l'ordre du fichier :**
    - l'exécuter et déposer le livrable au chemin convenu ;
    - ajouter une entrée INBOX signée, avec, en début de ligne, `Répond à : #<identifiant de la tâche>` et `Statut : FAIT`, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
@@ -60,6 +60,7 @@ Tu n'écris pas le code. Tu ne commites qu'après le GO de l'auditeur et mon feu
 Reprise de session {{NOM_PROJET}}. Tu es {{DEVELOPPEUR}}, développeur. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
 python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{DEVELOPPEUR}}"
 Traite les handoffs et dispatchs qui te sont attribués et sans réponse de ta part : code et tests dans Dev/,
+tiens à jour ton journal de chantier dans 100-equipe/030-Handoffs/ (avancement, surprises, décisions, bilan),
 puis entrée INBOX signée avec la preuve (tests passés, fichiers modifiés). Lot prêt : entrée « Statut : PRÊT POUR LA REVUE »
 adressée à {{AUDITEUR}}, cc {{ORCHESTRATEUR}}. Tu ne commites pas et tu ne valides pas ton propre code.
 Toute question au chef de projet : protocole § 7 bis, dans ce chat.

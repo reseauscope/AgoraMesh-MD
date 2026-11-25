@@ -1,0 +1,45 @@
+# Journal de chantier : <chantier> · <agent>
+
+> Gabarit. L'exécutant d'un handoff copie ce fichier en `AAAAMMJJ-journal-<chantier>-<agent>.md`, dans `030-Handoffs/`, dès qu'il commence le chantier ; ne pas modifier l'original. **Ce journal est le sien** : lui seul l'écrit (`AGENTS.md` § 6, non-modification du travail d'autrui). Le handoff de l'orchestrateur reste inchangé.
+>
+> **But : qu'une autre session reprenne le chantier avec ce journal et le handoff, sans rien d'autre.** Une session peut s'arrêter à tout moment (limite de contexte, relance du chef de projet, changement d'IDE) : le journal se tient à jour **pendant** le travail, pas à la fin.
+>
+> Règles d'écriture :
+> - Les sections 1 à 3 se complètent par ajout, une ligne par fait, horodatée sur l'horloge (`AGENTS.md` § 8). Une ligne fausse ne s'efface pas : une nouvelle ligne la corrige.
+> - Chaque constat est marqué `[vérifié]` ou `[supposé]` (`AGENTS.md` § 6), avec sa preuve : commande et sortie, chemin relatif, empreinte.
+> - Le journal ne remplace pas l'INBOX : chaque étape faite donne toujours une entrée signée (`_GABARIT-etapes-coding.md`), qui renvoie à ce journal.
+
+- **Handoff :** `030-Handoffs/<fichier du handoff>`
+- **Demande d'origine :** `#<identifiant de l'entrée INBOX du dispatch>`
+- **Exécutant :** <agent> · **Auditeur :** <agent>
+- **Point de reprise :** <une phrase, tenue à jour : où en est le chantier et quelle est la prochaine action concrète>
+
+## 1. Avancement
+
+Une ligne par pas accompli, ou par pas partiellement accompli (dire alors ce qui reste). Les pas suivent les livrables et les critères d'acceptation du handoff.
+
+| Date et heure | Pas | État | Preuve |
+|---|---|---|---|
+| <AAAA-MM-JJ HH:MM +zzzz> | <ce qui a été fait> | fait / partiel : <reste> | <commande et résultat, chemin> |
+
+## 2. Surprises et découvertes
+
+Ce que le handoff ne prévoyait pas : comportement inattendu, bogue rencontré, hypothèse démentie, contrainte de l'environnement. Chacune avec sa preuve et son effet sur le chantier. Un écart au handoff ou au cadrage est aussi signalé dans l'INBOX (`AGENTS.md` § 3) ; une question qui demande l'arbitrage du chef de projet suit le § 7 bis.
+
+- <AAAA-MM-JJ HH:MM +zzzz> · <constat> [vérifié | supposé] · Preuve : <…> · Effet : <…>
+
+## 3. Journal des décisions
+
+Les choix faits par l'exécutant **dans son périmètre** (structure du code, nommage, ordre des pas, solution retenue entre deux possibles), pour que la session suivante ne les remette pas en cause sans raison. Une décision qui dépasse le périmètre du handoff n'est pas prise ici : elle va au chef de projet (§ 7 bis) ou à l'orchestrateur (INBOX).
+
+- <AAAA-MM-JJ HH:MM +zzzz> · Décision : <…> · Raison : <…> · Alternatives écartées : <…>
+
+## 4. Bilan
+
+Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la levée des réserves. L'auditeur le lit avant de relire le code.
+
+- **Livré :** <fichiers créés ou modifiés, chemins relatifs>
+- **Critères d'acceptation :** <pour chacun : commande lancée, résultat obtenu, conforme ou non>
+- **Écarts au handoff :** <néant | lesquels, et pourquoi>
+- **Reste à faire, limites connues :** <…>
+- **Leçons pour les prochains lots :** <…>

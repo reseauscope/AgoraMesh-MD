@@ -24,6 +24,7 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Identifiant d'entrée** : chaque titre de l'INBOX se termine par `[#AAMMJJ-HHMM-<agent>]`, donné par `veille_inbox.py --nouvel-id`.
 - `tests_veille.py` : 149 cas de test de la veille (destinataires et noms composés, références par identifiant, archivage, statuts finaux et non finaux, clés de fichiers, exemple de la présentation, appels réels de la commande et du hook dans un dossier temporaire), à rejouer avant toute modification des scripts.
 - Émargement avec IDE et modèle (charte § 8) ; table d'équipe avec IDE et agents ponctuels (`ETAT-DU-PROJET.md`).
+- **Journal de chantier** (`030-Handoffs/_GABARIT-journal-de-chantier.md`), tenu par l'exécutant pendant le lot, sur le modèle du `PLANS.md` de l'OpenAI Agents SDK : point de reprise, avancement horodaté, surprises et découvertes, journal des décisions, bilan. But : qu'une autre session reprenne le chantier avec le handoff et le journal seuls. Le handoff gagne un tableau de critères d'acceptation (commande et résultat attendu) et une section « Suivi pendant l'exécution » ; renvois dans `_GABARIT-etapes-coding.md`, la charte (§ 6), `AGENTS.md` § 5 et la consigne 002.
 
 ### Corrigé
 Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
