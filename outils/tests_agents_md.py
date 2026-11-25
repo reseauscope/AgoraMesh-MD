@@ -289,15 +289,16 @@ class RevueSansAncrage(unittest.TestCase):
 
     def test_review_md(self):
         review = texte(MODELE / "REVIEW.md")
+        self.assertNotIn("Lisez-les d'abord", review)
         un, deux = review.split("\n## 2.", 1)[0], review.split("\n## 2.", 1)[1].split("\n## 3.", 1)[0]
         for phrase in ("**Le code avant le compte rendu**", "avant d'ouvrir le bilan", "hérite de ses erreurs de lecture",
-                       "reste à prouver", "**Un avis de sous-agent part d'un contexte neuf.**",
+                       "reste à prouver", "Lisez-les ensuite", "**Un avis de sous-agent part d'un contexte neuf.**",
                        "jamais une copie de votre session", "Pas votre hypothèse ni le rapport de l'exécutant",
                        "vous le rejouez vous-même"):
             with self.subTest(section=1, phrase=phrase):
                 self.assertIn(phrase, un)
         for phrase in ("**Vérifier et classer sont deux jugements**", "pas qu'il est grave",
-                       "pas de la certitude de l'auditeur", "toutes les conditions qu'il suppose"):
+                       "pas de la certitude de l'auditeur", "ne joue que dans un sens", "toutes les conditions qu'il suppose"):
             with self.subTest(section=2, phrase=phrase):
                 self.assertIn(phrase, deux)
 
@@ -305,19 +306,26 @@ class RevueSansAncrage(unittest.TestCase):
         skill = texte(MODELE / ".agents" / "skills" / "revue-croisee" / "SKILL.md")
         etape2 = skill.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
         self.assertLess(etape2.index("puis le diff"), etape2.index("**avant** le bilan"))
+        self.assertNotIn("journal", etape2.split("puis le diff", 1)[0], "le journal se lit après le diff")
         self.assertIn("hériter de ses erreurs de lecture", etape2)
-        self.assertIn("jamais en copie de votre session", skill.split("\n2. ", 1)[0])
+        etape1 = skill.split("\n2. ", 1)[0]
+        self.assertIn("jamais en copie de votre session", etape1)
+        self.assertIn("pas votre conclusion", etape1)
         journal = texte(MODELE / "100-equipe" / "030-Handoffs" / "_GABARIT-journal-de-chantier.md")
         self.assertNotIn("avant de relire le code", journal)
+        bilan = journal.split("## 4. Bilan", 1)[1].split("\n- ", 1)[0]
+        self.assertNotRegex(bilan, r"en premier|d'abord|avant le diff")
         self.assertIn("après s'être fait sa propre lecture du diff", journal)
-        self.assertIn("ni de la certitude du constat",
+        self.assertIn("qui la plafonne sans jamais l'élever",
                       texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
 
     def test_charte(self):
         charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
         fait = charte.split("### 4.1 Fait vérifié", 1)[1].split("\n### ", 1)[0]
         for phrase in ("la sortie d'une commande lancée dans la session, citée avec elle",
-                       "déjà notée `[vérifié]` au journal de chantier", "ne s'estime jamais de mémoire"):
+                       "dans un journal ou une entrée, il peut aussi être repris",
+                       "déjà notée `[vérifié]` au journal de chantier", "Dans une revue, l'auditeur rejoue",
+                       "y reste `[supposé]`", "ne s'estime jamais de mémoire", "dite comme telle"):
             with self.subTest(paragraphe="4.1", phrase=phrase):
                 self.assertIn(phrase, fait)
         audit = charte.split("### 4.9 Auto-audit", 1)[1].split("\n### ", 1)[0]
