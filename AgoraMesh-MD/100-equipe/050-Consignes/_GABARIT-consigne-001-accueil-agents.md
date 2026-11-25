@@ -28,7 +28,7 @@
 ### 3. Rendre
 - Déposer le livrable au chemin convenu (handoff, revue, note) et ajouter une entrée à l'INBOX, signée dès la première ligne. Son titre se termine par un identifiant, donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id` ; si elle répond à une tâche, elle porte en début de ligne `Répond à : #<identifiant de la tâche>`.
 - Indiquer le statut de la mission : **FAIT**, **BLOQUÉ** ou **EN COURS**, avec une preuve vérifiable (chemin, empreinte, sortie de commande).
-- Ajouter une ligne à `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation.
+- Ajouter une ligne à `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation ; sa trace commence par le chantier, le lot et l'identifiant de l'entrée INBOX d'origine.
 - Ne déclarer FAIT que ce qu'on a exécuté soi-même.
 
 ## Droits d'écriture par agent (à adapter)
