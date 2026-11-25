@@ -84,11 +84,41 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_essai_a_blanc.py
+      - name: Cas de test de la garde du juge et de la sonde de mutations
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_garde_juge.py
       # Test de l'avion : les six suites rejouées avec toute sortie réseau refusée et consignée.
       - name: Cas de test hors réseau
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_hors_reseau.py
+
+  # Le juge mis à l'épreuve (repris d'anthropics/code-migration-kit-with-claude-code) : la sonde de mutations casse à
+  # la main sept règles de la veille sur une copie jetable et exige que les suites échouent à chaque fois ; sur une
+  # pull request, la garde du juge refuse un test retiré sans ligne « Tests retirés : <motif> » dans un commit.
+  juge:
+    name: Juge mis à l'épreuve (mutations, tests retirés)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Sonde de mutations
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/sonde_mutations.py
+      - name: Garde du juge (pull request seulement)
+        if: github.event_name == 'pull_request'
+        env:
+          PYTHONUTF8: "1"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python -B outils/garde_juge.py --base "$BASE_SHA"
 
   # Essai du bac à sable : la veille (hooks du modèle et du plugin) et les suites du test de l'avion rejouées sous
   # sandbox-runtime d'Anthropic (srt), réseau fermé et écriture confinée par le système, pas par Python.

@@ -22,16 +22,18 @@ Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable e
 - Un défaut préexistant que le lot aggrave ou rend plus facile à déclencher est **Important**, pas préexistant.
 - Une préférence, une crainte sans déclencheur ou une amélioration hors périmètre n'est pas un constat : elle va en « Remarques hors constat ».
 - Un point `[supposé]` ne peut pas bloquer.
+- **Constat récurrent : corriger la règle, pas le cas** (repris du kit de migration d'anthropics). Au troisième constat de même cause, dans ce lot ou d'un lot à l'autre, l'auditeur cesse de le traiter cas par cas : il nomme la règle, le gabarit ou le skill qui le produit, et le signale à l'orchestrateur, qui pose dans `100-equipe/005-A-TRANCHER-CHEF-DE-PROJET.md` l'amendement proposé et la liste des endroits à reprendre. Le lot relu n'amende pas lui-même la règle qui le juge.
 
 ## 3. Ce que la revue vérifie toujours
 
-Trois réflexes d'abord (repris de l'évaluateur d'anthropics/cwc-long-running-agents) : juger ce que montre une preuve, pas ce que son nom ou le rapport de l'exécutant laisse croire ; un fichier de preuve qui ne s'ouvre pas, ou une sortie absente, est une preuve manquante ; si vous vous surprenez à penser que « ça marche sûrement », arrêtez et cherchez la preuve.
+Trois réflexes d'abord (repris de l'évaluateur d'anthropics/cwc-long-running-agents) : juger ce que montre une preuve, pas ce que son nom ou le rapport de l'exécutant laisse croire ; un fichier de preuve qui ne s'ouvre pas ou qui est vide, ou une sortie absente, est une preuve manquante ; un contrôle qui échoue partout, ou une revue qui rejette tout, se vérifie d'abord lui-même (souvent, c'est le juge qui est cassé) ; si vous vous surprenez à penser que « ça marche sûrement », arrêtez et cherchez la preuve.
 
 1. Les critères d'acceptation du handoff, un par ligne, avec leur résultat attendu fixé avant l'exécution.
 2. Les contraintes : chemins relatifs, aucun secret (`veille_inbox.py --controle-secrets`), données sensibles restées dans le projet, seuil de modification automatique, horodatages lus sur l'horloge.
-3. La sonde de régression : chaque test ajouté pour un défaut échoue sans la correction, sur une copie jetable.
+3. La sonde de régression : chaque test ajouté pour un défaut échoue sans la correction, sur une copie jetable. Dans le dépôt du modèle, `outils/sonde_mutations.py` vérifie en plus que les suites de la veille attrapent des pannes semées à la main (un juge qu'on n'a jamais vu échouer reste une supposition).
 4. Un skill touché (`.agents/skills/`, `.claude/skills/`) : sa description dit quoi, qui et quand, et quand s'abstenir ; il ne fait rien que sa description ne laisse attendre ; il dit pourquoi une étape compte plutôt qu'empiler des obligations ; moins de 500 lignes, références à un seul niveau, chemins cités existants ; renvoi Claude identique ; cas de déclenchement relus (`.agents/skills/cas-declenchement.json`). Règles d'écriture : `100-equipe/050-Consignes/_GABARIT-skill.md`.
-5. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
+5. Le juge n'est pas relâché par le jugé : le lot ne retire, ne commente ni n'affaiblit aucun test (tolérance relâchée, valeur exacte remplacée par « vrai »), et ne modifie `REVIEW.md`, `APPROBATIONS.md`, le gabarit ou le skill de revue, ni la CI, que si son handoff le prévoit. Sinon : constat Important. Un retrait voulu est dit dans le lot (« Tests retirés : <quels tests, pourquoi> »). Dans le dépôt du modèle, la CI le contrôle (`outils/garde_juge.py`) ; une assertion affaiblie sans être retirée ne se voit qu'à la lecture.
+6. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
 
 ## 4. Rendre le verdict
 

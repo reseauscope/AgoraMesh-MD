@@ -1265,6 +1265,9 @@ if shutil.which("git"):
                         "NO-GO", "Arbitrage requis", "GO | GO après corrections | NO-GO | Arbitrage requis"):
             code, sortie = controle(revue(verdict), "--feu-vert", "#fv1")
             note(code == 1 and "revue : manquante" in sortie, f"commit : verdict « {verdict[:28]} » n'est pas un GO", sortie[:300])
+        # Trou trouvé par outils/sonde_mutations.py (M7) : le § 5 vide, suivi d'un autre titre, n'était couvert par aucun cas.
+        code, sortie = controle(revue("\n## 6. Signature\nGO"), "--feu-vert", "#fv1")
+        note(code == 1 and "verdict non rendu" in sortie, "commit : § 5 vide suivi d'un titre, verdict non rendu", sortie[:300])
         code, sortie = controle(revue("GO", f"empreinte : `{'0' * 64}`"), "--feu-vert", "#fv1")
         note(code == 1 and "a changé depuis la revue" in sortie, "commit : candidat modifié après la revue, empreinte différente")
         sha_a = hashlib.sha256((racine / "Dev" / "a.py").read_bytes()).hexdigest()
