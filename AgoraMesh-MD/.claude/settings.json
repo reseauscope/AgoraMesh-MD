@@ -1,12 +1,44 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(rm -r:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(rm -R:*)",
+      "Bash(rm -Rf:*)",
+      "Bash(rm -fR:*)",
+      "Bash(rm -rfv:*)",
+      "Bash(rm -rv:*)",
+      "Bash(rm -f -r:*)",
+      "Bash(rm -r -f:*)",
+      "Bash(rm --recursive:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git checkout .:*)",
+      "Bash(git checkout -- .:*)",
+      "Bash(git restore .:*)",
+      "Bash(git restore -- .:*)",
+      "Bash(git -C * reset --hard*)",
+      "Bash(git -C * clean*)",
+      "Bash(git -C * checkout -- .*)",
+      "Bash(git -C * push *--force*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)",
+      "Bash(git push * +*)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import os,pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path(os.environ.get('CLAUDE_PROJECT_DIR') or '.').resolve();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','claude','--evenement','demarrage'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
-            "timeout": 15
+            "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement demarrage",
+            "timeout": 15,
+            "onFailure": "continue"
           }
         ]
       }
@@ -16,8 +48,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import os,pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path(os.environ.get('CLAUDE_PROJECT_DIR') or '.').resolve();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','claude','--evenement','message'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
-            "timeout": 15
+            "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement message",
+            "timeout": 15,
+            "onFailure": "continue"
           }
         ]
       }
@@ -28,8 +61,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import os,pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path(os.environ.get('CLAUDE_PROJECT_DIR') or '.').resolve();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','claude','--evenement','ecriture'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
-            "timeout": 15
+            "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement ecriture",
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       }
@@ -40,8 +74,9 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -c \"import os,pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path(os.environ.get('CLAUDE_PROJECT_DIR') or '.').resolve();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','claude','--evenement','lecture'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
-            "timeout": 15
+            "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement lecture",
+            "timeout": 15,
+            "onFailure": "continue"
           }
         ]
       }
