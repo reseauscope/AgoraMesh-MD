@@ -19,7 +19,7 @@
    - si l'orchestrateur a annulé ou suspendu la tâche (`ANNULÉ`, `SUSPENDU`, rubrique « Suspendues » de la veille) : s'arrêter, le noter au journal de chantier, ne rien livrer de plus jusqu'à `REPRIS`.
 4. **Questions au chef de projet.** Toute ambiguïté rencontrée suit le protocole § 7 bis : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md`, question posée aussitôt dans le chat avec trois options (la première recommandée et détaillée).
 5. **Registre.** Une ligne dans `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation, dont la trace commence par le chantier, le lot et l'identifiant de l'entrée INBOX d'origine.
-6. **Fin de session.** Dernière entrée INBOX : ce qui est FAIT, EN COURS, BLOQUÉ. Relancer la veille pour vérifier qu'aucune tâche n'est arrivée entre-temps.
+6. **Fin de session.** Dernière entrée INBOX : ce qui est FAIT, EN COURS, BLOQUÉ, et Point de reprise du journal à jour. Relancer la veille pour vérifier qu'aucune tâche n'est arrivée entre-temps. Dans Claude Code et Codex, le hook Stop le rappelle une fois par session si l'agent a des tâches ouvertes et n'a rien signé ; il ne commite jamais.
 
 ## 2. Messages à coller dans le chat de chaque session
 

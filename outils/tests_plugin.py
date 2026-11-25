@@ -174,7 +174,7 @@ class Plugin(unittest.TestCase):
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
         self.assertFalse({n for n in noms if n == "__pycache__" or n.endswith(".pyc") or n.startswith(".dernier")
-                          or n.startswith(".inbox-lastread") or n.startswith("derniere-detection")})
+                          or n.startswith(".inbox-lastread") or n.startswith(".debut-session") or n.startswith("derniere-detection")})
 
     # Comportement
 

@@ -2,6 +2,7 @@
 100-equipe/outil-veille-inbox/.inbox-lastread*
 100-equipe/outil-veille-inbox/derniere-detection*.md
 100-equipe/outil-veille-inbox/.dernier-rappel-*
+100-equipe/outil-veille-inbox/.debut-session-*
 
 # Cache Python (au cas où un outil serait lancé sans -B)
 __pycache__/

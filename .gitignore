@@ -17,4 +17,5 @@
 .inbox-lastread*
 derniere-detection*
 .dernier-rappel*
+.debut-session*
 __pycache__/

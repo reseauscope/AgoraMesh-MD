@@ -8,8 +8,8 @@ Le plugin est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèl
 
 ## Ce que fait le plugin, et ce qu'il ne fait pas
 
-- Quatre hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read ») ; celui de `PreToolUse` aussi (`Write`, `Edit`, `MultiEdit`, `Bash`, `PowerShell`, `apply_patch`).
-- `PreToolUse` refuse toute réécriture de `010-INBOX.md`, qui est en ajout seul (`AGENTS.md` § 7) ; l'ajout en fin de fichier passe. Si la veille tombe en panne, l'agent reçoit `VEILLE INBOX EN PANNE (<motif>)` au lieu d'un silence.
+- Cinq hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read ») ; celui de `PreToolUse` aussi (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, `apply_patch`).
+- `PreToolUse` refuse toute réécriture de `010-INBOX.md`, qui est en ajout seul (`AGENTS.md` § 7) ; l'ajout en fin de fichier passe. Il applique aussi l'arrêt d'urgence (`STOP.md` à la racine du projet) et la garde de rôle de l'auditeur (clé `auditeur` d'`agents-ide.json`). `Stop` rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Si la veille tombe en panne, l'agent reçoit `VEILLE INBOX EN PANNE (<motif>)` au lieu d'un silence.
 - Python 3.9 ou plus, appelé `python` comme dans les hooks manuels. Aucune dépendance, aucun accès réseau.
 - Hors d'un projet AgoraMesh-MD (pas de `100-equipe/010-INBOX.md` dans le dossier de la session ni au-dessus), il ne fait rien et ne dit rien.
 - Il reconnaît l'hôte tout seul : Codex fournit `PLUGIN_ROOT`, Claude Code seulement `CLAUDE_PLUGIN_ROOT`. L'agent est lu dans `agents-ide.json` sous la clé `codex` ou `claude`, comme avec l'installation manuelle, et chaque hôte garde son pointeur de lecture.

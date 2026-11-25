@@ -53,6 +53,18 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','fin'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "commandWindows": "python -c \"import pathlib,runpy,sys;sys.dont_write_bytecode=True;c=pathlib.Path.cwd();h=[d/'100-equipe'/'outil-veille-inbox'/'veille_hook.py' for d in (c,*c.parents)];h=[x for x in h if x.is_file()];sys.argv=['veille_hook.py','--ide','codex','--evenement','fin'];h and runpy.run_path(str(h[0]),run_name='__main__')\"",
+            "timeout": 15
+          }
+        ]
+      }
     ]
   }
 }

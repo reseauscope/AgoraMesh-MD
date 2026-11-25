@@ -30,7 +30,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Write|Edit|MultiEdit|Bash|PowerShell|apply_patch)$",
+        "matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|apply_patch)$",
         "hooks": [
           {
             "type": "command",
@@ -49,6 +49,18 @@
             "type": "command",
             "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','fin'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','fin'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15
           }
         ]
