@@ -401,6 +401,98 @@ vide = E("09:00", "Jean (chef)", "cc", "A", ident="v1")
 note(len(v.titres_mal_formes(vide)) == 1 and "aucun destinataire" in v.titres_mal_formes(vide)[0], "destinataire principal vide : signalé")
 cas("destinataire principal vide : aucune tâche pour un agent nommé « cc »", vide, "cc")
 
+# ---------------------------------------------------------------- Format à champs
+def F(heure: str, de: str, a: str, objet: str = "OBJET", ident: str | None = "auto", cc: str = "", repond: str = "",
+      statut: str = "", extra: str = "", corps: str = "x") -> str:
+    """Entrée au format à champs. ident="auto" : identifiant unique ; ident=None : sans champ « id »."""
+    global compteur
+    if ident == "auto":
+        compteur += 1
+        ident = f"f{compteur}"
+    champs = ([f"- id : #{ident}"] if ident else []) + [f"- de : {de}", f"- à : {a}"]
+    champs += ([f"- cc : {cc}"] if cc else []) + ([f"- répond à : {repond}"] if repond else [])
+    champs += ([f"- statut : {statut}"] if statut else []) + ([extra] if extra else [])
+    return f"## 2026-11-25 {heure} +0100 : {objet}\n\n" + "\n".join(champs) + f"\n\n{corps}\n\n---\n"
+
+
+demande = F("09:00", "Fable (orchestrateur)", "Sol", "REVUE L1", ident="d1", cc="Opus")
+TACHE_D1 = "Sol, cc Opus : REVUE L1 [#d1]"
+cas("champs : le destinataire reçoit la tâche, affichée comme un titre", demande, "Sol", [TACHE_D1])
+cas("champs : la copie ne reçoit pas de tâche", demande, "Opus")
+cas("champs : l'auteur ne reçoit pas sa propre tâche, même à « Tous »", F("09:00", "Fable (orch)", "Tous", ident="d2"), "Fable")
+cas("champs : « Tous » donne une tâche à chacun", F("09:00", "Fable (orch)", "Tous", "POINT", ident="d3"), "Opus", ["Tous : POINT [#d3]"])
+cas("champs : deux destinataires séparés par une virgule", F("09:00", "Fable (orch)", "Opus, Sol", "H", ident="d4"), "Sol", ["Opus, Sol : H [#d4]"])
+cas("champs : « Opus et Sol » n'est une tâche ni pour Opus ni pour Sol", F("09:00", "Fable (orch)", "Opus et Sol"), "Sol")
+note(v.destinataires_ambigus(F("09:00", "Fable (orch)", "Opus et Sol"), "Sol") != [], "champs : « Opus et Sol » signalé comme ambigu")
+cas("champs : réponse FAIT, la tâche est close", demande + F("10:00", "Sol (auditeur)", "Fable", repond="#d1", statut="FAIT"), "Sol")
+cas("champs : « FAIT. GO après corrections. » clôt", demande + F("10:00", "Sol", "Fable", repond="#d1", statut="FAIT. GO après corrections."), "Sol")
+cas("champs : « prêt pour la revue », casse indifférente, et identifiant sans « # »",
+    demande + F("10:00", "Sol", "Fable", repond="d1", statut="prêt pour la revue"), "Sol")
+cas("champs : EN COURS laisse la tâche en cours", demande + F("10:00", "Sol", "Fable", repond="#d1", statut="EN COURS"), "Sol",
+    [], [], [TACHE_D1 + " [EN COURS]"])
+cas("champs : « FAIT (tests OK) » ne clôt pas", demande + F("10:00", "Sol", "Fable", repond="#d1", statut="FAIT (tests OK)"), "Sol",
+    [], [], [TACHE_D1 + " [FAIT (TESTS OK)]"])
+cas("champs : sans statut, la tâche reste en cours", demande + F("10:00", "Sol", "Fable", repond="#d1"), "Sol",
+    [], [], [TACHE_D1 + " [SANS STATUT]"])
+cas("champs : réponse sans « répond à » : à confirmer", demande + F("10:00", "Sol", "Fable", statut="FAIT"), "Sol", [], [TACHE_D1])
+deux = F("09:00", "Fable", "Sol", "A", ident="m1") + F("09:01", "Fable", "Sol", "B", ident="m2")
+cas("champs : « répond à » avec deux identifiants clôt les deux", deux + F("10:00", "Sol", "Fable", repond="#m1, #m2", statut="FAIT"), "Sol")
+cas("champs : « [#id] », sortie de --nouvel-id, accepté dans « répond à »",
+    deux + F("10:00", "Sol", "Fable", repond="[#m1], m2", statut="FAIT"), "Sol")
+cas("champs : un identifiant mal écrit dans « répond à » : rien ne se ferme",
+    deux + F("10:00", "Sol", "Fable", repond="#m1, voir plus haut", statut="FAIT"), "Sol",
+    [], ["Sol : B [#m2]"], ["Sol : A [#m1] [" + v.MAL_FORMEE + "]"])
+cas("champs : « répond à » vide : réponse mal formée, rien ne se ferme",
+    demande + F("10:00", "Sol", "Fable", extra="- répond à :", statut="FAIT"), "Sol", [], [TACHE_D1])
+cas("champs : clé inconnue, l'entrée ne clôt rien", demande + F("10:00", "Sol", "Fable", repond="#d1", statut="FAIT", extra="- verdict : GO"),
+    "Sol", [], [], [TACHE_D1 + " [" + v.A_VERIFIER + "]"])
+cas("champs : clé répétée, l'entrée ne clôt rien", demande + F("10:00", "Sol", "Fable", repond="#d1", statut="FAIT", extra="- de : Sol"),
+    "Sol", [], [], [TACHE_D1 + " [" + v.A_VERIFIER + "]"])
+cas("champs : clés sans accents ni casse (« Repond_a », « STATUT »)",
+    demande + "## 2026-11-25 10:00 : R\n\n- ID : #r1\n- De : Sol\n- A : Fable\n- Repond_a : #d1\n- STATUT : FAIT\n\n", "Sol")
+cas("champs : le corps n'est jamais lu (« Répond à » et « Statut » dans le corps)",
+    demande + F("10:00", "Sol", "Fable", corps="Répond à : #d1\nStatut : FAIT"), "Sol", [], [TACHE_D1])
+libre = F("09:00", "Fable", "Sol", ident="l1", corps="```\nnon refermé\n<!-- commentaire -->")
+note(v.entrees_a_verifier(v.entrees(libre)) == [], "champs : bloc non refermé ou commentaire HTML dans le corps : rien à vérifier")
+cas("champs : une barrière ouverte dans le corps n'empêche pas la clôture",
+    libre + F("10:00", "Sol", "Fable", repond="#l1", statut="FAIT", corps="~~~"), "Sol")
+cas("champs : le bloc s'arrête à la première ligne qui n'est pas un champ",
+    demande + "## 2026-11-25 10:00 : R\n\n- id : #r2\n- de : Sol\n- à : Fable\nTexte\n- répond à : #d1\n- statut : FAIT\n\n", "Sol",
+    [], [TACHE_D1])
+# Les deux formats se lisent ensemble
+cas("mixte : une réponse à champs clôt une tâche de l'ancien format",
+    J("A", "o1", "Codex") + F("10:00", "Codex (auditeur)", "Jean", repond="#o1", statut="FAIT"), "Codex")
+cas("mixte : une réponse de l'ancien format clôt une tâche à champs", F("09:00", "Jean (chef)", "Codex", ident="c9") + R("10:00", "c9"), "Codex")
+avant_reponse = J("A", "x1", "Codex") + F("09:30", "Jean (chef)", "Codex", "B", ident="x1")
+double_mixte = avant_reponse + F("10:00", "Codex", "Jean", repond="#x1", statut="FAIT")
+note(len(v.taches(double_mixte, "Codex")[1]) == 2, "mixte : même identifiant dans les deux formats : rien ne se ferme")
+marque = v.entrees(avant_reponse)[1]["marque"]
+regul = avant_reponse + F("09:40", "Jean (chef)", "Codex", "B", ident="x2", extra=f"- remplace : #{marque}") \
+    + F("10:00", "Codex", "Jean", repond="#x1, #x2", statut="FAIT")
+cas("champs : « remplace » régularise un doublon, les deux tâches se closent", regul, "Codex")
+# Format du titre et des champs obligatoires
+note(v.titres_mal_formes(demande) == [], "champs : entrée complète au format")
+note("champ « id » absent" in " ".join(v.titres_mal_formes(F("09:00", "Fable", "Sol", ident=None))), "champs : « id » absent signalé hors format")
+note("champ « à » absent" in " ".join(v.titres_mal_formes("## 2026-11-25 09:00 : X\n\n- id : #z1\n- de : Fable\n\n")), "champs : « à » absent signalé")
+note("champ « de » absent" in " ".join(v.titres_mal_formes("## 2026-11-25 09:00 : X\n\n- id : #z2\n- à : Sol\n\n")), "champs : « de » absent signalé")
+note("titre attendu" in " ".join(v.titres_mal_formes("## 2026-11-25 : X\n\n- id : #z3\n- de : Fable\n- à : Sol\n\n")), "champs : titre sans heure signalé")
+note(v.entrees(F("09:00", "Fable", "Sol", ident=None))[0]["id"].startswith("?"), "champs : sans « id », identifiant de secours")
+note(v.nouvel_id("Fable", F("09:00", "Fable", "Sol", ident="251125-0900-fable"), datetime(2025, 11, 25, 9, 0)) == "251125-0900-fable-2",
+     "champs : --nouvel-id ne redonne pas un identifiant de champ")
+note(v.entrees("## 2026-11-25 09:00 : X\n\n- id : [#k1]\n- de : Fable\n- à : Sol\n\n")[0]["id"] == "k1", "champs : « [#id] » accepté dans « id »")
+export = v.entrees_json(demande + F("10:00", "Sol (auditeur)", "Fable", repond="#d1", statut="FAIT. GO.", ident="j2"))
+note([(x["format"], x["id"], x["auteur"], x["destinataires"], x["copies"], x["repond_a"], x["statut"], x["statut_final"]) for x in export]
+     == [("champs", "d1", "fable", ["sol"], ["opus"], [], "SANS STATUT", False), ("champs", "j2", "sol", ["fable"], [], ["d1"], "FAIT", True)],
+     "champs : export JSON des entrées", str(export))
+note(v.entrees_json(J("A", "o2"))[0]["format"] == "titre", "ancien format : export JSON, format « titre »")
+modele = v.modele_entree("Opus", "251125-0900-opus", datetime(2025, 11, 25, 9, 0).astimezone())
+note(v.entrees(modele)[0]["format"] == "champs" and v.entrees(modele)[0]["id"] == "251125-0900-opus",
+     "champs : le squelette --modele-entree est lu comme une entrée à champs")
+note(v.CHAMP_NON_REMPLI in " ".join(v.titres_mal_formes(modele)) and v.entrees(modele)[0]["a_verifier"] == [v.CHAMP_NON_REMPLI],
+     "champs : squelette non rempli signalé, et sans effet de clôture")
+note(v.controle_archivage(regul, regul) == [], "champs : contrôle d'archivage, actif inchangé, aucun écart")
+note(any("est « à traiter »" in x for x in v.controle_archivage(demande, "")), "champs : contrôle d'archivage, tâche à champs retirée signalée")
+
 # ---------------------------------------------------------------- Exemple de la présentation
 presentation = ICI.parent.parent.parent / "AgoraMesh-MD.html"
 if presentation.exists():
@@ -547,6 +639,18 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
         note(p.returncode == 0 and "# Veille INBOX : Essai Hook" in p.stdout,
              f"réglage {ide} : la commande du hook trouve la veille depuis un sous-dossier, sans variable d'interpréteur",
              f"code {p.returncode} {p.stderr[-200:]}")
+    # Format à champs en ligne de commande
+    code, sortie = lancer([veille, "--agent", "Opus", "--modele-entree"])
+    note(code == 0 and sortie.startswith("## ") and "- id : #" in sortie and "- de : Opus" in sortie,
+         "commande --modele-entree : squelette avec identifiant et auteur, code 0", sortie[:300])
+    code, _ = lancer([veille, "--modele-entree"])
+    note(code == 2, "commande --modele-entree sans agent : code 2")
+    inbox.write_text("# INBOX\n\n---\n\n" + F("09:00", "Fable (orch)", "Opus", "LOT", ident="cli1"), encoding="utf-8")
+    code, sortie = lancer([veille, "--agent", "Opus", "--sans-maj"])
+    note(code == 0 and "Opus : LOT [#cli1]" in ouvertes_de(sortie) and "hors format" not in sortie,
+         "commande : une entrée à champs donne sa tâche au destinataire", sortie[-400:])
+    code, sortie = lancer([veille, "--json"])
+    note(code == 0 and json.loads(sortie)[0]["id"] == "cli1", "commande --json : entrées lisibles en JSON, code 0", sortie[:300])
     note(not list(Path(tmp).rglob("__pycache__")), "appels réels : aucun __pycache__ créé")
 
 print()

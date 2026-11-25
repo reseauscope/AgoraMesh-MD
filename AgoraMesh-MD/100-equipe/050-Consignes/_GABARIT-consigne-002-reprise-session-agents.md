@@ -13,9 +13,9 @@
 2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu.
 3. **Traitement, une tâche après l'autre, dans l'ordre du fichier :**
    - l'exécuter et déposer le livrable au chemin convenu ;
-   - ajouter une entrée INBOX signée, avec, en début de ligne, `Répond à : #<identifiant de la tâche>` et `Statut : FAIT`, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
+   - ajouter une entrée INBOX au format à champs, avec `- répond à : #<identifiant de la tâche>` et `- statut : FAIT` dans son bloc de champs, puis, dans le corps, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
    - s'il ne peut pas finir : entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque et à qui ; la tâche reste dans sa veille jusqu'à une réponse au statut final ;
-   - si la tâche sort de son périmètre : refus motivé dans l'INBOX (`Statut : REFUS`), jamais le silence.
+   - si la tâche sort de son périmètre : refus motivé dans l'INBOX (`- statut : REFUS`), jamais le silence.
 4. **Questions au chef de projet.** Toute ambiguïté rencontrée suit le protocole § 7 bis : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md`, question posée aussitôt dans le chat avec trois options (la première recommandée et détaillée).
 5. **Registre.** Une ligne dans `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation.
 6. **Fin de session.** Dernière entrée INBOX : ce qui est FAIT, EN COURS, BLOQUÉ. Relancer la veille pour vérifier qu'aucune tâche n'est arrivée entre-temps.
@@ -72,8 +72,8 @@ python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{AUDITEUR}}"
 Traite toutes les revues qui te sont attribuées et sans réponse de ta part : revue dans
 100-equipe/040-Revues/ (verdict GO / GO après corrections / NO-GO / arbitrage requis), puis entrée INBOX signée :
 corrections demandées ou NO-GO, à {{DEVELOPPEUR}}, cc {{ORCHESTRATEUR}} ; GO ou arbitrage requis, à {{ORCHESTRATEUR}}, cc {{DEVELOPPEUR}}.
-Le verdict suit le statut final : « Statut : FAIT. GO. » ou « Statut : FAIT. GO après corrections. »,
-avec « Répond à : #<identifiant de la demande de revue> » sur sa propre ligne.
+Le verdict suit le statut final : « - statut : FAIT. GO. » ou « - statut : FAIT. GO après corrections. »,
+avec « - répond à : #<identifiant de la demande de revue> », dans le bloc de champs de ton entrée.
 Tu n'écris pas dans Dev/. Toute question au chef de projet : protocole § 7 bis, dans ce chat.
 ```
 
@@ -106,12 +106,15 @@ avec preuve. Une tâche lue et attribuée est une tâche traitée.
 
 ## 3. Format de compte rendu dans l'INBOX
 ```
-## AAAA-MM-JJ HH:MM - <Agent> (<rôle>) -> <Destinataire> : <TITRE EN CAPITALES> [#identifiant]
+## AAAA-MM-JJ HH:MM ±zzzz : <OBJET EN CAPITALES>
 
-Répond à : #<identifiant de l'entrée d'origine>
+- id : #<identifiant donné par --nouvel-id ou --modele-entree>
+- de : <Agent> (<rôle>)
+- à : <Destinataire>
+- répond à : #<identifiant de l'entrée d'origine>
+- statut : FAIT | LOT CLOS | PRÊT POUR LA REVUE | REFUS | EN COURS | BLOQUÉ
+
 <ce qui a été fait, chemins relatifs>
-
-Statut : FAIT | LOT CLOS | PRÊT POUR LA REVUE | REFUS | EN COURS | BLOQUÉ
 Preuve : <chemin relatif, empreinte SHA-256, sortie de commande>
 Reste : <ce qui n'est pas fait, sans date butoir>
 
@@ -120,6 +123,7 @@ Reste : <ce qui n'est pas fait, sans date butoir>
 ---
 ```
 
-- **Identifiant** du titre : donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id`. L'identifiant d'une tâche à laquelle on répond est au bout de son titre, et dans le rapport de veille.
-- **`Répond à`** : un identifiant par ligne, rien d'autre sur la ligne. Plusieurs tâches : plusieurs lignes.
-- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Un commentaire vient après un point : `Statut : FAIT. Tests passés.` et non `Statut : FAIT (tests passés)`.
+- **Squelette** prêt à remplir, heure lue sur l'horloge et identifiant neuf : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`. L'identifiant d'une tâche à laquelle on répond est dans son champ `id`, et entre crochets dans le rapport de veille.
+- **Seul le bloc de champs est lu** par la veille, de la ligne sous le titre à la première ligne vide ; le corps est libre.
+- **`répond à`** : des identifiants seulement, séparés par des virgules.
+- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Un commentaire vient après un point : `statut : FAIT. Tests passés.` et non `statut : FAIT (tests passés)`.

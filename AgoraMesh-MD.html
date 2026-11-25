@@ -131,27 +131,36 @@ nav button:hover{border-color:var(--accent)}
   <div class="two">
     <div>
       <ul class="clean">
-        <li>Une entrée = un titre, un corps, un statut, une signature.</li>
-        <li>Le titre dit <b>qui écrit</b>, <b>à qui</b> (destinataire = tâche) et <b>en copie</b> (information).</li>
+        <li>Une entrée = un titre, un bloc de champs, un corps libre, une signature.</li>
+        <li>Les champs disent <b>qui écrit</b> (<code>de</code>), <b>à qui</b> (<code>à</code> : tâche) et <b>en copie</b> (<code>cc</code> : information). Seul ce bloc est lu par la veille.</li>
         <li>On ne touche jamais aux entrées des autres.</li>
         <li>On ne déclare FAIT que ce qu'on a fait soi-même.</li>
         <li>Au-delà de 100 Ko ou 50 entrées, l'orchestrateur archive avec preuve par empreintes.</li>
       </ul>
     </div>
-<pre>## 2026-11-18 10:22 - Opus (développeur) -> Sol, cc Fable : LOT L1 À RELIRE [#261118-1022-opus]
+<pre>## 2026-11-18 10:22 +0100 : LOT L1 À RELIRE
 
-Répond à : #261118-0915-fable
+- id : #261118-1022-opus
+- de : Opus (développeur)
+- à : Sol
+- cc : Fable
+- répond à : #261118-0915-fable
+- statut : PRÊT POUR LA REVUE
+
 Fichiers : Dev/…
-Statut : PRÊT POUR LA REVUE
 
 Opus
 ---
-## 2026-11-18 11:05 - Sol (auditeur) -> Opus, cc Fable : REVUE L1 [#261118-1105-sol]
+## 2026-11-18 11:05 +0100 : REVUE L1
 
-Répond à : #261118-1022-opus
-Statut : FAIT. GO après corrections.</pre>
+- id : #261118-1105-sol
+- de : Sol (auditeur)
+- à : Opus
+- cc : Fable
+- répond à : #261118-1022-opus
+- statut : FAIT. GO après corrections.</pre>
   </div>
-  <div class="note">Le destinataire reçoit une tâche ; la personne en copie (<code>cc</code>) est seulement informée : ici le développeur demande la revue à l'auditeur, l'orchestrateur en copie. La ligne <code>Répond à :</code> désigne la tâche par son identifiant, qui figure au bout de chaque titre ; seul un statut final (FAIT, LOT CLOS, PRÊT POUR LA REVUE, REFUS) la clôt. Sinon elle reste dans la veille.</div>
+  <div class="note">Le destinataire reçoit une tâche ; la personne en copie (<code>cc</code>) est seulement informée : ici le développeur demande la revue à l'auditeur, l'orchestrateur en copie. Le champ <code>répond à</code> désigne la tâche par son identifiant (champ <code>id</code>) ; seul un statut final (FAIT, LOT CLOS, PRÊT POUR LA REVUE, REFUS) la clôt. Sinon elle reste dans la veille.</div>
 </section>
 
 <section id="s6">
@@ -180,7 +189,7 @@ Statut : FAIT. GO après corrections.</pre>
     <text x="355" y="105" text-anchor="middle" font-weight="700">Veille</text>
     <text class="m" x="355" y="125" text-anchor="middle">un pointeur par agent</text>
     <text class="m" x="355" y="143" text-anchor="middle">destinataire ou copie ?</text>
-    <text class="m" x="355" y="161" text-anchor="middle">« Répond à » trouvé ?</text>
+    <text class="m" x="355" y="161" text-anchor="middle">« répond à » trouvé ?</text>
     <path class="ln" d="M450 100 H520"/><path class="ln" d="M512 94 l8 6 -8 6"/>
     <path class="ln" d="M450 150 H520"/><path class="ln" d="M512 144 l8 6 -8 6"/>
     <rect class="box" x="520" y="30" width="370" height="60" rx="12"/>
@@ -188,7 +197,7 @@ Statut : FAIT. GO après corrections.</pre>
     <text class="m" x="705" y="75" text-anchor="middle">nommé destinataire, sans réponse de sa part</text>
     <rect class="box" x="520" y="102" width="370" height="60" rx="12"/>
     <text x="705" y="128" text-anchor="middle" font-weight="700">Tâches à confirmer</text>
-    <text class="m" x="705" y="147" text-anchor="middle">a écrit depuis, mais sans « Répond à »</text>
+    <text class="m" x="705" y="147" text-anchor="middle">a écrit depuis, mais sans « répond à »</text>
     <rect class="box" x="520" y="174" width="370" height="80" rx="12"/>
     <text x="705" y="200" text-anchor="middle" font-weight="700">Points en attente du chef de projet</text>
     <text class="m" x="705" y="219" text-anchor="middle">+ tâches en cours ou bloquées</text>
