@@ -106,7 +106,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 |---|---|---|
 | `{{DOSSIER_CODE_RECU}}/` *(optionnel)* | **L seul pour tous** | Code reçu, référence gelée. Jamais modifié, jamais déplacé. |
 | `Dev/` | Développeur : L A M ; agents ponctuels : L, et A M sur dispatch tracé ; autres : L | Code du projet, sous git. Arborescence théorique adaptable par le développeur, en accord avec l'orchestrateur ; toute réorganisation est tracée dans l'INBOX. |
-| `.claude/`, `.codex/`, `.agents/` | Orchestrateur : L A M ; autres : L | Déclencheurs de veille de Claude Code, Codex et Antigravity. |
+| `.claude/`, `.codex/`, `.agents/` | Orchestrateur : L A M ; autres : L | Déclencheurs de veille de Claude Code, Codex et Antigravity, et procédures (`.agents/skills/`, renvois dans `.claude/skills/`, § 6). |
 | `.<agent>-suivi/` *(optionnel)* | L'agent nommé : L A M ; autres : L | Suivi propre à un agent, s'il en tient un (ex. `.codex-suivi/`, dont Codex est le seul rédacteur). |
 | `{{CORPUS_LOCAL}}/` *(optionnel)* | **L seul pour tous** | Données réelles locales (corpus de recette). Jamais modifiées, jamais copiées dans `Dev/`, git ni `100-equipe/`, jamais transmises à un service externe sans décision. Les traitements et captures vont dans un dossier de sortie du projet hors git ; seuls des résultats chiffrés, sans extrait de donnée réelle, vont dans `100-equipe/`. |
 | `AGENTS.md`, `100-equipe/009-Archives-AGENTS/` | Orchestrateur : L A M sur décision du chef de projet ; autres : L | Amendements (§ 13) ; la version sortante est archivée avant toute modification. |
@@ -160,24 +160,59 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 
 Trois libertés pour tout expert : s'arrêter, refuser une demande hors périmètre, rendre vide.
 
+### Procédures (skills)
+
+Les procédures répétées sont décrites pas à pas dans `.agents/skills/<nom>/SKILL.md`, lu par Codex ; `.claude/skills/<nom>/SKILL.md` y renvoie pour Claude Code. Dans un autre IDE, l'agent lit le fichier lui-même. Un skill applique les règles de ce fichier sans les changer : en cas d'écart, `AGENTS.md` prime et l'agent le signale dans l'INBOX. Le moment de chaque skill est obligatoire :
+
+| Skill | Qui | Quand, obligatoirement |
+|---|---|---|
+| `emargement` | tout agent | à l'arrivée, avant toute mission |
+| `repondre-a-une-tache` | tout agent | avant chaque ajout dans l'INBOX |
+| `dispatch` | orchestrateur | avant de confier un lot, à un développeur ou à un agent ponctuel |
+| `revue-croisee` | auditeur | à chaque demande `PRÊT POUR LA REVUE`, et pour la contre-vérification |
+| `archivage-inbox` | orchestrateur | au rituel de remise au propre (§ 7) |
+
 ## 7. INBOX
 
 Canal prioritaire : `100-equipe/010-INBOX.md`.
 
 - **Ajout seul, en fin de fichier.** Jamais réécrit, restructuré ni résumé. Seule exception : le retrait des entrées closes lors du rituel de remise au propre, ci-dessous.
 - Un agent ne touche jamais aux entrées des autres et ne déclare jamais FAIT ce qu'il n'a pas exécuté lui-même.
-- Signature sur la première ligne de chaque contribution ; le titre nomme les destinataires après `->`, puis les copies après `cc` : `-> Sol, cc Gemini, avec le chef de projet`. `cc` n'ouvre les copies que s'il suit une virgule ou un espace : « Sol-cc-Nord » reste un nom. L'auteur d'une entrée n'en reçoit pas la tâche, même s'il écrit à `Tous`. Les noms sont écrits en entier, séparés par des virgules (le point-virgule est toléré) ; le titre tient sur une seule ligne, et nomme au moins un destinataire avant `cc`. « Opus et Sol », sans virgule, est lu comme un seul nom : la veille le signale à Opus et à Sol comme destinataire ambigu, sans leur attribuer la tâche.
-- **Identifiant.** Le titre se termine par l'identifiant de l'entrée, entre crochets : `[#AAMMJJ-HHMM-<agent>]`. Il est donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id`, est unique, et ne change jamais, même après archivage. Il s'écrit en lettres non accentuées et en chiffres, par groupes séparés d'un tiret ; la commande tient compte des archives de l'INBOX. Un destinataire reçoit une tâche, une copie seulement l'information (c'est ce que lit l'outil de veille).
-- **Répondre à une tâche.** L'entrée de réponse porte, en début de ligne, `Répond à : #<identifiant>` (l'identifiant au bout du titre d'origine) et `Statut : <statut>`. Seul l'identifiant désigne une entrée : ni l'heure, ni l'auteur, ni le titre. La ligne porte un identifiant et rien d'autre : ni commentaire, ni second identifiant. Plusieurs tâches : une ligne `Répond à` par identifiant. Si une ligne `Répond à` de l'entrée est mal formée, ou si le nom du champ est mal écrit (`Répond a`), l'entrée ne clôt rien : la veille garde les tâches visibles et marque « RÉPONSE MAL FORMÉE » celles qu'une autre ligne désigne correctement.
-- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS` (refus motivé). Le libellé s'arrête au premier point (`Statut : FAIT. GO après corrections.`) ; la casse, les espaces répétés et l'accent de `PRÊT` sont indifférents ; aucune autre ponctuation n'est admise (`Statut : FAIT (tests OK)` ne clôt pas).
-- **Autres statuts** (`EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`…) ou absence de statut : la tâche reste dans la veille, rubrique « en cours, bloquées ou en attente », jusqu'à une réponse au statut final. Un seul statut par entrée : deux statuts différents ne closent rien.
-- **Frontière des entrées.** Toute ligne qui commence, en colonne 1, par `## AAAA-MM-JJ` ouvre une entrée réelle, où qu'elle se trouve : un bloc de code ne masque jamais une entrée, et l'ajout d'une nouvelle entrée ne change jamais le découpage des précédentes. Dans un exemple, un titre fictif s'écrit donc en citation (`> ## 2026-…`).
-- **Ce que la veille ne lit pas**, dans le corps d'une entrée : une citation (ligne qui commence par `>`), un bloc de code entre deux barrières de trois accents graves ou de trois tildes, ouvert et refermé dans la même entrée, une ligne en retrait de quatre espaces ou d'une tabulation. `Répond à` et `Statut` ne comptent qu'en début de ligne. Une entrée dont le corps contient une barrière jamais refermée, ou un commentaire HTML (`<!--`), est « à vérifier » : elle reste une tâche pour ses destinataires, mais ses lignes `Répond à` et `Remplace` sont sans effet, et la veille la signale à chaque rapport complet. Son auteur écrit une nouvelle entrée correcte. Sont aussi « à vérifier » les entrées situées entre deux entrées qui laissent un bloc ou un commentaire ouvert, car un exemple mal écrit peut s'étendre sur plusieurs titres : cette règle peut faire réapparaître une tâche, jamais en faire disparaître une.
-- **Identifiant en double.** Tant que deux entrées portent le même identifiant, une réponse ne peut clore ni l'une ni l'autre ; une clôture acquise avant l'arrivée du doublon reste acquise. L'auteur de l'entrée en trop la réémet sous un nouvel identifiant, avec la ligne `Remplace : #?<empreinte>` : l'empreinte de l'entrée remplacée, que la veille affiche. L'entrée remplacée n'est plus une tâche, et l'autre redevient closable. Le remplacement n'est appliqué que si la réémission est du même auteur, porte un identifiant neuf (`--nouvel-id`), garde les mêmes destinataires principaux, ne contient qu'une ligne `Remplace`, et vise une entrée dont l'identifiant est en double. Sinon il est refusé : la veille donne le motif et l'ancienne tâche reste visible. Entre deux entrées de même empreinte (titre et corps identiques), la plus récente est remplacée. Changer de destinataire n'est pas un remplacement : c'est une nouvelle entrée, décidée et tracée à part.
-- Une entrée sans identifiant valable est signalée hors format ; la veille lui donne un identifiant de secours `[#?…]`, à citer tel quel. Un destinataire ambigu n'est signalé qu'une fois, à la première lecture de l'entrée : l'auteur réémet l'entrée avec les noms séparés par des virgules.
+- Signature : le champ `de` de chaque contribution, et le nom de l'auteur seul sur la dernière ligne.
+- **Format d'une entrée : un titre, un bloc de champs, un corps libre.** Seul le bloc de champs est lu par la veille : rien de ce qu'écrit le corps ne clôt ni ne remplace une tâche. Un bloc de code ou un commentaire HTML doit pourtant se refermer dans l'entrée qui l'ouvre : laissé ouvert, il rend l'entrée « à vérifier », car un titre en colonne 1 ouvre une entrée même à l'intérieur. Squelette prêt à remplir, heure lue sur l'horloge et identifiant neuf : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`.
+  ```
+  ## 2026-11-25 10:42 +0100 : LOT L1 À RELIRE
+
+  - id : #261125-1042-opus
+  - de : Opus (développeur)
+  - à : Sol
+  - cc : Fable
+  - répond à : #261125-0930-fable
+  - statut : PRÊT POUR LA REVUE
+
+  Fichiers : Dev/… ; tests : 42/42.
+
+  Opus
+  ```
+- **Titre** : `## AAAA-MM-JJ HH:MM ±zzzz : OBJET`, sur une ligne. Toute ligne qui commence, en colonne 1, par `## AAAA-MM-JJ` ouvre une entrée réelle, où qu'elle se trouve : dans un exemple, un titre fictif s'écrit en citation (`> ## 2026-…`).
+- **Bloc de champs** : il commence à la première ligne non vide sous le titre, une ligne `- clé : valeur` par champ, et s'arrête à la première ligne qui n'est pas un champ (en pratique, une ligne vide). Une ligne vide au milieu coupe donc le bloc : un champ placé après n'est pas lu, et l'entrée est signalée « à vérifier ». Clés, sans tenir compte de la casse ni des accents :
+
+  | Champ | Quand | Valeur |
+  |---|---|---|
+  | `id` | toujours | Identifiant de l'entrée, donné par `--nouvel-id` ou `--modele-entree` : unique, il ne change jamais, même après archivage. |
+  | `de` | toujours | L'auteur, rôle entre parenthèses permis. L'auteur ne reçoit jamais la tâche de sa propre entrée. |
+  | `à` | toujours | Les destinataires, chacun reçoit une tâche. Noms écrits en entier, séparés par des virgules, ou `Tous`. |
+  | `cc` | si besoin | Les copies : information seule, aucune tâche. |
+  | `répond à` | pour répondre | L'identifiant de la tâche à laquelle on répond ; plusieurs, séparés par des virgules. Seul l'identifiant désigne une entrée. |
+  | `statut` | pour répondre | `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` ou `REFUS` closent la tâche. Un commentaire vient après un point (`FAIT. GO après corrections.`) ; aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas). Tout autre statut (`EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`…), ou aucun, laisse la tâche dans la veille. |
+  | `remplace` | doublon seulement | L'empreinte `#?…` d'une entrée dont l'identifiant est en double (voir plus bas). |
+- **Dans le doute, rien ne se ferme.** Un champ inconnu, répété ou non rempli (`<…>` du squelette) rend l'entrée « à vérifier » : elle reste une tâche pour ses destinataires, mais ses champs `répond à` et `remplace` sont sans effet. Un identifiant mal écrit dans `répond à` ne clôt rien. Une entrée sans `id`, `de` ou `à` valable est signalée hors format, sans que cela bloque la clôture qu'elle porte ; la veille lui donne un identifiant de secours `[#?…]`, à citer tel quel. « Opus et Sol », sans virgule, est un seul nom : la veille le signale une fois à Opus et à Sol comme destinataire ambigu, sans leur attribuer la tâche.
+- **Identifiant en double.** Tant que deux entrées portent le même identifiant, une réponse ne peut clore ni l'une ni l'autre ; une clôture acquise avant l'arrivée du doublon reste acquise. L'auteur de l'entrée en trop la réémet, du même auteur, aux mêmes destinataires, sous un identifiant neuf, avec le champ `remplace : #?<empreinte>` affichée par la veille. Sinon le remplacement est refusé, la veille dit pourquoi, et l'ancienne tâche reste visible. Changer de destinataire n'est pas un remplacement : c'est une nouvelle entrée.
+- **Ancien format.** Les entrées écrites avant cette règle (destinataires dans le titre après `->`, identifiant au bout du titre, lignes `Répond à :` et `Statut :` dans le corps) restent lues à l'identique, avec leurs règles de la version 0.2.0, décrites en tête de `veille_inbox.py`. Un bloc de champs n'est lu que sous un titre au format à champs (sans `->` avant le premier ` : `) : sous un titre à l'ancien format, le corps se lit comme avant, et un bloc qui porte `répond à` ou `remplace` rend l'entrée « à vérifier ». Les deux formats se répondent : une réponse à champs clôt une tâche de l'ancien format, et inversement. Toute nouvelle entrée s'écrit au format à champs.
+- `python 100-equipe/outil-veille-inbox/veille_inbox.py --json` donne les entrées de l'INBOX en JSON (identifiant, auteur, destinataires, copies, réponses, statut), pour un outil qui veut les lire. `horodatage` est sans fuseau ; `titre` est l'affichage de la veille, au format de l'ancien titre (sans fuseau pour une entrée à champs).
 - L'ordre de vérité est l'ordre dans le fichier, pas l'heure du titre.
 - Aucun jeton, mot de passe ni donnée personnelle dans l'INBOX.
-- Format de l'entrée : voir le modèle en tête de `010-INBOX.md`.
+- Modèle d'entrée à copier : en tête de `010-INBOX.md`.
 - L'INBOX sert aux échanges, pas à l'ordonnancement.
 
 **Tâche lue et attribuée = tâche traitée.** Toute tâche qu'un agent lit et qui lui est attribuée (il est nommé destinataire d'une entrée de l'INBOX, d'un dispatch, d'un handoff, d'une revue demandée ou d'un point à trancher) doit être traitée par lui. Traiter, c'est :
@@ -188,7 +223,7 @@ Refuser une tâche hors périmètre reste permis (§ 6), mais par une entrée mo
 
 **Demander aux agents de traiter leurs tâches.** Le chef de projet peut, à tout moment, coller dans le chat de chaque session la consigne de reprise (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`) : l'agent relit l'INBOX, relève ses tâches ouvertes, les traite une à une et rend compte dans l'INBOX.
 
-**Veille de l'INBOX : déclenchée par la lecture.** Dès qu'un agent lit `010-INBOX.md` ou `AGENTS.md`, la veille se lance : elle donne les entrées nouvelles pour lui, **ses tâches ouvertes** (il est destinataire et n'a rien écrit depuis), les tâches **à confirmer** (il a écrit depuis sans `Répond à`), les points `EN ATTENTE` du chef de projet et les titres hors format. Chaque agent a son propre pointeur : la lecture de l'un ne masque rien aux autres. Le nom de l'agent de chaque IDE est dans `100-equipe/outil-veille-inbox/agents-ide.json` (la variable `AGENT_NOM` l'emporte). Quand plusieurs agents partagent un IDE, chaque session est lancée avec sa propre variable `AGENT_NOM` : `agents-ide.json` ne donne que l'agent par défaut de l'IDE. La variable est lue au lancement : un terminal par agent, car les onglets d'une même fenêtre d'application portent tous le même nom. La première ligne du rapport de veille (`# Veille INBOX : <Nom>`) dit pour qui la session relève. Marche à suivre : `LISEZ-MOI.md`, « Plusieurs agents dans le même IDE ».
+**Veille de l'INBOX : déclenchée par la lecture.** Dès qu'un agent lit `010-INBOX.md` ou `AGENTS.md`, la veille se lance : elle donne les entrées nouvelles pour lui, **ses tâches ouvertes** (il est destinataire et n'a rien écrit depuis), les tâches **à confirmer** (il a écrit depuis sans champ `répond à` qui les désigne), les points `EN ATTENTE` du chef de projet et les entrées hors format. Chaque agent a son propre pointeur : la lecture de l'un ne masque rien aux autres. Le nom de l'agent de chaque IDE est dans `100-equipe/outil-veille-inbox/agents-ide.json` (la variable `AGENT_NOM` l'emporte). Quand plusieurs agents partagent un IDE, chaque session est lancée avec sa propre variable `AGENT_NOM` : `agents-ide.json` ne donne que l'agent par défaut de l'IDE. La variable est lue au lancement : un terminal par agent, car les onglets d'une même fenêtre d'application portent tous le même nom. La première ligne du rapport de veille (`# Veille INBOX : <Nom>`) dit pour qui la session relève. Marche à suivre : `LISEZ-MOI.md`, « Plusieurs agents dans le même IDE ».
 
 | IDE | Déclencheur | Moments |
 |---|---|---|
