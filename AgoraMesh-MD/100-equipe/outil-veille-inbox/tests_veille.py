@@ -680,6 +680,61 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
          "commande : une entrée à champs donne sa tâche au destinataire", sortie[-400:])
     code, sortie = lancer([veille, "--json"])
     note(code == 0 and json.loads(sortie)[0]["id"] == "cli1", "commande --json : entrées lisibles en JSON, code 0", sortie[:300])
+    # Liens symboliques posés par un dépôt piégé : la veille n'écrit jamais à travers eux.
+    victime = Path(tmp) / "victime.txt"
+    victime.write_text("PRÉCIEUX\n", encoding="utf-8")
+
+    def lier(lien: Path, cible: Path, dossier: bool = False) -> bool:
+        try:
+            lien.symlink_to(cible, target_is_directory=dossier)
+            return True
+        except (OSError, NotImplementedError) as exc:  # Windows sans le droit de créer des liens
+            print(f"NON CONTRÔLÉ : création d'un lien symbolique impossible ({exc})")
+            return False
+
+    rapport_lie = outil / f"derniere-detection-{v.suffixe_lecteur('Lien Rapport')}.md"
+    if lier(rapport_lie, victime):
+        code, sortie = lancer([veille, "--agent", "Lien Rapport"])
+        note(code == 0 and victime.read_text(encoding="utf-8") == "PRÉCIEUX\n" and rapport_lie.is_symlink()
+             and "ALERTE : la veille n'a pas écrit" in sortie and rapport_lie.name in sortie,
+             "lien piégé : le rapport lié hors du dossier n'est pas écrit, alerte affichée, code 0", sortie[:400])
+    pointeur_lie = outil / f".inbox-lastread-{v.suffixe_lecteur('Lien Pointeur')}"
+    if lier(pointeur_lie, victime):
+        code, sortie = lancer([veille, "--agent", "Lien Pointeur"])
+        note(code == 0 and victime.read_text(encoding="utf-8") == "PRÉCIEUX\n" and pointeur_lie.is_symlink()
+             and pointeur_lie.name in sortie, "lien piégé : le pointeur lié n'est ni lu ni écrit", sortie[:400])
+        code, sortie = lancer([veille, "--agent", "Lien Pointeur", "--sans-maj"])
+        note(code == 0 and "ALERTE : la veille n'a pas écrit" not in sortie.replace(pointeur_lie.name, ""),
+             "lien piégé : avec --sans-maj, seul le rapport compte", sortie[:400])
+    marque_liee = outil / f".dernier-rappel-{v.nom_fichier('Lien Marque')}"
+    if lier(marque_liee, victime):
+        premier = hook("Lien Marque")
+        note(victime.read_text(encoding="utf-8") == "PRÉCIEUX\n" and marque_liee.is_symlink() and premier != "",
+             "lien piégé : la marque du hook liée n'est pas écrite, le rappel est donné", premier[:300])
+    note(not [f.name for f in outil.iterdir() if ".tmp-" in f.name],
+         "écriture sûre : aucun fichier temporaire laissé dans le dossier de la veille")
+
+    # Dossier de la veille remplacé par un lien (cas du plugin, qui écrit dans le projet) : contrôle en mémoire.
+    projet = Path(tmp) / "projet-piege"
+    ailleurs = Path(tmp) / "ailleurs"
+    (projet / "100-equipe").mkdir(parents=True)
+    ailleurs.mkdir()
+    ici_avant = v.ICI
+    try:
+        v.ICI = projet / "100-equipe" / "outil-veille-inbox"
+        if lier(v.ICI, ailleurs, dossier=True):
+            ecrit = v.ecrire_sur(v.ICI / "derniere-detection-x.md", "x")
+            note(not v.ecriture_sure(v.ICI / "derniere-detection-x.md") and not ecrit and not list(ailleurs.iterdir()),
+                 "lien piégé : rien n'est écrit dans un dossier de la veille qui est un lien")
+        note(not v.ecriture_sure(Path(tmp) / "hors-projet.md"), "écriture sûre : un chemin hors du projet est refusé")
+        v.ICI = outil
+        ok = v.ecrire_sur(outil / "derniere-detection-essai.md", "contenu\n")
+        note(ok and (outil / "derniere-detection-essai.md").read_text(encoding="utf-8") == "contenu\n",
+             "écriture sûre : un fichier ordinaire du dossier de la veille est bien écrit")
+        note(not v.ecriture_sure(outil), "écriture sûre : un dossier à la place du fichier est refusé")
+    finally:
+        v.ICI = ici_avant
+
     note(not list(Path(tmp).rglob("__pycache__")), "appels réels : aucun __pycache__ créé")
 
 print()
