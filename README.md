@@ -58,4 +58,10 @@ Vous (le **Chef de projet**) arbitrez les décisions ; les LLM exécutent, contr
 
 Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
 
+Les cas de test de l'outil de veille (`tests_veille.py`) sont rejoués automatiquement par GitHub Actions sous Python 3.9 à 3.13, à chaque poussée sur `main` et à chaque pull request (`.github/workflows/tests.yml`).
+
 Le modèle à copier dans un projet est le contenu du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) ; ce `README.md` décrit le dépôt et n'en fait pas partie.
+
+## Licence
+
+AgoraMesh-MD est distribué sous licence MIT : voir [`LICENSE`](LICENSE). Un projet créé à partir du modèle reste libre de choisir sa propre licence pour son code.
