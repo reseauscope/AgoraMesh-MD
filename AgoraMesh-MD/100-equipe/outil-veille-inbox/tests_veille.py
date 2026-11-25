@@ -8,6 +8,7 @@ Code de sortie 0 si tous les cas réussissent, 1 sinon.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -1175,6 +1176,69 @@ cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
     + F("10:00", "Fable (chef de projet)", "Opus", ident="p15", repond="#p1", statut="ANNULÉ"), "Opus",
     [TACHE_P1, "Opus : OBJET [#p15]"])
 v.orchestrateur_declare = _orch_reel
+
+# ---------------------------------------------------------------- Contrôle avant commit (APPROBATIONS.md A2), échec par défaut
+if shutil.which("git"):
+    with tempfile.TemporaryDirectory(prefix="agoramesh-commit-") as tmp:
+        racine = Path(tmp)
+        outil = racine / "100-equipe" / "outil-veille-inbox"
+        outil.mkdir(parents=True)
+        (racine / "Dev").mkdir()
+        (racine / "100-equipe" / "040-Revues").mkdir()
+        for nom in ("veille_inbox.py", "agents-ide.json"):
+            shutil.copyfile(ICI / nom, outil / nom)
+        inbox = outil.parent / "010-INBOX.md"
+        inbox.write_text("# INBOX\n\n---\n\n" + F("10:00", "Opus (orchestrateur)", "Tous", "FEU VERT DE COMMIT", ident="fv1",
+                                                  corps="Feu vert du chef de projet donné dans le chat pour le lot 1.")
+                         + F("10:05", "Opus (orchestrateur)", "Tous", "POINT", ident="sans1"), encoding="utf-8")
+        (racine / "Dev" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "base"], check=True)
+        base = subprocess.run(git + ["rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        (racine / "Dev" / "a.py").write_text("x = 2\n", encoding="utf-8")
+        diff = hashlib.sha256(subprocess.run(git + ["diff", base], capture_output=True).stdout).hexdigest()
+
+        def revue(verdict: str, empreinte: str = "") -> Path:
+            r = racine / "100-equipe" / "040-Revues" / "20261125-revue-lot1-par-Sol.md"
+            r.write_text(f"# Revue : lot 1 par Sol\n\n- **Date :** x\n- **Candidat relu :** commit de base `{base}` ; "
+                         f"empreinte unique de `git diff {base}` : `{empreinte or diff}`\n- **Statut :** rendue\n\n"
+                         f"## 5. Verdict\n{verdict}\n\n- **Revues NO-GO déjà rendues sur ce lot :** 0\n", encoding="utf-8")
+            return r
+
+        def controle(r: Path, *extra: str) -> tuple[int, str]:
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-commit", str(r), *extra],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            return p.returncode, p.stdout
+
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 0 and "prêt" in sortie and sortie.count(" : trouvée") == 4, "commit : quatre preuves trouvées, code 0", sortie[:600])
+        code, sortie = controle(revue("**GO.**"), "--feu-vert", "fv1")
+        note(code == 0, "commit : verdict en gras avec point, identifiant sans « # »", sortie[:400])
+        code, sortie = controle(revue("GO"))
+        note(code == 1 and "PAS PRÊT" in sortie and "feu vert : manquante" in sortie, "commit : sans --feu-vert, la preuve manque", sortie[:400])
+        code, sortie = controle(revue("GO"), "--feu-vert", "#sans1")
+        note(code == 1 and "ne consigne aucun feu vert" in sortie, "commit : entrée sans feu vert refusée")
+        code, sortie = controle(revue("GO"), "--feu-vert", "#inconnu")
+        note(code == 1 and "introuvable" in sortie, "commit : entrée de feu vert introuvable")
+        code, sortie = controle(revue("GO après corrections"), "--feu-vert", "#fv1")
+        note(code == 1 and "contre-vérification" in sortie, "commit : GO après corrections ne suffit pas sans contre-vérification")
+        for verdict in ("NO-GO", "Arbitrage requis", "GO | GO après corrections | NO-GO | Arbitrage requis"):
+            code, sortie = controle(revue(verdict), "--feu-vert", "#fv1")
+            note(code == 1 and "revue : manquante" in sortie, f"commit : verdict « {verdict[:20]} » refusé")
+        code, sortie = controle(revue("GO", "0" * 64), "--feu-vert", "#fv1")
+        note(code == 1 and "a changé depuis la revue" in sortie, "commit : candidat modifié après la revue, empreinte différente")
+        code, sortie = controle(racine / "absente.md", "--feu-vert", "#fv1")
+        note(code == 1 and "revue illisible" in sortie and "candidat : manquante" in sortie, "commit : revue absente, tout reste manquant")
+        r = revue("GO")
+        (outil.parent / "note.md").write_text("cle = sk-ant-api03-" + "A1b2C3d4E5f6G7h8" * 4 + "\n", encoding="utf-8")
+        code, sortie = controle(r, "--feu-vert", "#fv1")
+        note(code == 1 and "secrets : manquante" in sortie, "commit : secret probable dans 100-equipe/, preuve manquante", sortie[:400])
+        note(not (racine / ".git" / "COMMIT_EDITMSG").read_text(encoding="utf-8").strip() != "base",
+             "commit : le contrôle n'a rien commité")
+else:
+    print("NON CONTRÔLÉ : git absent, --controle-commit non rejoué")
 
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
 for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "Bash", "PowerShell")),

@@ -31,6 +31,12 @@ Usage :
   python veille_inbox.py --agent Codex --etat     état de la veille en JSON : « ok », « alerte » (avec les motifs)
                                                    ou « panne » (la veille n'a pas pu s'établir) ; pointeur
                                                    inchangé ; code 0 ok, 1 alerte, 2 panne
+  python veille_inbox.py --controle-commit 100-equipe/040-Revues/<revue>.md --feu-vert "#<id>"
+                                                   avant un commit (orchestrateur) : les quatre preuves
+                                                   d'APPROBATIONS.md A2 (revue au verdict GO, empreinte du
+                                                   candidat recalculée, secrets, feu vert consigné), chacune
+                                                   « manquante » par défaut ; code 0 si toutes trouvées.
+                                                   Lecture seule, ne commite rien.
 
 Déclenchement automatique à la lecture de 010-INBOX.md ou de AGENTS.md :
 veille_hook.py (hooks Claude Code et Codex), règle .agents/rules/veille-inbox.md
@@ -167,6 +173,7 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unicodedata
@@ -1310,6 +1317,111 @@ def controle_secrets(racine: Path) -> list[str]:
     return sortie
 
 
+VERDICT_TITRE = re.compile(r"^##\s*5\.\s*Verdict\s*$", re.I)
+SHA256 = re.compile(r"\b[0-9a-f]{64}\b", re.I)
+
+
+def _verdict(texte: str) -> str:
+    """Première ligne non vide sous « ## 5. Verdict » du gabarit de revue, sans gras ni ponctuation finale."""
+    lignes = texte.replace("\r\n", "\n").split("\n")
+    for i, l in enumerate(lignes):
+        if VERDICT_TITRE.match(l.strip()):
+            for suite in lignes[i + 1:]:
+                if suite.strip().startswith("#"):
+                    return ""
+                if suite.strip():
+                    return suite.strip().strip("*_ ").rstrip(". ")
+    return ""
+
+
+def _candidat(texte: str) -> str:
+    """Texte de la ligne « Candidat relu » de l'en-tête de la revue (jusqu'au champ suivant)."""
+    m = re.search(r"\*\*Candidat relu\s*:\*\*(.*?)(?=\n- \*\*|\n\n|\Z)", texte.replace("\r\n", "\n"), re.S)
+    return m.group(1) if m else ""
+
+
+def _git(racine: Path, *args: str) -> bytes:
+    p = subprocess.run(["git", "-C", str(racine), *args], capture_output=True, timeout=60)
+    if p.returncode != 0:
+        raise RuntimeError(p.stderr.decode("utf-8", errors="replace").strip()[:200] or f"git {args[0]} en échec")
+    return p.stdout
+
+
+def controle_commit(revue: Path, feu_vert: str, racine: Path) -> tuple[list[str], bool]:
+    """Les quatre preuves d'APPROBATIONS.md A2 avant un commit, chacune « manquante » par défaut.
+    Lecture seule : aucune écriture, aucun commit. Renvoie (lignes du rapport, tout trouvé)."""
+    preuves = {"revue": "manquante", "candidat": "manquante", "secrets": "manquante", "feu vert": "manquante"}
+    texte = ""
+    try:
+        texte = revue.read_bytes().decode("utf-8", errors="replace")
+    except OSError as exc:
+        preuves["revue"] = f"manquante : revue illisible ({type(exc).__name__})"
+    if texte:
+        verdict = _verdict(texte)
+        if _norme(verdict) == "go":
+            preuves["revue"] = f"trouvée : {revue.name}, verdict GO"
+        elif not verdict or "|" in verdict:
+            preuves["revue"] = "manquante : verdict non rendu au § 5 de la revue"
+        elif _norme(verdict).startswith("go apres corrections") or _norme(verdict).startswith("go après corrections"):
+            preuves["revue"] = ("manquante : GO après corrections ; donner la revue de contre-vérification "
+                                "qui constate la levée des réserves au verdict GO")
+        else:
+            preuves["revue"] = f"manquante : verdict « {citer(verdict, 60)} », pas un GO"
+        candidat = _candidat(texte)
+        base = re.search(r"commit de base\s*`([0-9a-f]{7,40})`", candidat, re.I)
+        empreintes = {h.lower() for h in SHA256.findall(candidat)}
+        if not base or not empreintes:
+            preuves["candidat"] = "manquante : « Candidat relu » sans commit de base ni empreinte SHA-256"
+        else:
+            try:
+                diff = hashlib.sha256(_git(racine, "diff", base.group(1))).hexdigest()
+                if diff in empreintes:
+                    preuves["candidat"] = f"trouvée : empreinte de git diff {base.group(1)} égale au candidat relu"
+                else:
+                    paires = re.findall(r"`([^`\s]+)`\s*[:=]?\s*`?([0-9a-f]{64})`?", candidat, re.I)
+                    ecarts = []
+                    for chemin, attendu in paires:
+                        f = racine / chemin
+                        obtenu = hashlib.sha256(f.read_bytes()).hexdigest() if f.is_file() else "absent"
+                        if obtenu != attendu.lower():
+                            ecarts.append(chemin)
+                    if paires and not ecarts:
+                        preuves["candidat"] = f"trouvée : {len(paires)} fichier(s) à l'empreinte du candidat relu"
+                    elif ecarts:
+                        preuves["candidat"] = ("manquante : fichier(s) changé(s) depuis la revue, non couverts par le GO : "
+                                               + ", ".join(ecarts[:5]))
+                    else:
+                        preuves["candidat"] = f"manquante : git diff {base.group(1)} a changé depuis la revue"
+            except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                preuves["candidat"] = f"manquante : empreinte non recalculée ({citer(str(exc), 120)})"
+    secrets = controle_secrets(racine)
+    preuves["secrets"] = ("trouvée : --controle-secrets sans secret probable" if not secrets
+                          else f"manquante : {len(secrets)} secret(s) probable(s) (--controle-secrets)")
+    if not feu_vert:
+        preuves["feu vert"] = "manquante : identifiant de l'entrée qui consigne le feu vert non fourni (--feu-vert)"
+    else:
+        ident = feu_vert.lstrip("#").lower()
+        try:
+            inbox = INBOX.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            inbox = ""
+        liste = entrees(inbox)
+        rangs = [k for k, e in enumerate(liste) if e["id"] == ident]
+        if not rangs:
+            preuves["feu vert"] = f"manquante : entrée #{ident} introuvable dans l'INBOX"
+        elif not feux_verts_cites(inbox, liste, rangs[-1:]):
+            preuves["feu vert"] = f"manquante : l'entrée #{ident} ne consigne aucun feu vert"
+        else:
+            preuves["feu vert"] = (f"trouvée : entrée #{ident} ; vérifier vous-même les quatre conditions "
+                                   "(AGENTS.md § 6), que ce contrôle ne juge pas")
+    tout = all(v.startswith("trouvée") for v in preuves.values())
+    lignes = [f"# Contrôle avant commit (APPROBATIONS.md A2) : {'prêt' if tout else 'PAS PRÊT'}", ""]
+    lignes += [f"- {nom} : {etat}" for nom, etat in preuves.items()]
+    lignes += ["", "Chaque preuve part de « manquante » et ne devient « trouvée » qu'après lecture. "
+               "Ce contrôle ne vaut pas feu vert et ne commite rien."]
+    return lignes, tout
+
+
 DATE_TITRE = re.compile(r"^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})(?: ([+-])(\d{2}):?(\d{2}))?")
 AVANCE_TOLEREE = timedelta(minutes=10)
 RECUL_TOLERE = timedelta(hours=1)
@@ -1744,6 +1856,9 @@ def main() -> int:
                          "décisions), sans avancer le pointeur ; code 1 s'il n'apparaît nulle part")
     ap.add_argument("--session", action="append", default=[], metavar="FICHIER",
                     help="avec --trace : session d'IDE (Codex ou Claude Code) où chercher aussi l'identifiant ; répétable")
+    ap.add_argument("--controle-commit", metavar="REVUE", default="",
+                    help="avant un commit : les quatre preuves d'APPROBATIONS.md A2, manquantes par défaut ; code 0 si toutes trouvées")
+    ap.add_argument("--feu-vert", metavar="#ID", default="", help="avec --controle-commit : entrée INBOX qui consigne le feu vert")
     ap.add_argument("--controle-secrets", action="store_true",
                     help="chercher les secrets probables dans 100-equipe/ (sauf 100-Confidentiel/) et Log_Works.md, "
                          "valeurs masquées ; code 1 s'il y en a, à joindre à la demande de feu vert de commit")
@@ -1772,6 +1887,13 @@ def main() -> int:
             return 2
         print(relance(texte, tuple(equipe_declaree()), seuil_heures=relance_heures()), end="")
         return 0
+    if args.controle_commit:
+        revue = Path(args.controle_commit)
+        if not revue.is_absolute() and not revue.exists():
+            revue = ICI.parent.parent / revue
+        lignes, tout = controle_commit(revue, args.feu_vert, ICI.parent.parent)
+        print("\n".join(lignes))
+        return 0 if tout else 1
     if args.controle_secrets:
         trouves = controle_secrets(ICI.parent.parent)
         if not trouves:
