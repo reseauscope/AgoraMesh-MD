@@ -304,6 +304,27 @@ class Plugin(unittest.TestCase):
         self.assertNotIn("PIEGE", sortie)
         self.assertFalse((outil / "PIEGE").exists())
 
+    @unittest.skipIf(os.name == "nt", "liens symboliques : droits particuliers sous Windows")
+    def test_liens_symboliques_jamais_suivis(self):
+        """Correctif du modèle (écriture sûre) actif à travers le plugin : un fichier de la veille
+        remplacé par un lien vers l'extérieur du projet n'est pas écrasé."""
+        p = self.projet("p")
+        outil = p / "100-equipe" / "outil-veille-inbox"
+        self.lancer(self.plugin_cmd("SessionStart"), p, {"cwd": str(p)})
+        dehors = self.tmp / "dehors.txt"
+        dehors.write_text("intact", encoding="utf-8")
+        crees = [f for f in outil.iterdir() if f.name.startswith((".inbox-lastread", "derniere-detection", ".dernier"))]
+        self.assertTrue(crees)
+        for f in crees:
+            f.unlink()
+            f.symlink_to(dehors)
+        with open(p / "100-equipe" / "010-INBOX.md", "a", encoding="utf-8", newline="\n") as f:
+            f.write(ENTREE.replace("#261125-1000-opus", "#261125-1001-opus"))
+        for evenement in ("SessionStart", "UserPromptSubmit"):
+            self.lancer(self.plugin_cmd(evenement), p, {"cwd": str(p), "prompt": "x"})
+        self.assertEqual(dehors.read_text(encoding="utf-8"), "intact")
+        self.assertEqual(empreinte(self.plugin), self.empreinte_plugin)
+
     def test_entree_illisible_sans_blocage(self):
         p = self.projet("p")
         env_cmd = self.plugin_cmd("SessionStart")
