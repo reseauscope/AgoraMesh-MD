@@ -61,9 +61,12 @@ def deja_rappele(agent: str, texte: str) -> bool:
     cle = hashlib.sha256(fond.encode("utf-8")).hexdigest()
     marque = ICI / f".dernier-rappel-{v.nom_fichier(agent)}"
     try:
+        # Marque remplacée par un lien dans le dépôt : ni lue ni écrite, le rappel est redonné.
+        if not v.ecriture_sure(marque):
+            return False
         if marque.exists() and marque.read_text(encoding="utf-8").strip() == cle:
             return True
-        marque.write_text(cle, encoding="utf-8")
+        v.ecrire_sur(marque, cle)
     except OSError:
         pass
     return False
