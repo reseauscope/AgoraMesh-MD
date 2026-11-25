@@ -24,6 +24,8 @@ Historique complet : `CHANGELOG.md`.
 - `VERSION` : numéro de la version du modèle dont part le projet (la version du projet lui-même est dans `ETAT-DU-PROJET.md`).
 - `CHANGELOG.md` : historique des versions du modèle.
 - `AGENTS.md` : source de vérité unique (rôles, droits, méthode, INBOX, points à trancher, interdictions).
+- `REVIEW.md` : consignes de revue de l'auditeur, classes de constats Important, Mineur et Préexistant.
+- `APPROBATIONS.md` : politique d'approbation, qui approuve quoi et la preuve écrite à retrouver ; aucun service payant sans décision du chef de projet.
 - `ETAT-DU-PROJET.md` : état courant (version, code, équipe, chantiers, attente du chef de projet).
 - `Log_Works.md` : registre des changements.
 - `100-equipe/000-CHARTE-EQUIPE.md` : fonctionnement de l'équipe, cycle d'un chantier, émargement.
@@ -54,7 +56,7 @@ Historique complet : `CHANGELOG.md`.
    ```
    Une fois les champs remplis, la commande ne doit plus afficher que des `{{A_RENSEIGNER}}`, qui se complètent pendant la phase B.
 5. Retirer les sections marquées *(optionnel)* qui ne concernent pas le projet (consultant, reprise de code, plusieurs postes). Sans agent ponctuel prévu au démarrage : retirer leurs lignes, ou écrire « aucun pour l'instant ».
-6. Renseigner `100-equipe/outil-veille-inbox/agents-ide.json` : l'agent par défaut de chaque IDE, et la liste `equipe` de tous les membres (à compléter à l'arrivée d'un agent ponctuel). Si plusieurs agents partagent un IDE, suivre « Plusieurs agents dans le même IDE » ci-dessous. Dans Codex, approuver les hooks du projet (`/hooks` en ligne de commande, « Review hooks » dans l'application), ou ceux du plugin `agoramesh` s'il remplace `.codex/` (« Prérequis »). Dans Antigravity, vérifier que la règle `veille-inbox` est active et autoriser l'exécution automatique de la commande de veille.
+6. Renseigner `100-equipe/outil-veille-inbox/agents-ide.json` : l'agent par défaut de chaque IDE, la clé `orchestrateur` (le nom de l'orchestrateur, le même que `{{ORCHESTRATEUR}}` partout ; sans elle, `ANNULÉ`, `SUSPENDU` et `REPRIS` restent sans effet), et la liste `equipe` de tous les membres (à compléter à l'arrivée d'un agent ponctuel). Si plusieurs agents partagent un IDE, suivre « Plusieurs agents dans le même IDE » ci-dessous. Dans Codex, approuver les hooks du projet (`/hooks` en ligne de commande, « Review hooks » dans l'application), ou ceux du plugin `agoramesh` s'il remplace `.codex/` (« Prérequis »). Dans Antigravity, vérifier que la règle `veille-inbox` est active et autoriser l'exécution automatique de la commande de veille.
 
 ### Phase B : avec les agents
 

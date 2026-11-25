@@ -15,6 +15,7 @@
 - Fixer une échéance à un autre agent.
 - Écrire une date ou une heure sans lecture de l'horloge.
 - Diffuser des données sensibles hors du projet.
+- Utiliser un service payant (abonnement, API ou jetons facturés) sans validation explicite du chef de projet, écrite dans `090-Decisions/` (`APPROBATIONS.md`, A1).
 - Écrire hors du dossier du projet.
 - Pour le consultant : modifier le code *(règle à conserver ou retirer)*.
 - Pour le développeur : commiter, relire ou valider son propre code.
@@ -111,7 +112,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 ## 6. Méthode de travail
 
 - **Fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer.
-- **Revue.** Un constat nomme un déclencheur réel et une conséquence observable ; seul un constat bloquant `[vérifié]` fonde un NO-GO. La revue porte sur un candidat exact (son empreinte) et rend une ligne par critère d'acceptation du handoff : un critère non rejoué interdit le GO (« arbitrage requis »). Le résultat attendu est fixé dans le handoff avant l'exécution. Détail : skill `revue-croisee` (règle d'AGENTS.md § 4 et § 6), `040-Revues/_GABARIT-revue.md`.
+- **Revue.** Un constat nomme un déclencheur réel et une conséquence observable ; seul un constat bloquant `[vérifié]` fonde un NO-GO. La revue porte sur un candidat exact (son empreinte) et rend une ligne par critère d'acceptation du handoff : un critère non rejoué interdit le GO (« arbitrage requis »). Le résultat attendu est fixé dans le handoff avant l'exécution. Détail : skill `revue-croisee` (règle d'AGENTS.md § 4 et § 6), `040-Revues/_GABARIT-revue.md` ; consignes et classes de constats (Important, Mineur, Préexistant) : `REVIEW.md`. Qui approuve quoi, et la preuve à retrouver : `APPROBATIONS.md`.
 - **Cycle d'un chantier.** Besoin (chef de projet) → lots (superviseur-planificateur) → handoff (orchestrateur) → exécution (développeur) → revue croisée (auditeur) → relecture finale si l'interface est touchée (consultant) → feu vert du chef de projet → commit et clôture (orchestrateur) → `ETAT-DU-PROJET.md` (superviseur-planificateur). Détail : charte § 5.
 - **Découpage en lots.** Un chantier important se découpe en lots courts (`L0`, `L1`…), chacun relu séparément. `L0` constate l'état de référence avant toute modification.
 - *(optionnel)* **Reprise de code existant.** Avant de modifier un comportement existant, constater et consigner le comportement actuel. Une régression sur une fonction existante est un constat bloquant.
