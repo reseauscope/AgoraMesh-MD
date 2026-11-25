@@ -103,6 +103,37 @@ class RenvoisVersLesRegles(unittest.TestCase):
                 self.assertIn("règle d'AGENTS.md § ", texte(chemin))
 
 
+class RaisonsDesInterdictions(unittest.TestCase):
+    """Chaque interdiction absolue a sa raison dans la charte § 9.5 (repris d'anthropics/claude-constitution :
+    une règle expliquée s'applique mieux hors des cas prévus)."""
+
+    def test_une_raison_par_interdiction(self):
+        # le § 12, en tête, jusqu'à l'encadré du déclencheur de veille (les lignes « Créé », « Équipe »… suivent)
+        tete = texte(AGENTS).split("\n## ", 2)[1].split("\n> ", 1)[0]
+        interdictions = re.findall(r"^- (.+)$", tete, flags=re.M)
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        section = charte.split("\n### 9.5 ", 1)
+        self.assertEqual(len(section), 2, "charte § 9.5 absente")
+        section = section[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
+        lignes = [l for l in re.findall(r"^\| (.+?) \| .+ \|$", section, flags=re.M)
+                  if l not in ("Interdiction",) and not l.startswith("---")]
+        self.assertEqual(
+            len(lignes), len(interdictions),
+            f"{len(interdictions)} interdictions au § 12, {len(lignes)} raisons dans la charte § 9.5 : "
+            "ajouter ou retirer la ligne correspondante, dans le même ordre.")
+        # Même ordre : le premier mot de chaque ligne (verbe, ou rôle) se retrouve dans l'interdiction de même
+        # rang. Contrôle grossier : deux interdictions qui commencent par le même mot peuvent s'échanger.
+        for rang, (ligne, interdiction) in enumerate(zip(lignes, interdictions), 1):
+            mot = re.match(r"[\w-]+", ligne).group(0).lower()
+            with self.subTest(rang=rang, raison=ligne):
+                self.assertIn(mot, interdiction.lower(),
+                              f"la raison n° {rang} ne suit pas l'interdiction de même rang : {interdiction}")
+
+    def test_renvoi_depuis_le_paragraphe_12(self):
+        tete = texte(AGENTS).split("\n## ", 2)[1]
+        self.assertIn("charte § 9.5", tete)
+
+
 class RevueEtApprobations(unittest.TestCase):
     """REVIEW.md, APPROBATIONS.md, interdiction des services payants et clé « orchestrateur »."""
 

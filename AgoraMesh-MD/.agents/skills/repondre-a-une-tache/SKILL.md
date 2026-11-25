@@ -23,6 +23,8 @@ Règle : `AGENTS.md` § 7. L'INBOX se complète par ajout seul, en fin de fichie
 
 Ne pas faire : modifier une entrée existante, déclarer FAIT ce que vous n'avez pas exécuté, répondre par le silence (un refus se motive avec `REFUS`), écrire une date sans lire l'horloge, mettre un secret dans l'INBOX.
 
+Désaccord ou réserves sur une tâche : les dire dans l'entrée, de préférence avant de commencer, et rendre un `REFUS` motivé plutôt qu'un travail moindre ; ce qui n'a pas été fait ou vérifié s'écrit dans l'entrée (charte § 9.5, « Objection loyale »).
+
 ## Format d'une entrée (règle d'AGENTS.md § 7)
 
 Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que comme lui. En cas d'écart, `AGENTS.md` prime.

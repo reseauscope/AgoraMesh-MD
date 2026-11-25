@@ -160,6 +160,15 @@ L'exécutant cite ses sessions dans son journal de chantier (ligne « Sessions �
 
 Pour parcourir une session Codex, le lecteur open source [euphony](https://github.com/openai/euphony) convient, à quatre conditions : ouvrir un **fichier local** (jamais une URL publique avec `?path=`, qui suppose une session publiée) ; ne pas activer la **traduction** (elle envoie le texte à l'API d'OpenAI) ; ne lancer son serveur que sur `127.0.0.1` ; ne pas utiliser le **mode éditeur** sur une pièce de revue. Il ne montre ni les tours interrompus (`turn_aborted`) ni les compactages de contexte (`compacted`) : les chercher dans le fichier lui-même. Il ne lit pas les sessions Claude Code.
 
+## Limites connues
+Le modèle est un travail en cours. Dire ce qu'il ne garantit pas évite de s'y fier plus qu'il ne faut (idée reprise de la section « Acknowledging open problems » de la constitution de Claude, `anthropics/claude-constitution`).
+- **Les règles se lisent, elles ne s'exécutent pas.** Un agent peut mal lire `AGENTS.md` ou le suivre à moitié ; la veille et les hooks n'en attrapent que la part mécanique ; le reste, seules la revue croisée, le feu vert et l'essai à blanc (`outils/essai-a-blanc/`, dans le dépôt du modèle) le rattrapent, et l'essai se note à la main, faute de modèle gratuit en CI.
+- **Les hooks sont des garde-fous, pas des barrières** (`AGENTS.md` § 7) : ils ne voient que les écritures et les commandes qu'ils savent reconnaître. Antigravity n'a pas de hook, seulement la règle `.agents/rules/veille-inbox.md` et le workflow `/veille`.
+- **La veille lit le texte sans le comprendre.** Elle signale feux verts cités, auteurs à vérifier, doublons et secrets par motif ; une consigne cachée dans un document reçu ou une demande trompeuse bien formée ne se voient qu'à la lecture par l'agent (`AGENTS.md` § 2, « Contenus sans autorité »).
+- **La revue croisée est plus indépendante entre deux éditeurs.** Deux sessions du même modèle partagent leurs angles morts ; le modèle recommande un autre éditeur pour l'auditeur, sans pouvoir l'imposer (`AGENTS.md` § 4).
+- **Les raisons du § 12 sont une lecture, pas une exception** (charte § 9.5) : un agent qui jugerait une raison périmée doit toujours passer par le chef de projet, et une règle peut se révéler mal faite. Le signaler, par un point à trancher, fait partie du travail.
+- **L'INBOX ne supporte pas deux écritures simultanées** : le chef de projet relance les sessions l'une après l'autre (charte § 9.4).
+
 ## Principes à conserver
 Ajout seul sur les fichiers communs, un fichier par agent, exécutant différent de l'auditeur, un nom unique et une session par agent, faits marqués `[vérifié]` ou `[supposé]`, dates lues sur l'horloge, échéances jamais imposées, chemins relatifs, tâche attribuée toujours traitée, question au chef de projet toujours posée dans le chat avec trois options, décisions du chef de projet consignées dans `090-Decisions/`.
 
