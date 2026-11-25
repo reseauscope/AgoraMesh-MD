@@ -72,3 +72,34 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_hors_reseau.py
+
+  # Le validateur de Claude Code, comme dans le job « validate » d'anthropics/claude-plugins-official :
+  # commande locale, sans compte, sans secret, sans appel à un modèle (aucun jeton consommé).
+  # Version figée : une montée de version est une PR relue, comme pour les actions épinglées.
+  plugin-claude:
+    name: Validateur de Claude Code (plugin et catalogue)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CLAUDE_CODE_VERSION: "2.1.332"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Le binaire natif est une dépendance facultative dont le téléchargement bloque parfois :
+      # trois essais, chacun vérifié par « claude --version ».
+      - name: Installer Claude Code ${{ env.CLAUDE_CODE_VERSION }}
+        run: |
+          for essai in 1 2 3; do
+            timeout -k 10 300 npm install -g --include=optional "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" || true
+            if claude --version; then exit 0; fi
+            npm uninstall -g @anthropic-ai/claude-code || true
+            npm cache clean --force || true
+            sleep $((essai * 10))
+          done
+          echo "::error::Claude Code ne s'est pas installé en trois essais."
+          exit 1
+      - name: Plugin agoramesh (--strict)
+        run: claude plugin validate --strict plugins/agoramesh
+      - name: Catalogue agoramesh-md (--strict)
+        run: claude plugin validate --strict .claude-plugin/marketplace.json
