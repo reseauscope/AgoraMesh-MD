@@ -21,6 +21,12 @@
 - **Interdit dans ce chantier :**
 - **Nombre de fichiers touchés (estimé) :**
 
+**Portée d'autonomie** (repris du *scope of autonomy* du Model Spec d'OpenAI). Hors de cette portée, l'exécutant s'arrête et demande (`AGENTS.md` § 7 bis), même si l'action semble utile.
+- **Régime maximal :** L | C *(D jamais sans décision du chef de projet, `AGENTS.md` § 6)*
+- **Fin du lot :** <étape ou condition au-delà de laquelle l'exécutant s'arrête ; une date seulement si le chef de projet l'a posée>
+- **Coût autorisé :** aucun appel facturé, aucune clé d'API *(règle permanente)*
+- **Outils et réseau permis :** <liste, ex. terminal local, pas de navigateur, pas d'installation de paquet>
+
 ## 3. Contraintes applicables
 L'exécutant ne modifie pas ce handoff. Il vérifie chaque point lui-même, puis le confirme dans sa propre entrée INBOX de livraison : « Contraintes du handoff : toutes vérifiées », ou la liste de celles qui ne le sont pas.
 
@@ -31,6 +37,7 @@ L'exécutant ne modifie pas ce handoff. Il vérifie chaque point lui-même, puis
 - Seuil de modification automatique respecté (voir `AGENTS.md` § 6)
 - Le consultant n'a pas modifié de code *(si applicable)*
 - Horodatages lus sur l'horloge
+- Portée d'autonomie respectée (§ 2), sans contournement : rien de ce qui est exclu n'a été confié à un sous-agent ou à un agent ponctuel, programmé pour plus tard ou obtenu en réécrivant une consigne
 
 ## 4. Données et sources
 <Fichiers, dictionnaires, décisions à utiliser, avec chemins relatifs.>
