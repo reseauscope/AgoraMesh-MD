@@ -178,6 +178,7 @@ INBOX = ICI.parent / "010-INBOX.md"
 A_TRANCHER = ICI.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
 AGENTS_IDE = ICI / "agents-ide.json"
 VERSION = ICI.parent.parent / "VERSION"  # version du modèle AgoraMesh-MD dont part le projet
+AGENTS = ICI.parent.parent / "AGENTS.md"
 
 
 def _est_lien(chemin: Path) -> bool:
@@ -274,6 +275,15 @@ ENTRE_DEUX = "située entre deux entrées qui laissent un bloc de code ou un com
 
 def empreinte(octets: bytes) -> str:
     return hashlib.sha256(octets).hexdigest()
+
+
+def modele_non_renseigne() -> bool:
+    """Vrai si AGENTS.md porte encore le champ {{NOM_PROJET}} : le modèle n'a pas été installé (LISEZ-MOI.md).
+    Repris du premier lancement d'anthropics/oncall-kit : on le dit, on ne lance rien."""
+    try:
+        return "{{NOM_PROJET}}" in AGENTS.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return False
 
 
 def version_modele() -> str:
@@ -1538,6 +1548,10 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
     horodatage = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %z")
     lignes = [f"# Veille INBOX{' : ' + agent if agent else ''}", "", f"- Relevé : {horodatage}",
               f"- Modèle : AgoraMesh-MD {version_modele()}"]
+    if modele_non_renseigne():
+        lignes += ["", "**Modèle non renseigné** : `AGENTS.md` porte encore `{{NOM_PROJET}}`. Proposez au chef de "
+                       "projet l'installation de `LISEZ-MOI.md` (champs, équipe, `agents-ide.json`) ; ne lancez rien "
+                       "sans son accord, et ne renseignez aucun champ à sa place (AGENTS.md § 12)."]
     if agent and nom_reserve(agent):
         lignes += ["", f"**ALERTE : « {agent} » est un nom réservé (cc, Tous, équipe, all et leurs variantes).** Un agent qui "
                        "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]

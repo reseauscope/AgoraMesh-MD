@@ -105,6 +105,23 @@ class ProjetFictif(unittest.TestCase):
         self.assertIn("**Chef de projet (arbitre) :** Camille", agents)
         self.assertNotIn("{{ORCHESTRATEUR}}", agents)
 
+    def test_modele_renseigne_sans_avis(self):
+        self.assertNotIn("Modèle non renseigné", self.rapport.stdout)
+
+    def test_modele_brut_signale_par_la_veille_et_le_plugin(self):
+        # Premier lancement (repris d'anthropics/oncall-kit) : un modèle encore à {{NOM_PROJET}} est signalé.
+        with tempfile.TemporaryDirectory() as tmp:
+            brut = Path(tmp) / "brut"
+            shutil.copytree(MODELE, brut, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+            r = veille(brut, "--agent", "Orion", "--sans-maj")
+            self.assertIn("**Modèle non renseigné**", r.stdout, r.stderr)
+            env = dict(os.environ, PYTHONUTF8="1", CLAUDE_PROJECT_DIR=str(brut))
+            env.pop("AGENT_NOM", None)
+            p = subprocess.run([sys.executable, "-B", str(RACINE / "plugins" / "agoramesh" / "scripts" / "lancer_veille.py"),
+                                "--evenement", "demarrage"], cwd=brut, env=env, input="", capture_output=True,
+                               text=True, encoding="utf-8", timeout=60)
+            self.assertIn("**Modèle non renseigné**", p.stdout, p.stderr)
+
     def test_aucun_secret(self):
         r = veille(self.projet, "--controle-secrets")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

@@ -887,6 +887,8 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
         code, sortie = crochet(evenement)
         note(code == 0 and sortie.startswith("VEILLE INBOX EN PANNE (") and "lisez 100-equipe/010-INBOX.md" in sortie,
              f"panne : INBOX illisible, avis visible à l'événement {evenement}, code 0", sortie[:300])
+        note("[DÉGRADÉ : veille en panne]" in sortie and "régime L" in sortie,
+             f"panne : mode dégradé déclaré à l'événement {evenement} (préfixe, régime L seul)", sortie[-300:])
     code, sortie = crochet("lecture", {"tool_name": "Read", "tool_input": {"file_path": str(inbox)}})
     note(code == 0 and "VEILLE INBOX EN PANNE" in json.loads(sortie)["hookSpecificOutput"]["additionalContext"],
          "panne : après lecture de l'INBOX, avis dans additionalContext", sortie[:300])
