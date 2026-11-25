@@ -2,7 +2,7 @@
 
   python -B outils/tests_verifier_handoff.py
 
-Vérifie : le gabarit de handoff est refusé tel quel ; un handoff rempli à partir du
+Vérifie (avec les constats de la revue croisée) : le gabarit de handoff est refusé tel quel ; un handoff rempli à partir du
 gabarit est accepté ; chaque champ obligatoire manquant est signalé ; exécutant et
 auditeur identiques, régime D, coût non nul sans décision, critère sans résultat
 attendu ou numéroté deux fois sont refusés ; le script n'écrit rien ; et les textes
@@ -128,6 +128,50 @@ class Criteres(unittest.TestCase):
     def test_critere_hors_section_5_ignore(self):
         texte = handoff_rempli().replace("## 6. Revue croisée à prévoir", "## 6. Revue croisée à prévoir\n| C9 | x | <à remplir> | |")
         self.assertEqual(problemes(texte), [])
+
+
+class RetoursDeLaRevueCroisee(unittest.TestCase):
+    LIGNE = "| C1 | Les tests passent | `python -B Dev/tests.py` | `OK`, code 0 |"
+
+    def remplacer(self, avant, apres):
+        base = handoff_rempli()
+        self.assertIn(avant, base)
+        return problemes(base.replace(avant, apres))
+
+    def test_barre_echappee_et_redirection_acceptees(self):
+        self.assertEqual(self.remplacer(self.LIGNE, "| C1 | Deux motifs | `grep -c 'a\\|b' x` | `2` |"), [])
+        self.assertEqual(self.remplacer(self.LIGNE, "| C1 | Sortie | `python x.py < in.txt > out.txt` | `out.txt` égal à `attendu.txt` |"), [])
+
+    def test_auditeur_exectuant_sous_d_autres_formes(self):
+        for auditeur in ("`Opus`", "Opus, dans une autre session", "Opus — auditeur", "**opus**"):
+            with self.subTest(auditeur=auditeur):
+                trouves = self.remplacer("- **Auditeur :** Sol", f"- **Auditeur :** {auditeur}")
+                self.assertTrue(any("indépendance" in p for p in trouves))
+
+    def test_choix_du_gabarit_non_fait(self):
+        trouves = self.remplacer("- **Régime maximal :** C *(", "- **Régime maximal :** L | C *(")
+        self.assertTrue(any("Régime maximal" in p for p in trouves))
+
+    def test_nom_compare_en_entier(self):
+        self.assertEqual(self.remplacer("- **Auditeur :** Sol", "- **Auditeur :** Opus Nord"), [])
+
+    def test_cout_deguise_refuse_neant_accepte(self):
+        avant = "- **Coût autorisé :** aucun appel facturé, aucune clé d'API *(règle permanente)*"
+        self.assertTrue(any("090-Decisions/" in p for p in self.remplacer(avant, "- **Coût autorisé :** aucune limite, 50 € d'API")))
+        self.assertEqual(self.remplacer(avant, "- **Coût autorisé :** néant"), [])
+
+    def test_regime_sous_d_autres_formes(self):
+        for regime in ("« C »", "C, jamais D", "c", "**C**", "L (lecture)"):
+            with self.subTest(regime=regime):
+                self.assertEqual(self.remplacer("- **Régime maximal :** C *(", f"- **Régime maximal :** {regime} *("), [])
+
+    def test_sous_liste_et_deux_points_hors_du_gras(self):
+        self.assertEqual(self.remplacer("- **À modifier :** Dev/veille.py", "- **À modifier :**\n  - Dev/veille.py"), [])
+        self.assertEqual(self.remplacer("- **Auditeur :** Sol", "- **Auditeur** : Sol"), [])
+
+    def test_tiret_seul_est_vide(self):
+        trouves = self.remplacer(self.LIGNE, "| C1 | Les tests passent | `python -B Dev/tests.py` | — |")
+        self.assertTrue(any("résultat attendu manque" in p for p in trouves))
 
 
 class LigneDeCommande(unittest.TestCase):

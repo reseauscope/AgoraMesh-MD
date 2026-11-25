@@ -78,7 +78,7 @@ Règles :
 
 ### 3.2 Ajouter un agent, ou en retirer un
 
-Grille reprise d'anthropics/single-agent-loop-kit, qui décide s'il faut replier un sous-agent dans l'agent principal, le fusionner avec un autre ou le garder. Elle sert au chef de projet avant tout changement de composition (§ 3, charte § 9.1). Chaque agent de plus coûte une session à relancer, un passage de relais par l'INBOX et un résumé qui perd du détail.
+Grille reprise d'anthropics/single-agent-loop-kit, qui décide s'il faut replier un sous-agent dans l'agent principal, le fusionner avec un autre ou le garder. Elle sert au chef de projet avant tout changement de composition (§ 3 et § 9.1). Chaque agent de plus coûte une session à relancer, un passage de relais par l'INBOX et un résumé qui perd du détail.
 
 **Un agent séparé se justifie par l'une de ces trois raisons, à écrire dans la décision avec sa preuve :**
 1. **Contexte.** Il lit beaucoup plus que ce dont l'orchestrateur a besoin ensuite : tout le code d'un lot, de longs journaux, un corpus. C'est le cas du développeur.
@@ -92,7 +92,7 @@ Grille reprise d'anthropics/single-agent-loop-kit, qui décide s'il faut replier
 | Rôle | Verdict | Pourquoi |
 |---|---|---|
 | Orchestrateur | agent principal | Tient l'INBOX, le dispatch et le commit. |
-| Superviseur-planificateur | replié dans l'orchestrateur | Cadrage, lots et `ETAT-DU-PROJET.md` sont une procédure ; aucune des trois raisons ne tient dans la petite équipe. Il redevient un agent séparé quand le cadrage lit un gros corpus (raison 1). |
+| Superviseur-planificateur | replié dans l'orchestrateur | Cadrage, lots et `ETAT-DU-PROJET.md` sont une procédure ; aucune des trois raisons ne tient dans la petite équipe. Il peut redevenir un agent séparé, sur décision du chef de projet, quand le cadrage lit un gros corpus (raison 1). |
 | Développeur | agent séparé, appelé sur un brief | Raison 1 et raison 3. Il travaille d'un handoff aux champs obligatoires, vérifié avant le dispatch, et rend un compte rendu en cinq champs (skill `repondre-a-une-tache`). |
 | Agent ponctuel | agent séparé, appelé sur un brief | Comme le développeur, pour un lot borné. |
 | Auditeur | agent séparé, toujours | Raison 2. |

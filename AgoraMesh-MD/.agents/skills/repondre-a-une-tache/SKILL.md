@@ -16,7 +16,7 @@ Règle : `AGENTS.md` § 7. L'INBOX se complète par ajout seul, en fin de fichie
    - `- statut :` un seul libellé. `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS` closent la tâche ; `EN COURS`, `BLOQUÉ` la laissent ouverte. Un commentaire vient après un point : `FAIT. Tests passés.` Qui écrit quel statut, et ce qu'il clôt : « Cycle de vie d'une tâche », ci-dessous. Sens de chaque champ : « Format d'une entrée », ci-dessous.
    - Retirer toute ligne laissée `<…>` : sinon l'entrée est « à vérifier » et ne clôt rien.
 4. Écrire le corps : faits marqués `[vérifié]` ou `[supposé]`, preuve (commande et sortie, chemin relatif, empreinte), ce qui reste. Pour `BLOQUÉ` : ce qui manque et qui peut débloquer. Pour `REFUS` : `- à :` l'auteur de l'entrée refusée, jamais seulement en copie (`AGENTS.md` § 7) ; dans le corps, pourquoi, et quel rôle devrait la recevoir si vous le savez.
-   Pour `PRÊT POUR LA REVUE`, le corps commence par le **compte rendu en cinq champs** (forme reprise d'anthropics/single-agent-loop-kit, pour tout agent qui rend un lot confié), chacun sur sa ligne, même vide :
+   Pour `PRÊT POUR LA REVUE`, le corps commence par le **compte rendu en cinq champs** (forme reprise d'anthropics/single-agent-loop-kit, pour tout agent qui rend un lot confié), chacun sur sa ligne, même vide (l'auditeur lit un champ vide comme une preuve manquante) :
    - **Conclusion** : ce qui est livré, en une ou deux phrases ;
    - **Preuves** : chaque critère `C1`, `C2`… rejoué, avec la commande et ce qu'elle a rendu, puis le candidat (commit de base, empreinte SHA-256) ;
    - **Actions effectuées** : les fichiers créés ou modifiés, et toute action hors du dépôt (« aucune » sinon) ;

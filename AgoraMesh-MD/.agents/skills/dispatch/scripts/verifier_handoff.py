@@ -17,7 +17,8 @@ Contrôles, sur un handoff copié de 030-Handoffs/_GABARIT-handoff.md :
     « aucun » (ou une décision de 090-Decisions/ citée), outils permis ;
   - au moins un critère d'acceptation, numérotés C1, C2… sans doublon, chacun
     avec sa commande et son résultat attendu.
-Un champ encore à l'état de gabarit (« <…> », « {{…}} ») compte comme vide.
+Un champ encore à l'état de gabarit (« <…> », « {{…}} », choix « L | C » non fait,
+ou « — ») compte comme vide ; un « <…> » entre accents graves est du code.
 
 Le script lit le fichier et n'écrit rien. Bibliothèque standard seule, Python 3.9
 ou plus. Code 0 : handoff prêt ; code 1 : au moins un problème, listé ; code 2 :
@@ -27,7 +28,10 @@ import re
 import sys
 
 GABARIT = re.compile(r"<[^<>\n]*>|\{\{[^{}\n]*\}\}")
-CHAMP = re.compile(r"^\s*-\s*\*\*(?P<cle>[^*]+?)\s*:\s*\*\*(?P<valeur>.*)$")
+CHAMP = re.compile(r"^\s*-\s*\*\*(?P<cle>[^*]+?)\s*(?::\s*\*\*|\*\*\s*:)(?P<valeur>.*)$")
+SOUS_LISTE = re.compile(r"^\s{2,}[-*]\s+\S")
+CODE = re.compile(r"`[^`\n]*`")
+BARRE = re.compile(r"(?<!\\)\|")
 SECTION = re.compile(r"^##\s+(?P<num>\d+)\.\s")
 CRITERE = re.compile(r"^\|\s*(?P<num>C\d+)\s*\|")
 
@@ -47,18 +51,26 @@ def vide(valeur):
     """Vrai si la valeur est absente ou encore celle du gabarit."""
     if valeur is None:
         return True
-    reste = GABARIT.sub("", valeur).strip(" .;:*")
-    return not reste or bool(GABARIT.search(valeur))
+    # Un « <…> » dans du code entre accents graves est une redirection, pas un gabarit.
+    hors_code = CODE.sub("code", valeur)
+    reste = GABARIT.sub("", hors_code).strip(" .;:*—–-")
+    # « L | C », « brouillon | prêt » : le choix du gabarit n'est pas fait.
+    return not reste or bool(GABARIT.search(hors_code)) or bool(BARRE.search(hors_code))
 
 
 def nom_agent(valeur):
-    """« Sol (auditeur) » -> « sol »."""
-    return re.sub(r"\(.*?\)", "", valeur).strip(" .*").casefold()
+    """« Sol (auditeur) », « `Sol` », « Sol, autre session », « Sol — x » -> « sol ».
+
+    Le nom s'arrête à la première parenthèse, virgule, point-virgule, deux-points ou
+    tiret isolé ; il est comparé en entier (« Sol » n'est pas « Sol Nord », charte § 9.1)."""
+    nom = re.split(r"[(,;:]|\s[—–-]\s", valeur.replace("`", "").replace("*", ""), maxsplit=1)[0]
+    return " ".join(nom.split()).casefold()
 
 
 def lire_handoff(texte):
     """Champs « - **Clé :** valeur » par section (0 = en-tête), objectif et critères."""
     champs = {}
+    en_attente = None  # champ vide dont la valeur peut suivre en sous-liste
     section = 0
     objectif = []
     criteres = []
@@ -69,14 +81,20 @@ def lire_handoff(texte):
             continue
         m = CHAMP.match(ligne)
         if m:
-            champs.setdefault((section, m.group("cle").strip()), m.group("valeur").strip())
+            cle = (section, m.group("cle").strip())
+            champs.setdefault(cle, m.group("valeur").strip())
+            en_attente = cle if not champs[cle] else None
             continue
+        if en_attente and SOUS_LISTE.match(ligne):
+            champs[en_attente] = (champs[en_attente] + " " + ligne.strip()[1:].strip()).strip()
+            continue
+        en_attente = None
         if section == 1 and ligne.strip():
             objectif.append(ligne.strip())
         if section == 5:
             m = CRITERE.match(ligne)
             if m:
-                cellules = [c.strip() for c in ligne.strip().strip("|").split("|")]
+                cellules = [c.strip() for c in BARRE.split(ligne.strip().strip("|"))]
                 criteres.append((m.group("num"), cellules))
     return champs, " ".join(objectif), criteres
 
@@ -107,10 +125,12 @@ def verifier(texte):
         if vide(champs.get((2, cle))):
             problemes.append(f"§ 2, portée d'autonomie : « {cle} » n'est pas rempli")
     regime = champs.get((2, "Régime maximal"))
-    if not vide(regime) and re.sub(r"\*?\(.*?\)\*?", "", regime).strip(" .*") not in ("L", "C"):
+    premier = re.match(r"[\s«»\"`*]*(\w+)", re.sub(r"\*?\(.*?\)\*?", "", regime or ""))
+    if not vide(regime) and (not premier or premier.group(1).upper() not in ("L", "C")):
         problemes.append(f"§ 2 : régime maximal « {regime} », attendu L ou C (D jamais sans décision, AGENTS.md § 6)")
     cout = champs.get((2, "Coût autorisé"))
-    if not vide(cout) and not re.search(r"\baucun", cout, re.IGNORECASE) and "090-Decisions/" not in cout:
+    gratuit = cout and re.match(r"[\s*«]*(aucune?|néant)\b", cout, re.IGNORECASE) and not re.search(r"\d|€|\$", cout)
+    if not vide(cout) and not gratuit and "090-Decisions/" not in cout:
         problemes.append("§ 2 : un coût autorisé autre que « aucun » doit citer sa décision de 090-Decisions/ (AGENTS.md § 12)")
 
     if not criteres:
