@@ -70,7 +70,8 @@ Toute question au chef de projet : protocole § 7 bis, dans ce chat.
 Reprise de session {{NOM_PROJET}}. Tu es {{AUDITEUR}}, auditeur. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
 python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{AUDITEUR}}"
 Traite toutes les revues qui te sont attribuées et sans réponse de ta part : revue dans
-100-equipe/040-Revues/ (verdict GO / GO après corrections / NO-GO / arbitrage requis), puis entrée INBOX signée :
+100-equipe/040-Revues/ (verdict GO / GO après corrections / NO-GO / arbitrage requis ; chaque constat nomme
+un déclencheur rejouable et une conséquence observée, les préférences vont en remarque), puis entrée INBOX signée :
 corrections demandées ou NO-GO, à {{DEVELOPPEUR}}, cc {{ORCHESTRATEUR}} ; GO ou arbitrage requis, à {{ORCHESTRATEUR}}, cc {{DEVELOPPEUR}}.
 Le verdict suit le statut final : « Statut : FAIT. GO. » ou « Statut : FAIT. GO après corrections. »,
 avec « Répond à : #<identifiant de la demande de revue> » sur sa propre ligne.
