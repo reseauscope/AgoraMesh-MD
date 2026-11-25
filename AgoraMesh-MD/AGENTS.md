@@ -118,7 +118,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 | `010-chef-de-projet/` | L seul pour les agents | Notes personnelles du chef de projet. |
 | `020-Audits/` | L ; A | Avis et audits (un fichier par agent, nom portant l'agent et la date). |
 | `030-Chantiers/` | L ; A | Supports, données de travail et un dossier de code par agent, chacun écrit dans le sien seulement. |
-| `030-Handoffs/`, `040-Revues/`, `050-Consignes/`, `070-Briefs/` | L ; A | Un fichier par agent et par livrable. Handoffs et consignes : orchestrateur ; revues : auditeur et consultant. |
+| `030-Handoffs/`, `040-Revues/`, `050-Consignes/`, `070-Briefs/` | L ; A | Un fichier par agent et par livrable. Handoffs et consignes : orchestrateur ; journal de chantier : l'exécutant du handoff, qui le tient à jour pendant le lot ; revues : auditeur et consultant. |
 | `060-Etats-des-lieux/` | L ; A | Bilans, constats et références. Brief d'accueil : orchestrateur. |
 | `090-Decisions/` | L ; A | Décisions du chef de projet, consignées par l'orchestrateur. |
 | `099-INBOX-snapshots/` | L ; A | Instantanés avant archivage ou réécriture d'un fichier commun. |

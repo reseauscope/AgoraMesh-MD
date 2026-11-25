@@ -141,6 +141,7 @@ Dans la petite équipe, les étapes du superviseur reviennent à l'orchestrateur
 | Type | Nom |
 |---|---|
 | Handoff | `030-Handoffs/AAAAMMJJ-handoff-<chantier>[-<agent>].md` |
+| Journal de chantier (exécutant) | `030-Handoffs/AAAAMMJJ-journal-<chantier>-<Agent>.md` |
 | Revue | `040-Revues/AAAAMMJJ-revue-<chantier>-par-<Agent>.md` |
 | Consigne | `050-Consignes/AAAAMMJJ-consigne-<NNN>-<sujet>.md` |
 | Décision | `090-Decisions/AAAAMMJJ-decision-<NNN>-<sujet>.md` (numéro à trois chiffres, continu) |
