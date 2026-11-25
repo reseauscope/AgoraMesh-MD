@@ -8,3 +8,5 @@ allowed-tools: Read, Grep, Glob, Bash(git status:*), Bash(git log:*), Bash(git b
 Ce skill est tenu dans `.agents/skills/suivi-avancement/SKILL.md`, source unique partagée avec Codex. Lire ce fichier en entier et suivre ses étapes.
 
 Arguments reçus : `$ARGUMENTS`
+
+Lancement planifié (`/loop`, tâche planifiée) : depuis Claude Code 2.1.325, ce skill s'arrête sur une confirmation avant de tourner, parce qu'il déclare `allowed-tools`. Pour un point sans surveillance, le chef de projet ajoute lui-même `Skill(suivi-avancement)` à `permissions.allow` de ses réglages ; sinon, la confirmation reste.
