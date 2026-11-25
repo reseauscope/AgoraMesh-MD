@@ -19,8 +19,8 @@ administrateur, l'essai est donc sauté.
 
 Étapes : 1) la garde mord (une connexion et une écriture hors du dossier permis échouent,
 une écriture dans le dossier permis réussit) ; 2) la veille tourne sur une copie du modèle,
-écriture permise dans outil-veille-inbox/ seul, sans panne, et aucun autre fichier de la copie
-ne change ; 3) les suites du test de l'avion passent, écriture permise dans un dossier temporaire seul, le
+écriture permise dans outil-veille-inbox/ seul, sans panne ; puis, écriture permise dans toute la
+copie, aucun fichier hors d'outil-veille-inbox/ ne change ; 3) les suites du test de l'avion passent, écriture permise dans un dossier temporaire seul, le
 dépôt restant en lecture seule. Bibliothèque standard seule, comme la veille.
 """
 import argparse
@@ -30,6 +30,7 @@ import os
 import platform
 import shlex
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -61,7 +62,7 @@ def confine(srt: str, regl: Path, argv: list, cwd: Path, env: dict, entree: str 
 
 
 def empreintes(dossier: Path) -> dict:
-    return {str(p.relative_to(dossier)): hashlib.sha256(p.read_bytes()).hexdigest()
+    return {p.relative_to(dossier).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(dossier.rglob("*")) if p.is_file()}
 
 
@@ -101,7 +102,13 @@ def main() -> int:
         def sonde(action):
             return [py, "-c", "import socket, sys\nprint('DÉMARRÉ', flush=True)\ntry:\n    "
                     + action + "\nexcept OSError as e:\n    print('REFUSÉ', type(e).__name__); sys.exit(3)"]
-        connexion = "socket.create_connection(('example.com', 80), timeout=5).close()"
+        # Écoute ouverte hors du bac à sable, sur la boucle locale : aucune connexion ne quitte le
+        # poste, et le contrôle est probant même sans réseau ou derrière un proxy.
+        ecoute = socket.socket()
+        ecoute.bind(("127.0.0.1", 0))
+        ecoute.listen(8)
+        port = ecoute.getsockname()[1]
+        connexion = f"socket.create_connection(('127.0.0.1', {port}), timeout=5).close()"
         controles = (
             ("Python démarre dans le bac à sable", sonde("pass"), True),
             ("une connexion sortante est refusée", sonde(connexion), False),
@@ -121,13 +128,13 @@ def main() -> int:
         # Le refus de la connexion ne prouve quelque chose que si elle passe hors du bac à sable.
         libre = subprocess.run(sonde(connexion), capture_output=True, text=True, encoding="utf-8",
                                errors="replace", timeout=60, env=env)
+        ecoute.close()
         if libre.returncode == 0:
             print("OK   garde : la même connexion passe hors du bac à sable")
-        elif args.exiger:
-            echecs.append("garde : pas de réseau hors du bac à sable, refus non probant")
-            print("ÉCHEC garde : la connexion échoue aussi hors du bac à sable : refus non probant")
         else:
-            print("NOTE garde : pas de réseau hors du bac à sable ici ; le refus de connexion n'est pas probant")
+            echecs.append("garde : la connexion échoue aussi hors du bac à sable, refus non probant")
+            print("ÉCHEC garde : la connexion échoue aussi hors du bac à sable : refus non probant")
+            print((libre.stdout + libre.stderr)[-800:])
         if temoin.exists():
             echecs.append("garde : le fichier interdit a été écrit")
         (outil / "essai-bac-a-sable.tmp").unlink(missing_ok=True)
@@ -136,7 +143,7 @@ def main() -> int:
             return 1
 
         # 2) La veille, confinée : écriture dans outil-veille-inbox/ seule, sans panne.
-        avant = {k: v for k, v in empreintes(projet).items() if not k.startswith(str(VEILLE))}
+        avant = {k: v for k, v in empreintes(projet).items() if not k.startswith(VEILLE.as_posix() + "/")}
         lecture = json.dumps({"tool_name": "Read", "tool_input": {"file_path": "100-equipe/010-INBOX.md"}})
         reecriture = json.dumps({"tool_name": "Write", "tool_input": {
             "file_path": "100-equipe/010-INBOX.md", "content": "effacé"}})
@@ -158,14 +165,24 @@ def main() -> int:
                 if not ok:
                     echecs.append(f"veille ({origine}) : {evenement}")
                     print(sortie[-1500:])
-        apres = {k: v for k, v in empreintes(projet).items() if not k.startswith(str(VEILLE))}
-        if apres != avant:
-            change = sorted(set(avant.items()) ^ set(apres.items()))
-            echecs.append("veille : fichiers changés hors d'outil-veille-inbox/")
-            print(f"ÉCHEC fichiers changés hors d'outil-veille-inbox/ : {change[:10]}")
         if not list(outil.glob(".inbox-lastread*")):
             echecs.append("veille : pointeur de lecture absent")
             print("ÉCHEC la veille n'a pas posé son pointeur de lecture dans outil-veille-inbox/")
+
+        # 2 bis) Les mêmes hooks, écriture permise dans toute la copie, réseau toujours fermé :
+        # si la veille écrivait ailleurs (même en taisant l'erreur), la passe confinée ne le
+        # verrait pas, celle-ci si.
+        regl_large = reglages(tmp, "veille-large", [projet])
+        for origine, lanceur in lanceurs:
+            for evenement, entree in hooks:
+                confine(srt, regl_large, lanceur + ["--evenement", evenement], projet, env, entree)
+        apres = {k: v for k, v in empreintes(projet).items() if not k.startswith(VEILLE.as_posix() + "/")}
+        if apres != avant:
+            change = sorted(set(avant.items()) ^ set(apres.items()))
+            echecs.append("veille : fichiers changés hors d'outil-veille-inbox/")
+            print(f"ÉCHEC fichiers écrits hors d'outil-veille-inbox/ : {[c[0] for c in change[:10]]}")
+        else:
+            print("OK   veille, écriture permise partout : aucun fichier changé hors d'outil-veille-inbox/")
 
         # 3) Les suites du test de l'avion, confinées : écriture dans un dossier temporaire seul.
         for cwd, suite in SUITES:

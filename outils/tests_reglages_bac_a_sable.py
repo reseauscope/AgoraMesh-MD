@@ -42,8 +42,8 @@ RESSERRENT = {
 def cles(d: dict, prefixe: str = ""):
     for k, v in d.items():
         nom = f"{prefixe}{k}"
-        if isinstance(v, dict) and v:
-            yield from cles(v, nom + ".")
+        if isinstance(v, dict):
+            yield from cles(v, nom + ".")  # un objet vide n'ouvre rien
         else:
             yield nom, v
 
@@ -65,9 +65,9 @@ def ecarts_sandbox(reglages: dict) -> list:
 
 def ecarts_codex(texte: str) -> list:
     ecarts = []
-    if re.search(r'^\s*sandbox_mode\s*=\s*"danger-full-access"', texte, re.M):
+    if re.search(r'sandbox_mode\s*=\s*["\']danger-full-access["\']', texte):
         ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
-    if re.search(r'^\s*network_access\s*=\s*true', texte, re.M):
+    if re.search(r'network_access\s*=\s*true', texte):
         ecarts.append("network_access = true ouvre le réseau aux commandes")
     if re.search(r"dangerously[-_]bypass", texte):
         ecarts.append("option de contournement du bac à sable")
@@ -118,11 +118,18 @@ class LeControleMord(unittest.TestCase):
                "network": {"deniedDomains": ["*"]}}
         self.assertEqual(ecarts_sandbox({"sandbox": bac}), [])
         self.assertEqual(ecarts_sandbox({}), [])
+        self.assertEqual(ecarts_sandbox({"sandbox": {"network": {}}}), [])
 
     def test_codex(self):
         self.assertNotEqual(ecarts_codex('sandbox_mode = "danger-full-access"\n'), [])
         self.assertNotEqual(ecarts_codex("[sandbox_workspace_write]\nnetwork_access = true\n"), [])
+        for texte in ("sandbox_mode = 'danger-full-access'\n",
+                      "sandbox_workspace_write = { network_access = true }\n",
+                      "sandbox_workspace_write.network_access = true\n"):
+            with self.subTest(texte=texte):
+                self.assertNotEqual(ecarts_codex(texte), [])
         self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write"\n'), [])
+        self.assertEqual(ecarts_codex("[sandbox_workspace_write]\nnetwork_access = false\n"), [])
 
 
 if __name__ == "__main__":
