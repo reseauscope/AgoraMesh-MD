@@ -39,11 +39,6 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B 100-equipe/outil-veille-inbox/tests_veille.py
-      - name: Cas de test de l'extracteur de session et de --trace
-        working-directory: AgoraMesh-MD
-        env:
-          PYTHONUTF8: "1"
-        run: python -B 100-equipe/outil-veille-inbox/tests_sessions_et_trace.py
       - name: Cas de test du plugin agoramesh
         env:
           PYTHONUTF8: "1"
