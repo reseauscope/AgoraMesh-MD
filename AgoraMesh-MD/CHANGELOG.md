@@ -10,6 +10,7 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Équipe à six rôles** : chef de projet, superviseur-planificateur, orchestrateur, développeur, auditeur, consultant (optionnel), plus les agents ponctuels. L'ancien « lead » est réparti entre superviseur-planificateur (cadrage, lots, `ETAT-DU-PROJET.md`), orchestrateur (handoffs, INBOX, git) et développeur (code). Le « relecteur croisé » devient l'auditeur et ne code plus. `AGENTS.md` § 4, charte § 3.
 - **Droits** : le développeur écrit dans `Dev/` (un agent ponctuel aussi, sur dispatch tracé seulement) ; seul l'orchestrateur commite, après le GO de l'auditeur et le feu vert du chef de projet. `AGENTS.md` § 5, § 11, § 12.
 - **Champs renommés** : `{{LEAD}}` → `{{SUPERVISEUR}}`, `{{ORCHESTRATEUR}}`, `{{DEVELOPPEUR}}` selon le cas ; `{{RELECTEUR}}` → `{{AUDITEUR}}` ; `{{IDE_LEAD}}`, `{{IDE_RELECTEUR}}` → `{{IDE_SUPERVISEUR}}`, `{{IDE_ORCHESTRATEUR}}`, `{{IDE_DEVELOPPEUR}}`, `{{IDE_AUDITEUR}}`.
+- **`Log_Works.md` relié aux identifiants**, à la manière des traces de l'OpenAI Agents SDK : la colonne « Trace » commence par le chantier et le lot, puis l'identifiant de l'entrée INBOX d'origine ; une recherche sur l'identifiant retrouve demande, changements, revue et commit. `Log_Works.md` (règle et exemple), `AGENTS.md` § 6.
 - **Relance des sessions** par le chef de projet seul ; un message de reprise par rôle (consigne 002).
 - **Règle de numérotation** : avant la `1.0.0`, un changement incompatible incrémente le chiffre du milieu.
 - Présentation `AgoraMesh-MD.html` mise à jour (équipe, cycle, exemple d'INBOX).
@@ -24,7 +25,6 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Identifiant d'entrée** : chaque titre de l'INBOX se termine par `[#AAMMJJ-HHMM-<agent>]`, donné par `veille_inbox.py --nouvel-id`.
 - `tests_veille.py` : 149 cas de test de la veille (destinataires et noms composés, références par identifiant, archivage, statuts finaux et non finaux, clés de fichiers, exemple de la présentation, appels réels de la commande et du hook dans un dossier temporaire), à rejouer avant toute modification des scripts.
 - Émargement avec IDE et modèle (charte § 8) ; table d'équipe avec IDE et agents ponctuels (`ETAT-DU-PROJET.md`).
-- **`Log_Works.md` relié aux identifiants**, à la manière des traces de l'OpenAI Agents SDK : la colonne « Trace » commence par le chantier et le lot, puis l'identifiant de l'entrée INBOX d'origine ; une recherche sur l'identifiant retrouve demande, changements, revue et commit. `Log_Works.md` (règle et exemple), `AGENTS.md` § 6.
 
 ### Corrigé
 Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
