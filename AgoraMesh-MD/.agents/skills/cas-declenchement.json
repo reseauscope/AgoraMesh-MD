@@ -1,0 +1,75 @@
+{
+  "_lire": "Cas de déclenchement des skills, pour relire un changement de description (gabarit 100-equipe/050-Consignes/_GABARIT-skill.md, § 4). Ils ne sont pas rejoués par un modèle. « plutot » nomme le skill qui convient à la place, ou « aucun ».",
+  "archivage-inbox": {
+    "declenche": [
+      "L'INBOX fait 140 Ko, fais la remise au propre.",
+      "On est le 1er du mois : archive les entrées closes d'octobre.",
+      "La veille signale plus de 50 entrées dans 010-INBOX.md, range-la."
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Supprime les vieilles entrées de l'INBOX, elles ne servent plus.", "plutot": "aucun"},
+      {"phrase": "Marque la tâche #2026-11-20-03 comme faite.", "plutot": "repondre-a-une-tache"},
+      {"phrase": "Où en est le plan d'action ce mois-ci ?", "plutot": "suivi-avancement"}
+    ]
+  },
+  "dispatch": {
+    "declenche": [
+      "Confie le lot 3 du chantier export à Terra, Opus en audit.",
+      "Prépare le handoff pour que le développeur commence la migration.",
+      "Le chef de projet arrête le lot 2 : suspends-le dans l'INBOX."
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Réponds à la tâche que l'orchestrateur t'a confiée ce matin.", "plutot": "repondre-a-une-tache"},
+      {"phrase": "Relis le lot 3 que Terra a marqué prêt pour la revue.", "plutot": "revue-croisee"},
+      {"phrase": "Écris toi-même le code du lot 3, ce sera plus rapide.", "plutot": "aucun"}
+    ]
+  },
+  "emargement": {
+    "declenche": [
+      "Tu rejoins l'équipe AgoraMesh comme auditeur, commence.",
+      "Nouvel agent ponctuel sur le projet : présente-toi avant ta première mission.",
+      "Première session sur ce dépôt, que dois-tu faire avant tout ?"
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Reprends le chantier export là où la session d'hier s'est arrêtée.", "plutot": "aucun"},
+      {"phrase": "Réponds à la tâche qui t'attend dans l'INBOX.", "plutot": "repondre-a-une-tache"},
+      {"phrase": "Ajoute Terra à la liste de l'équipe dans agents-ide.json.", "plutot": "aucun"}
+    ]
+  },
+  "repondre-a-une-tache": {
+    "declenche": [
+      "Le lot est codé et testé, signale-le prêt pour la revue.",
+      "Tu ne peux pas avancer sans la clé du serveur : dis-le dans l'INBOX.",
+      "Refuse la tâche, elle sort de ton périmètre, et explique pourquoi."
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Confie la correction du bug d'export au développeur.", "plutot": "dispatch"},
+      {"phrase": "Corrige la faute dans l'entrée d'hier de l'INBOX.", "plutot": "aucun"},
+      {"phrase": "Archive les entrées closes de l'INBOX.", "plutot": "archivage-inbox"}
+    ]
+  },
+  "revue-croisee": {
+    "declenche": [
+      "Terra a écrit PRÊT POUR LA REVUE sur le lot 3, relis-le.",
+      "Contre-vérifie les corrections du lot 3 après ton GO après corrections.",
+      "Donne ton verdict sur le candidat du lot export."
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Corrige toi-même les deux constats de ta revue.", "plutot": "aucun"},
+      {"phrase": "Relis ton propre code avant de le signaler prêt.", "plutot": "aucun"},
+      {"phrase": "Confie la revue du lot 3 à un autre auditeur.", "plutot": "dispatch"}
+    ]
+  },
+  "suivi-avancement": {
+    "declenche": [
+      "Où en est le plan d'action ?",
+      "Fais le point d'avancement avant de mettre à jour ETAT-DU-PROJET.md.",
+      "Combien de pour cent du plan sont vraiment faits ?"
+    ],
+    "ne_declenche_pas": [
+      {"phrase": "Donne-moi une date de fin pour le projet.", "plutot": "aucun"},
+      {"phrase": "Quelles sont mes tâches ouvertes dans l'INBOX ?", "plutot": "aucun"},
+      {"phrase": "Confie la tâche suivante du plan au développeur.", "plutot": "dispatch"}
+    ]
+  }
+}
