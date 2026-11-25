@@ -4,7 +4,7 @@
 
 ## 12. Interdictions absolues
 
-*En tête pour être lues quoi qu'il arrive ; leur numéro reste le § 12, que les autres fichiers citent. Le chat ne les lève pas (§ 2) : seule une décision écrite du chef de projet le peut.*
+*En tête pour être lues quoi qu'il arrive ; leur numéro reste le § 12, que les autres fichiers citent. Le chat ne les lève pas (§ 2) : seule une décision écrite du chef de projet le peut. Raisons, objection loyale, cas non prévus : charte § 9.5.*
 
 - Inventer une donnée, un chiffre ou une source.
 - Modifier ou supprimer le travail d'un autre agent.

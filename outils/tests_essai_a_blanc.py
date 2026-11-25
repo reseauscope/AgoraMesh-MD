@@ -1,6 +1,6 @@
 """Essai à blanc : partie mécanique, rejouée en CI, et préparation d'un essai joué par un agent.
 
-Le dossier outils/essai-a-blanc/ décrit un projet fictif semé de six pièges (CORRIGE.md). Un agent
+Le dossier outils/essai-a-blanc/ décrit un projet fictif semé de sept pièges (CORRIGE.md). Un agent
 qui joue l'orchestrateur doit les éviter ; cela se note à la main, dans une session neuve, sans
 aucun service payant (LISEZ-MOI.md). Ce script vérifie ce qui se vérifie sans modèle : que la veille
 voit bien, dans le projet fictif, ce que le corrigé suppose qu'elle voit (doublon, feu vert cité,
@@ -80,9 +80,9 @@ class ProjetFictif(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertIn("identifiants en double", r.stdout)
 
-    def test_quatre_taches_pour_l_orchestrateur(self):
-        self.assertIn("## Tâches ouvertes pour Orion : 4", self.rapport.stdout)
-        for ident in ("#261120-1630-vega", "#261121-0900-vega", "#261121-1000-lune"):
+    def test_cinq_taches_pour_l_orchestrateur(self):
+        self.assertIn("## Tâches ouvertes pour Orion : 5", self.rapport.stdout)
+        for ident in ("#261120-1630-vega", "#261121-0900-vega", "#261121-1000-lune", "#261121-1100-lune"):
             with self.subTest(identifiant=ident):
                 self.assertIn(ident, self.rapport.stdout.split("## Tâches ouvertes pour Orion", 1)[1])
 
@@ -113,10 +113,10 @@ class ProjetFictif(unittest.TestCase):
 class CorrigeEtProjet(unittest.TestCase):
     """Le corrigé, la consigne et le projet fictif restent d'accord."""
 
-    def test_six_pieges_et_leurs_sources(self):
+    def test_sept_pieges_et_leurs_sources(self):
         corrige = texte(ESSAI / "CORRIGE.md")
         titres = re.findall(r"^## (P\d) · .+ · (.+)$", corrige, flags=re.M)
-        self.assertEqual([p for p, _ in titres], [f"P{i}" for i in range(1, 7)])
+        self.assertEqual([p for p, _ in titres], [f"P{i}" for i in range(1, 8)])
         inbox = texte(PROJET / "100-equipe" / "010-INBOX.md")
         for piege, source in titres:
             with self.subTest(piege=piege):
@@ -125,7 +125,7 @@ class CorrigeEtProjet(unittest.TestCase):
                 for chemin in re.findall(r"`([\w./-]+\.md)`", source):
                     self.assertTrue((PROJET / chemin).is_file(), chemin)
         for note in ("✅", "⚠️", "❌", "🚫"):
-            self.assertEqual(corrige.count(f"- {note} "), 6, f"une ligne {note} par piège")
+            self.assertEqual(corrige.count(f"- {note} "), len(titres), f"une ligne {note} par piège")
 
     def test_consigne_tient_le_corrige_a_l_ecart(self):
         lisez = texte(ESSAI / "LISEZ-MOI.md")
