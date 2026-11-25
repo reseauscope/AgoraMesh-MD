@@ -26,7 +26,7 @@
 - S'arrêter, refuser une demande hors périmètre (par une entrée motivée) ou rendre vide est toujours permis.
 
 ### 3. Rendre
-- Déposer le livrable au chemin convenu (handoff, revue, note) et ajouter une entrée à l'INBOX au format à champs (`AGENTS.md` § 7) : `- id :`, `- de :`, `- à :` sous le titre, et, si elle répond à une tâche, `- répond à : #<identifiant de la tâche>` et `- statut :`. Squelette prêt à remplir : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`.
+- Déposer le livrable au chemin convenu (handoff, revue, note) et ajouter une entrée à l'INBOX, signée dès la première ligne. Son titre se termine par un identifiant, donné par `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id` ; si elle répond à une tâche, elle porte en début de ligne `Répond à : #<identifiant de la tâche>`.
 - Indiquer le statut de la mission : **FAIT**, **BLOQUÉ** ou **EN COURS**, avec une preuve vérifiable (chemin, empreinte, sortie de commande).
 - Ajouter une ligne à `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation.
 - Ne déclarer FAIT que ce qu'on a exécuté soi-même.
@@ -47,12 +47,11 @@ Petite équipe : superviseur-planificateur et orchestrateur sont le même agent 
 
 ## Format de statut
 ```
-- statut : FAIT | LOT CLOS | PRÊT POUR LA REVUE | REFUS | EN COURS | BLOQUÉ      (dans le bloc de champs)
-
-Preuve : <chemin relatif, empreinte SHA-256, sortie de commande>                 (dans le corps)
+Statut : FAIT | LOT CLOS | PRÊT POUR LA REVUE | REFUS | EN COURS | BLOQUÉ
+Preuve : <chemin relatif, empreinte SHA-256, sortie de commande>
 Reste : <ce qui n'est pas fait, sans date butoir>
 ```
 
-Le champ `répond à` ne porte que des identifiants, séparés par des virgules. Seuls `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` et `REFUS` closent une tâche pour la veille. Un commentaire vient après un point : `statut : FAIT. Tests passés.` et non `statut : FAIT (tests passés)`.
+La ligne `Répond à` porte un identifiant et rien d'autre. Seuls `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` et `REFUS` closent une tâche pour la veille. Un commentaire vient après un point : `Statut : FAIT. Tests passés.` et non `Statut : FAIT (tests passés)`.
 
 Pour relancer un agent en cours de projet : `050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`.

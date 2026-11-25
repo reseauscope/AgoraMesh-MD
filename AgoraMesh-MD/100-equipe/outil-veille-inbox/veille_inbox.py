@@ -9,12 +9,7 @@ Usage :
   python veille_inbox.py --agent Codex --sans-maj  idem, sans avancer le pointeur
   python veille_inbox.py --ide codex               agent lu dans agents-ide.json
   python veille_inbox.py                           agent lu dans AGENT_NOM, sinon mode commun
-  python veille_inbox.py --agent Codex --nouvel-id identifiant d'une nouvelle entrée (champ « id »)
-  python veille_inbox.py --agent Codex --modele-entree
-                                                   squelette d'une nouvelle entrée au format à champs :
-                                                   heure lue sur l'horloge, identifiant neuf, auteur
-  python veille_inbox.py --json                    entrées de l'INBOX en JSON (identifiant, auteur,
-                                                   destinataires, copies, réponses, statut), pour un autre outil
+  python veille_inbox.py --agent Codex --nouvel-id identifiant à mettre au bout du titre d'une nouvelle entrée
   python veille_inbox.py --controle-archivage F [--sauf "<chef de projet>"]
                                                    compare l'INBOX à l'actif prévu après archivage (fichier F),
                                                    pour chaque membre de l'équipe (agents-ide.json, « equipe ») ;
@@ -28,37 +23,6 @@ Voir AGENTS.md § 7.
 Entrées. Toute ligne qui commence, en colonne 1, par « ## AAAA-MM-JJ » ouvre une entrée
 réelle, où qu'elle se trouve : un bloc de code ne peut jamais masquer une entrée. Dans
 un exemple, un titre fictif s'écrit donc en citation (« > ## 2026-… ») ou en retrait.
-
-Format à champs (format courant, AGENTS.md § 7). Le titre ne porte que la date et l'objet ;
-tout ce que lit la veille est dans un bloc de champs, juste sous le titre :
-
-  ## AAAA-MM-JJ HH:MM +zzzz : OBJET
-
-  - id : #261125-1042-opus
-  - de : Opus (développeur)
-  - à : Sol
-  - cc : Fable
-  - répond à : #261125-0930-fable
-  - statut : PRÊT POUR LA REVUE
-
-  <corps libre, jamais lu par la veille>
-
-- Le bloc commence à la première ligne non vide sous le titre, si elle est un champ connu
-  (« - <clé> : <valeur> »), et s'arrête à la première ligne qui n'est pas un champ.
-- Clés : id, de, à, cc, répond à, statut, remplace (CLES). Casse, accents, espaces et soulignés
-  indifférents dans la clé (« Repond_a » vaut « répond à »).
-- Obligatoires : id, de, à. « répond à » prend un ou plusieurs identifiants séparés par des
-  virgules, avec ou sans « # ». « statut », « remplace », « à » et « cc » suivent les mêmes règles
-  que dans l'ancien format, ci-dessous (statut final, libellé avant le premier point, etc.).
-- Dans le doute, rien ne se ferme : une clé inconnue ou répétée rend l'entrée « à vérifier »
-  (elle reste une tâche pour ses destinataires, mais ses champs « répond à » et « remplace »
-  sont sans effet) ; un identifiant mal écrit dans « répond à » rend la réponse mal formée.
-- Le corps n'est jamais lu : citations, blocs de code et commentaires y sont libres. La règle
-  des entrées « situées entre deux entrées qui laissent un bloc ouvert » reste appliquée à toutes.
-- Les deux formats se lisent ensemble : une réponse à champs peut clore une tâche de l'ancien
-  format, et inversement. Une entrée sans bloc de champs est lue selon l'ancien format.
-
-Ancien format (titre à flèche, version 0.2.0), toujours lu à l'identique. Règles ci-dessous.
 
 Corps d'une entrée. Dans le corps, et dans lui seul, ne sont lus ni comme « Répond à »,
 ni comme « Statut », ni comme « Remplace » :
@@ -168,13 +132,6 @@ REMPLACE = re.compile(CHAMP.format(nom="Remplace"), re.I)
 REF_ENTIERE = re.compile(rf"^[ \t]*#({ID}|{SECOURS})[ \t]*$", ASCII_SANS_CASSE)  # un identifiant, rien d'autre
 EMPREINTE_ENTIERE = re.compile(rf"^[ \t]*#({SECOURS})[ \t]*$", ASCII_SANS_CASSE)
 BARRIERE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-# Format à champs : titre « AAAA-MM-JJ HH:MM [±zzzz] : OBJET », puis un bloc « - clé : valeur ».
-FORMAT_CHAMPS = re.compile(r"^\d{4}-\d{2}-\d{2} \d{2}:\d{2}( [+-]\d{2}:?\d{2})? : \S.*$", re.A)
-LIGNE_CHAMP = re.compile(r"^-[ \t]+([^:]+?)[ \t]*:[ \t]*(.*?)[ \t]*$")
-CLES = ("id", "de", "a", "cc", "repond a", "statut", "remplace")
-ID_CHAMP = re.compile(rf"^(?:\[#({ID})\]|#?({ID}))$", ASCII_SANS_CASSE)   # « #id », « id » ou « [#id] » (sortie de --nouvel-id)
-CHAMP_SUSPECT = "champ inconnu ou répété dans le bloc de champs"
-CHAMP_NON_REMPLI = "champ non rempli (valeur « <…> » du squelette)"
 # « cc » ouvre le champ des copies seulement s'il est un mot à part : « Sol-cc-Nord » est un nom.
 COPIE = re.compile(r"(?:^\s*|\s*[,;]\s*|\s+)cc(?:\s*:\s*|\s+|\s*$)", re.I)
 INVISIBLES = dict.fromkeys(map(ord, "​‌‍⁠﻿­"))
@@ -311,61 +268,6 @@ def _corps_actif(lignes: list[str]) -> tuple[list[str], list[str], bool]:
     return actives, list(dict.fromkeys(motifs)), BARRIERE_OUVERTE in motifs or ouvertures != fermetures
 
 
-def _cle(brute: str) -> str:
-    """Clé de champ comparable : sans accents, minuscules, espaces et soulignés réduits."""
-    return " ".join(_plat(brute).replace("_", " ").split())
-
-
-def _bloc_champs(brut: list[str]) -> list[tuple[str, str]] | None:
-    """Champs (clé, valeur) du bloc qui suit le titre, ou None si l'entrée n'en a pas : la
-    première ligne non vide du corps doit être un champ dont la clé est connue."""
-    i = next((k for k, l in enumerate(brut) if l.strip()), None)
-    if i is None:
-        return None
-    m = LIGNE_CHAMP.match(brut[i])
-    if not m or _cle(m.group(1)) not in CLES:
-        return None
-    champs = []
-    for l in brut[i:]:
-        m = LIGNE_CHAMP.match(l)
-        if not m:
-            break
-        champs.append((_cle(m.group(1)), m.group(2)))
-    return champs
-
-
-def _lire_champs(e: dict, champs: list[tuple[str, str]]) -> None:
-    """Remplit l'entrée `e` d'après son bloc de champs. Les champs « répond à », « statut » et
-    « remplace » sont traduits en lignes de l'ancien format : une seule logique de clôture."""
-    cles = [c for c, _ in champs]
-    vals = {c: v for c, v in reversed(champs)}             # première occurrence
-    e["format"] = "champs"
-    e["suspect"] = list(dict.fromkeys(
-        ([CHAMP_SUSPECT] if any(c not in CLES or cles.count(c) > 1 for c in cles) else [])
-        + ([CHAMP_NON_REMPLI] if any(re.search(r"<[^>]*>", v) for _, v in champs) else [])))
-    ident = ID_CHAMP.match(vals.get("id", ""))
-    e["id"], e["explicite"] = ((ident.group(1) or ident.group(2)).lower(), True) if ident else ("", False)
-    e["auteur"] = vals.get("de", "")
-    e["auteur_nom"] = _norme(e["auteur"])
-    e["a_brut"], e["cc_brut"] = vals.get("a", ""), vals.get("cc", "")
-    e["dest"], e["cc"] = e["a_brut"].lower(), e["cc_brut"].lower()
-    m = re.match(r"^(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)", e["titre"])
-    e["horo"] = m.group(1) if m else e["titre"][:16]
-    e["objet"] = e["titre"].split(" : ", 1)[1] if " : " in e["titre"] else e["titre"]
-    lignes = []
-    for c, v in champs:
-        if c == "repond a":
-            refs = [r.strip() for r in v.split(",")] if v.strip() else [""]
-            for r in refs:
-                m = ID_CHAMP.match(r)
-                lignes.append(f"Répond à : #{m.group(1) or m.group(2)}" if m else f"Répond à : {r or '(vide)'}")
-        elif c == "statut":
-            lignes.append(f"Statut : {v}")
-        elif c == "remplace":
-            lignes.append(f"Remplace : {v}")
-    e["corps"] = "\n".join(lignes)
-
-
 def entrees(texte: str) -> list[dict]:
     """Découpe l'INBOX en entrées. Un titre daté en colonne 1 ouvre toujours une entrée ;
     les blocs de code ne sont cherchés que dans le corps de chaque entrée."""
@@ -398,13 +300,6 @@ def entrees(texte: str) -> list[dict]:
         brut = e.pop("brut")
         actives, e["a_verifier"], e["ouvre"] = _corps_actif(brut)
         e["corps"] = "\n".join(actives)
-        e["format"] = "titre"
-        champs = _bloc_champs(brut)
-        if champs is not None:
-            # Format à champs : seul le bloc est lu. Le corps ne rend pas l'entrée « à vérifier » ;
-            # il compte seulement pour la règle des entrées situées entre deux blocs ouverts.
-            _lire_champs(e, champs)
-            e["a_verifier"] = e["suspect"]
         # Empreinte : titre et corps, sans les lignes vides ni le séparateur « --- » de la fin,
         # pour qu'un séparateur ajouté ensuite par l'entrée suivante ne la change pas.
         while brut and (not brut[-1].strip() or re.fullmatch(r"\s*-{3,}\s*", brut[-1])):
@@ -465,7 +360,7 @@ def _est_auteur(auteur_nom: str, agent: str) -> bool:
 
 
 def _ambigus(liste: list[dict], agent: str) -> list[str]:
-    return [_libelle(e) for e in liste if not _est_auteur(e["auteur_nom"], agent) and _ambigu(e["dest"], agent)]
+    return [e["titre"] for e in liste if not _est_auteur(e["auteur_nom"], agent) and _ambigu(e["dest"], agent)]
 
 
 def destinataires_ambigus(texte: str, agent: str) -> list[str]:
@@ -521,20 +416,9 @@ def _statut(corps: str) -> tuple[bool, str]:
     return libelles[0] in STATUTS_FINAUX, (libelles[0][:40] or "SANS STATUT")
 
 
-def _libelle(e: dict) -> str:
-    """Titre d'une entrée tel que l'affiche la veille. Une entrée à champs est montrée sous la
-    forme d'un titre de l'ancien format (« date - auteur -> destinataires, cc copies : objet [#id] »),
-    pour que les deux formats se lisent de la même façon dans le rapport."""
-    if e.get("format") != "champs":
-        return e["titre"]
-    copies = f", cc {e['cc_brut']}" if e["cc_brut"].strip() else ""
-    fin = f" [#{e['id']}]" if e["explicite"] else ""
-    return f"{e['horo']} - {e['auteur'] or '?'} -> {e['a_brut'] or '?'}{copies} : {e['objet']}{fin}"
-
-
 def _affiche(e: dict) -> str:
     """Titre d'une entrée, avec son identifiant de secours si elle n'en porte pas."""
-    return _libelle(e) if e["explicite"] else f"{_libelle(e)} [#{e['id']}]"
+    return e["titre"] if e["explicite"] else f"{e['titre']} [#{e['id']}]"
 
 
 def _retraits(liste: list[dict]) -> tuple[dict[int, list[int]], list[tuple[int, str]]]:
@@ -736,7 +620,7 @@ def _doubles(liste: list[dict], nouvelles: list[dict]) -> list[str]:
         if k not in retirees:
             compte[e["id"]] = compte.get(e["id"], 0) + 1
     recents = {e["id"] for e in nouvelles}
-    return [f"{_libelle(e)} (empreinte #{e['marque']})" for k, e in enumerate(liste)
+    return [f"{e['titre']} (empreinte #{e['marque']})" for k, e in enumerate(liste)
             if k not in retirees and compte[e["id"]] > 1 and e["id"] in recents]
 
 
@@ -777,61 +661,14 @@ def taches_ouvertes(texte: str, agent: str) -> list[str]:
     return o + c
 
 
-def _defauts_champs(e: dict) -> list[str]:
-    """Ce qui manque à une entrée à champs pour être au format."""
-    defauts = []
-    if not FORMAT_CHAMPS.match(e["titre"]):
-        defauts.append("titre attendu : AAAA-MM-JJ HH:MM [±zzzz] : OBJET")
-    if not e["explicite"]:
-        defauts.append("champ « id » absent ou mal écrit")
-    if not e["auteur_nom"]:
-        defauts.append("champ « de » absent ou vide")
-    if not _noms(e["dest"]):
-        defauts.append("champ « à » absent ou vide")
-    defauts += e["suspect"]
-    return defauts
-
-
 def _mal_formes(liste: list[dict]) -> list[str]:
-    res = []
-    for e in liste:
-        if e.get("format") == "champs":
-            defauts = _defauts_champs(e)
-            if defauts:
-                res.append(f"{e['titre']}  ({' ; '.join(defauts)})")
-        elif not FORMAT.match(e["titre"]) or not _noms(e["dest"]):
-            res.append(e["titre"] + ("" if _noms(e["dest"]) else "  (aucun destinataire avant « cc »)"))
-    return res
+    return [e["titre"] + ("" if _noms(e["dest"]) else "  (aucun destinataire avant « cc »)")
+            for e in liste if not FORMAT.match(e["titre"]) or not _noms(e["dest"])]
 
 
 def titres_mal_formes(texte: str) -> list[str]:
     """Titres hors format, sans identifiant valable, ou sans destinataire principal."""
     return _mal_formes(entrees(texte))
-
-
-def entrees_json(texte: str) -> list[dict]:
-    """Entrées de l'INBOX sous une forme lisible par un autre outil, dans l'ordre du fichier."""
-    res = []
-    for e in entrees(texte):
-        refs, mal = _references(e["corps"])
-        final, libelle = _statut(e["corps"])
-        res.append({
-            "ligne": e["ligne"], "format": e["format"], "id": e["id"], "id_de_secours": not e["explicite"],
-            "empreinte": e["marque"], "horodatage": e["horo"], "titre": _libelle(e),
-            "auteur": e["auteur_nom"], "destinataires": _noms(e["dest"]), "copies": _noms(e["cc"]),
-            "repond_a": refs, "repond_a_mal_forme": mal, "statut": libelle, "statut_final": final,
-            "a_verifier": e["a_verifier"],
-        })
-    return res
-
-
-def modele_entree(agent: str, ident: str, maintenant: datetime | None = None) -> str:
-    """Squelette d'une nouvelle entrée au format à champs, heure lue sur l'horloge."""
-    horo = (maintenant or datetime.now().astimezone()).strftime("%Y-%m-%d %H:%M %z")
-    return (f"## {horo} : OBJET EN CAPITALES\n\n- id : #{ident}\n- de : {agent}\n- à : <destinataires, séparés par des virgules>\n"
-            "- cc : <copies, ou retirer la ligne>\n- répond à : <#identifiant de la tâche, ou retirer la ligne>\n"
-            "- statut : <FAIT, EN COURS, BLOQUÉ, PRÊT POUR LA REVUE…, ou retirer la ligne>\n\n"
-            "<corps : faits, preuves, chemins relatifs>\n\n" + agent + "\n\n---\n")
 
 
 def points_en_attente() -> list[str]:
@@ -881,7 +718,7 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     deja_lu = len(octets[:taille].decode("utf-8", errors="replace")) if (prefixe_ok and taille >= 0) else 0
     rang_nouvelles = [k for k, e in enumerate(liste) if e["debut"] >= deja_lu]
     nouvelles = [liste[k] for k in rang_nouvelles]
-    entetes = [_libelle(e) for e in nouvelles]
+    entetes = [e["titre"] for e in nouvelles]
 
     if seulement_si_nouveau and prefixe_ok and not entetes:
         return ("", 0)
@@ -906,9 +743,8 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
         lignes += [f"- [ ] {t}" for t in ouvertes] or ["- (aucune)"]
         if a_confirmer:
             lignes += ["", f"## À confirmer pour {agent} : {len(a_confirmer)}",
-                       "Vous avez écrit depuis, sans champ « répond à » (ou ligne « Répond à : #identifiant ») qui les "
-                       "désigne (l'identifiant est entre crochets au bout de chaque titre ci-dessous). Vérifier qu'elles "
-                       "sont traitées ; "
+                       "Vous avez écrit depuis, sans ligne « Répond à : #identifiant » qui les désigne (l'identifiant "
+                       "est entre crochets au bout de chaque titre ci-dessous). Vérifier qu'elles sont traitées ; "
                        f"les {MAX_A_CONFIRMER} plus récentes :", ""]
             lignes += [f"- [ ] {t}" for t in a_confirmer[-MAX_A_CONFIRMER:]]
         if en_cours:
@@ -966,9 +802,8 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     mal = _mal_formes(nouvelles)
     if mal:
         lignes += ["", f"## Titres hors format ou sans identifiant : {len(mal)}",
-                   "Format attendu : un titre « ## AAAA-MM-JJ HH:MM +zzzz : OBJET », puis les champs « - id : », "
-                   "« - de : », « - à : » (AGENTS.md § 7). Squelette prêt à remplir : --modele-entree.", ""]
-        lignes += [f"- {t}" for t in mal]
+                   "Format attendu, sur une ligne : ## AAAA-MM-JJ HH:MM - <Auteur> (<rôle>) -> <Destinataires> : TITRE "
+                   "[#identifiant]. L'identifiant est donné par --nouvel-id.", ""] + [f"- {t}" for t in mal]
     lignes += ["", "Ne pas réagir depuis ce rapport seul : lire directement `100-equipe/010-INBOX.md`."]
     sortie = "\n".join(lignes)
 
@@ -989,9 +824,6 @@ def main() -> int:
     ap.add_argument("--sans-maj", action="store_true", help="ne pas avancer le pointeur")
     ap.add_argument("--nouvel-id", action="store_true",
                     help="afficher l'identifiant à mettre au bout du titre d'une nouvelle entrée, sans rien lire d'autre")
-    ap.add_argument("--modele-entree", action="store_true",
-                    help="afficher le squelette d'une nouvelle entrée au format à champs (heure, identifiant neuf, auteur)")
-    ap.add_argument("--json", action="store_true", help="afficher les entrées de l'INBOX en JSON, sans avancer le pointeur")
     ap.add_argument("--controle-archivage", metavar="FICHIER", default="",
                     help="comparer l'INBOX à l'actif prévu après archivage (FICHIER) : code 0 si aucun état de tâche ne change")
     ap.add_argument("--sauf", default="", metavar="NOMS",
@@ -1017,19 +849,10 @@ def main() -> int:
         print(f"Contrôle d'archivage : {len(ecarts)} écart(s). Ne pas retirer ces entrées en l'état.\n")
         print("\n".join(f"- {e}" for e in ecarts))
         return 1
-    if args.json:
-        try:
-            texte = INBOX.read_text(encoding="utf-8", errors="replace")
-        except OSError as erreur:
-            print(f"Lecture impossible : {erreur}", file=sys.stderr)
-            return 2
-        print(json.dumps(entrees_json(texte), ensure_ascii=False, indent=2))
-        return 0
     agent = args.agent or (agent_de_l_ide(args.ide) if args.ide else os.environ.get("AGENT_NOM", ""))
-    if args.nouvel_id or args.modele_entree:
-        option = "--modele-entree" if args.modele_entree else "--nouvel-id"
+    if args.nouvel_id:
         if not agent:
-            print(f"Agent inconnu : {option} demande --agent \"<Nom>\" (ou AGENT_NOM).", file=sys.stderr)
+            print("Agent inconnu : --nouvel-id demande --agent \"<Nom>\" (ou AGENT_NOM).", file=sys.stderr)
             return 2
         try:
             texte = INBOX.read_bytes().decode("utf-8") if INBOX.exists() else ""
@@ -1037,8 +860,7 @@ def main() -> int:
         except (OSError, ValueError) as erreur:
             print(f"Lecture impossible, identifiant non garanti unique : {erreur}", file=sys.stderr)
             return 2
-        ident = nouvel_id(agent, texte, autres=tuple(archives))
-        print(modele_entree(agent, ident) if args.modele_entree else f"[#{ident}]")
+        print(f"[#{nouvel_id(agent, texte, autres=tuple(archives))}]")
         return 0
     texte, _ = rapport(agent, maj=not args.sans_maj, ide=args.ide)
     print(texte)

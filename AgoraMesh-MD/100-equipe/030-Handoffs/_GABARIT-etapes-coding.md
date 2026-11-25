@@ -1,6 +1,6 @@
 # Suivi d'étapes d'un chantier de code
 
-> Gabarit. L'orchestrateur colle cette liste dans l'entrée INBOX qui ouvre le chantier, pour mémoire. **Personne ne modifie cette entrée** (INBOX en ajout seul) : chaque étape faite donne une nouvelle entrée, signée par l'agent qui l'a exécutée, avec les champs `répond à` et `statut`.
+> Gabarit. L'orchestrateur colle cette liste dans l'entrée INBOX qui ouvre le chantier, pour mémoire. **Personne ne modifie cette entrée** (INBOX en ajout seul) : chaque étape faite donne une nouvelle entrée, signée par l'agent qui l'a exécutée, avec `Répond à :` et son statut.
 
 ```
 Chantier <nom court> · Exécutant : <Agent> · Auditeur : <Agent différent>

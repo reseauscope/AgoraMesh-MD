@@ -23,33 +23,30 @@
 
 ## Modèle d'entrée (à copier, ne pas modifier)
 
-Squelette prêt à remplir, avec l'heure lue sur l'horloge et un identifiant neuf : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`.
-
 ```
-## AAAA-MM-JJ HH:MM ±zzzz : OBJET EN CAPITALES
+## AAAA-MM-JJ HH:MM - <Auteur> (<rôle>) -> <Destinataire(s)>[, cc <Copies>][, avec le chef de projet] : TITRE EN CAPITALES [#identifiant]
 
-- id : #<identifiant donné par --nouvel-id ou --modele-entree>
-- de : <Auteur> (<rôle>)
-- à : <Destinataire(s), séparés par des virgules, ou Tous>
-- cc : <Copies>                                   (facultatif)
-- répond à : #<identifiant de la tâche>           (seulement pour répondre)
-- statut : <ÉTAT EN CAPITALES>. <réserves>        (seulement pour répondre)
+Répond à : #<identifiant de l'entrée d'origine>
 
-<corps libre : faits, preuves, chemins relatifs des fichiers>
+<corps : faits, preuves, chemins relatifs des fichiers>
 ### Sous-sections libres (Point de départ, Cible, Contraintes, À me remettre...)
+
+Statut : <ÉTAT EN CAPITALES>. <réserves>.
 
 <Signature seule sur une ligne>
 
 ---
 ```
 
-> **Ce que lit la veille : le bloc de champs, et lui seul.** Il commence juste sous le titre et s'arrête à la première ligne vide. Le corps n'est jamais lu : on y écrit librement, citations et blocs de code compris.
-> - `à` : chaque destinataire reçoit une tâche ; `cc` : information seule. Noms écrits en entier, séparés par des virgules, jamais par « et ». L'auteur ne reçoit pas la tâche de sa propre entrée.
-> - **Tâche lue et attribuée = tâche traitée** (`AGENTS.md` § 7) : le destinataire répond par une entrée dont le champ `répond à` cite l'identifiant de la tâche, et dont le `statut` dit où il en est.
-> - **Statuts finaux**, les seuls qui closent une tâche : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Commentaire après un point (`FAIT. GO après corrections.`), aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas). Autres statuts usuels : `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`.
-> - Dans le doute, rien ne se ferme : champ inconnu, répété ou laissé `<…>`, identifiant mal écrit. La veille le signale ; l'auteur écrit une nouvelle entrée correcte.
-> - Dans un exemple, un titre daté s'écrit en citation (`> ## 2026-…`) : en colonne 1, il ouvre une entrée réelle.
-> - Veille : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Règle complète (identifiants en double, ancien format à flèche toujours lu) : `AGENTS.md` § 7.
+Statuts usuels : `LOT CLOS`, `PRÊT POUR LA REVUE`, `FAIT`, `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`. **Statuts finaux**, les seuls qui closent une tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE` ou `REFUS`. Le libellé s'arrête au premier point (`Statut : FAIT. GO après corrections.`) ; aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas) ; un seul statut par entrée, en début de ligne. La ligne `Répond à` ne figure que si l'entrée répond à une tâche ; elle porte l'identifiant et rien d'autre. Règle complète (tolérances, exemples, blocs de code, identifiants en double, destinataires ambigus) : `AGENTS.md` § 7.
+
+> **Destinataires et tâches**
+> - Le titre nomme les destinataires après `->` (noms d'agents écrits en entier et séparés par des virgules, jamais par « et », ou `Tous`), puis les copies après `cc`. Un destinataire reçoit une tâche ; une copie, l'information seule. L'outil de veille s'en sert pour relever les tâches ouvertes de chacun.
+> - **Tâche lue et attribuée = tâche traitée** (`AGENTS.md` § 7) : le destinataire répond par une entrée `FAIT`, `EN COURS`, `BLOQUÉ` ou un refus motivé, en citant, en début de ligne, l'identifiant de l'entrée d'origine (`Répond à : #<identifiant>`, une ligne par tâche, rien d'autre sur la ligne). Seul l'identifiant désigne une entrée. Sans statut final, la tâche reste dans la veille.
+> - Veille : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`.
+> - « Opus et Sol », sans virgule, est signalé une fois à Opus et à Sol comme destinataire ambigu, sans tâche : l'auteur réémet l'entrée avec une virgule.
+> - Dans un exemple, un titre daté s'écrit en citation (`> ## 2026-…`) : en colonne 1, il ouvre une entrée réelle. Un bloc de code se referme dans l'entrée qui l'ouvre ; pas de commentaire HTML.
+> - **Identifiant** : avant d'écrire une entrée, lancer `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --nouvel-id` et coller le résultat, `[#…]`, au bout du titre. Il est unique et ne change jamais.
 > - Une question pour le chef de projet va dans `005-A-TRANCHER-CHEF-DE-PROJET.md` et lui est posée aussitôt dans le chat (`AGENTS.md` § 7 bis) ; l'INBOX y renvoie.
 
 Suivi des étapes d'un chantier : voir `030-Handoffs/_GABARIT-etapes-coding.md` (une entrée signée par étape faite ; personne ne coche dans l'entrée d'un autre).
