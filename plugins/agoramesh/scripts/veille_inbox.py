@@ -1234,7 +1234,7 @@ def points_en_attente() -> list[str]:
     return points
 
 
-# ---------------------------------------------------------------- Garde-fous sans modèle (AGENTS.md § 10 et § 12)
+# ---------------------------------------------------------------- Garde-fous sans modèle (AGENTS.md § 9 et § 12)
 # Repris de l'algorithme « secret_keys » d'openai-guardrails-python, en bibliothèque standard :
 # préfixes connus d'abord, puis, pour les autres mots longs, diversité de caractères et entropie.
 SECRETS_CONNUS = (
@@ -1251,7 +1251,7 @@ SECRET_CONNU = re.compile("|".join(f"(?P<s{i}>{motif})" for i, (_, motif) in enu
 MOT_CANDIDAT = re.compile(r"[A-Za-z0-9+/_.~-]{24,}={0,2}")
 EXTENSIONS_FICHIER = re.compile(r"\.[A-Za-z][A-Za-z0-9]{1,7}$")  # nom de fichier (« .md », « .zip.sha256 »)
 SEUIL_ENTROPIE = 4.0  # seuil « balanced » de guardrails pour les mots de 20 caractères et plus
-SECRETS_DOSSIERS_EXCLUS = ("100-Confidentiel",)  # le seul endroit où un secret a le droit d'être (§ 10)
+SECRETS_DOSSIERS_EXCLUS = ("100-Confidentiel",)  # le seul endroit où un secret a le droit d'être (§ 9)
 SECRETS_SUFFIXES = (".md", ".txt", ".json", ".csv", ".yml", ".yaml", ".toml", ".ini", ".env")
 
 
@@ -1260,7 +1260,7 @@ def _entropie(mot: str) -> float:
 
 
 def masquer(valeur: str) -> str:
-    """Jamais la valeur entière : quatre caractères, une ellipse, deux caractères (§ 10 : jamais affiché)."""
+    """Jamais la valeur entière : quatre caractères, une ellipse, deux caractères (§ 9 : jamais affiché)."""
     return valeur[:4] + "…" + valeur[-2:] if len(valeur) > 8 else "…"
 
 
@@ -1439,7 +1439,7 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
                        "fichier hors du projet : vérifier ce dossier et prévenir le chef de projet avant de continuer."]
     secrets = secrets_dans(texte)
     if secrets:
-        lignes += ["", f"**ALERTE : {len(secrets)} secret(s) probable(s) dans 010-INBOX.md** (AGENTS.md § 10 : secrets dans "
+        lignes += ["", f"**ALERTE : {len(secrets)} secret(s) probable(s) dans 010-INBOX.md** (AGENTS.md § 9 : secrets dans "
                        "100-Confidentiel/ seulement). Ne pas les recopier ni les utiliser ; prévenir le chef de projet, qui "
                        "fait révoquer la clé. Valeurs masquées :"]
         lignes += [f"- ligne {n} : {masque} ({nature})" for n, masque, nature in secrets[:5]]
@@ -1623,7 +1623,7 @@ def main() -> int:
             print("Contrôle des secrets : aucun secret probable dans 100-equipe/ (hors 100-Confidentiel/) ni Log_Works.md.")
             return 0
         print(f"Contrôle des secrets : {len(trouves)} secret(s) probable(s). Ne pas commiter en l'état ; prévenir le chef "
-              "de projet (AGENTS.md § 10). Valeurs masquées :\n")
+              "de projet (AGENTS.md § 9). Valeurs masquées :\n")
         print("\n".join(f"- {t}" for t in trouves))
         return 1
     if args.session and not args.trace:

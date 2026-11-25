@@ -18,7 +18,7 @@ Ordre de priorité, du plus fort au plus faible (détail et exceptions : `AGENTS
 0. Règles de l'éditeur de l'IDE et de l'agent
 1. Le chef de projet dans le chat, sauf sur les interdictions absolues et le feu vert ; l'agent signale dans le chat la règle qu'il écarte et consigne l'écart
 2. `AGENTS.md`, puis décisions écrites du chef de projet (`090-Decisions/`)
-3. Cette charte et les consignes (`050-Consignes/`)
+3. Cette charte (sauf son § 9, au rang 2) et les consignes (`050-Consignes/`)
 4. Documents de cadrage (`000-Cadrage/`)
 5. Handoffs, revues, notes
 
@@ -158,7 +158,7 @@ Chaque fichier porte en tête l'agent auteur, la date et le statut. Le nom de l'
 
 ## 7. Évolution de la charte
 
-La charte est amendée par l'orchestrateur sur décision du chef de projet. Chaque amendement est daté et renvoie vers la décision dans `090-Decisions/`.
+La charte est amendée par l'orchestrateur sur décision du chef de projet ; son § 9, partie d'`AGENTS.md`, change comme `AGENTS.md` (`AGENTS.md` § 13). Chaque amendement est daté et renvoie vers la décision dans `090-Decisions/`.
 
 ## 8. Émargement
 
