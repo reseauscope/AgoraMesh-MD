@@ -831,6 +831,13 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
          "ajout seul : remplir le titre {{NOM_PROJET}} du modèle vierge, accepté")
     note(passe({"tool_name": "Write", "tool_input": {"file_path": "100-equipe/010-INBOX.md", "content": debut + ajout}, "cwd": tmp}),
          "ajout seul : chemin relatif lu depuis le dossier de la session")
+    crlf = Path(tmp) / "crlf" / "010-INBOX.md"
+    crlf.parent.mkdir()
+    crlf.write_bytes(debut.replace("\n", "\r\n").encode("utf-8"))
+    note(passe({"tool_name": "Write", "tool_input": {"file_path": str(crlf), "content": debut + ajout}}),
+         "ajout seul : INBOX en fins de ligne CRLF (Windows), ajout accepté")
+    note(refuse({"tool_name": "Write", "tool_input": {"file_path": str(crlf), "content": ajout}}),
+         "ajout seul : INBOX en fins de ligne CRLF (Windows), écrasement refusé")
 
     # Commandes shell (Claude Code et Codex) : redirection simple, édition sur place, effacement refusés.
     cible = "100-equipe/010-INBOX.md"

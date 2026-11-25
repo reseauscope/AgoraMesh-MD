@@ -121,7 +121,13 @@ def _ajout_seul(avant: str, apres: str) -> bool:
     return False
 
 
+def _lf(texte):
+    """Fins de ligne comparées sans tenir compte de CRLF : une INBOX en CRLF (Windows) reste comparable."""
+    return texte.replace("\r\n", "\n") if isinstance(texte, str) else texte
+
+
 def _apres_edition(avant: str, ancien, nouveau, tout: bool):
+    ancien, nouveau = _lf(ancien), _lf(nouveau)
     if not isinstance(ancien, str) or not isinstance(nouveau, str) or not ancien or ancien not in avant:
         return None  # l'outil échouera de lui-même ; rien à juger
     return avant.replace(ancien, nouveau) if tout else avant.replace(ancien, nouveau, 1)
@@ -140,9 +146,9 @@ def reecriture_inbox(donnees: dict) -> str:
         fichier = _chemin(chemin, donnees)
         if not fichier.is_file():
             return ""  # création : rien à préserver
-        avant = fichier.read_bytes().decode("utf-8")
+        avant = _lf(fichier.read_bytes().decode("utf-8"))
         if outil == "Write":
-            apres = entree.get("content")
+            apres = _lf(entree.get("content"))
         elif outil == "Edit":
             apres = _apres_edition(avant, entree.get("old_string"), entree.get("new_string"),
                                    bool(entree.get("replace_all")))
