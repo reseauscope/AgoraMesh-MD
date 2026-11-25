@@ -408,7 +408,7 @@ def entrees(texte: str) -> list[dict]:
         e["corps"] = "\n".join(actives)
         e["format"] = "titre"
         bloc = _bloc_champs(brut)
-        if bloc is not None and "->" not in e["titre"].split(" : ", 1)[0]:   # la tête du titre, pas l'OBJET
+        if bloc is not None and "->" not in re.split(r"\s*:\s", e["titre"], maxsplit=1)[0]:   # tête du titre, pas l'OBJET
             # Format à champs : seul le bloc est lu. Le corps ne clôt rien, mais un bloc de code ou
             # un commentaire qu'il laisse ouvert rend l'entrée « à vérifier » (un titre placé
             # dedans ouvre quand même une entrée), comme à l'ancien format.

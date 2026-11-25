@@ -480,6 +480,8 @@ cas("un « <!-- » isolé plus haut ne décale pas l'appariement des exemples", 
 for objet in ("PORTAGE PY2 -> PY3", "SUITE DE [#d1]"):
     cas(f"champs : « {objet} » dans l'OBJET : la tâche reste lue au format à champs",
         F("09:00", "Fable", "Sol", objet, ident="o9"), "Sol", ["Sol : " + objet + " [#o9]"])
+cas("champs : deux-points collé à l'heure, « -> » dans l'OBJET : la tâche n'est pas perdue",
+    "## 2026-11-25 09:00 +0100: A -> B\n\n- id : #o8\n- de : Fable\n- à : Sol\n\n---\n", "Sol", ["Sol : 2026-11-25 09:00 +0100: A -> B [#o8]"])
 cas("champs : réponse dont l'OBJET contient « -> » : elle clôt", demande + F("10:00", "Sol", "Fable", "RE -> FABLE", repond="#d1", statut="FAIT"), "Sol")
 trou = demande + "## 2026-11-25 10:00 +0100 : R\n\n- id : #r9\n- de : Sol\n- à : Fable\n\n- répond à : #d1\n- statut : FAIT\n\n---\n"
 note(any(v.CHAMP_HORS_BLOC in x for x in v.entrees_a_verifier(v.entrees(trou))), "champs : ligne vide dans le bloc : champs suivants signalés")
