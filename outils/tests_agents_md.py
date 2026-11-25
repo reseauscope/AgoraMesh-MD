@@ -62,6 +62,41 @@ class RenvoisVersLesRegles(unittest.TestCase):
                 skill = texte(MODELE / ".agents" / "skills" / nom / "SKILL.md")
                 self.assertRegex(skill, r"\n## .*\(règle d'AGENTS\.md § ")
 
+    # Un renvoi mal numéroté lu en pleine action est pire qu'aucun renvoi (repris d'anthropics/oncall-kit,
+    # qui cite ses règles par numéro et par nom) : chaque « § n » cité doit mener à une section qui existe.
+    def _fichiers_cites(self):
+        for base in (MODELE, RACINE / "plugins", RACINE / "outils", RACINE / "README.md"):
+            chemins = [base] if base.is_file() else base.rglob("*")
+            for chemin in chemins:
+                if chemin.is_file() and chemin.suffix in (".md", ".py", ".json") and "__pycache__" not in chemin.parts:
+                    yield chemin
+
+    def test_renvois_numerotes_vers_agents_md(self):
+        titres = set(re.findall(r"^##+ (\d+(?: bis)?)\.", texte(AGENTS), flags=re.M))
+        for chemin in self._fichiers_cites():
+            corps = texte(chemin)
+            cites = set(re.findall(r"AGENTS\.md`? § (\d+(?: bis)?)(?![\d.]\d)", corps))
+            if chemin == AGENTS:  # dans AGENTS.md, un « § n » nu renvoie à AGENTS.md, sauf après « charte »
+                cites |= {m.group(1) for m in re.finditer(r"(?<!charte )§ (\d+(?: bis)?)(?![\d.]\d)", corps)}
+            for n in sorted(cites - titres):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), section=n):
+                    self.fail(f"renvoi à AGENTS.md § {n}, section absente")
+
+    def test_renvois_numerotes_vers_la_charte(self):
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        titres = set(re.findall(r"^##+ (\d+(?:\.\d+)?)\.? ", charte, flags=re.M))
+        for chemin in self._fichiers_cites():
+            for n in sorted(set(re.findall(r"charte`? § (\d+(?:\.\d+)?)", texte(chemin))) - titres):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), section=n):
+                    self.fail(f"renvoi à la charte § {n}, section absente")
+
+    def test_renvois_vers_les_lignes_d_approbations(self):
+        lignes = set(re.findall(r"^\| (A\d+) \|", texte(MODELE / "APPROBATIONS.md"), flags=re.M))
+        for chemin in self._fichiers_cites():
+            for n in sorted(set(re.findall(r"APPROBATIONS\.md`?,? (A\d+)\b", texte(chemin))) - lignes):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), ligne=n):
+                    self.fail(f"renvoi à la ligne {n} d'APPROBATIONS.md, ligne absente")
+
     def test_en_tetes_des_fichiers_communs(self):
         for chemin in (MODELE / "Log_Works.md", MODELE / "100-equipe" / "005-A-TRANCHER-CHEF-DE-PROJET.md"):
             with self.subTest(fichier=chemin.name):
@@ -104,6 +139,39 @@ class RevueEtApprobations(unittest.TestCase):
                          "composition par défaut : l'IDE claude porte l'orchestrateur")
         self.assertEqual(table.get("orchestrateur"), "{{ORCHESTRATEUR}}")
         self.assertIn(table["orchestrateur"], table.get("equipe", []))
+
+
+class ChargementParClaudeCode(unittest.TestCase):
+    """Claude Code ne charge AGENTS.md de lui-même que si le projet n'a pas de CLAUDE.md : le CLAUDE.md du
+    modèle l'importe (@AGENTS.md) et ne porte aucune règle. Réglages du poste ignorés ; régime D demandé."""
+
+    def test_claude_md_importe_agents_md(self):
+        claude = MODELE / "CLAUDE.md"
+        self.assertTrue(claude.is_file(), "CLAUDE.md manque : un /init en créerait un sans AGENTS.md")
+        lignes = [l.strip() for l in texte(claude).splitlines()]
+        self.assertIn("@AGENTS.md", lignes, "CLAUDE.md doit importer AGENTS.md sur une ligne à lui")
+        self.assertLess(claude.stat().st_size, 1_000, "CLAUDE.md ne porte aucune règle : AGENTS.md seul fait foi (§ 2)")
+
+    def test_fichiers_du_poste_ignores(self):
+        import subprocess
+        for chemin in (".claude/settings.local.json", "CLAUDE.local.md"):
+            with self.subTest(fichier=chemin):
+                r = subprocess.run(["git", "check-ignore", "-q", f"AgoraMesh-MD/{chemin}"], cwd=RACINE)
+                if r.returncode == 128:
+                    self.skipTest("pas de dépôt git")
+                self.assertEqual(r.returncode, 0, f"{chemin} serait commité")
+
+    def test_regime_d_demande_accord(self):
+        import json
+        regles = json.loads(texte(MODELE / ".claude" / "settings.json")).get("permissions", {}).get("ask", [])
+        for commande in ("rm -r", "rm -rf", "rm -rfv", "git reset --hard", "git clean", "git checkout .",
+                        "git checkout -- .", "git restore .", "git push --force"):
+            with self.subTest(commande=commande):
+                self.assertIn(f"Bash({commande}:*)", regles)
+        for joker in ("git push -f*", "git push * +*", "git -C * reset --hard*"):
+            with self.subTest(joker=joker):
+                self.assertIn(f"Bash({joker})", regles)
+        self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
 
 
 if __name__ == "__main__":

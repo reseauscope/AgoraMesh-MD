@@ -25,10 +25,13 @@ Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable e
 
 ## 3. Ce que la revue vérifie toujours
 
+Trois réflexes d'abord (repris de l'évaluateur d'anthropics/cwc-long-running-agents) : juger ce que montre une preuve, pas ce que son nom ou le rapport de l'exécutant laisse croire ; un fichier de preuve qui ne s'ouvre pas, ou une sortie absente, est une preuve manquante ; si vous vous surprenez à penser que « ça marche sûrement », arrêtez et cherchez la preuve.
+
 1. Les critères d'acceptation du handoff, un par ligne, avec leur résultat attendu fixé avant l'exécution.
 2. Les contraintes : chemins relatifs, aucun secret (`veille_inbox.py --controle-secrets`), données sensibles restées dans le projet, seuil de modification automatique, horodatages lus sur l'horloge.
 3. La sonde de régression : chaque test ajouté pour un défaut échoue sans la correction, sur une copie jetable.
-4. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
+4. Un skill touché (`.agents/skills/`, `.claude/skills/`) : sa description dit quoi, qui et quand, et quand s'abstenir ; il ne fait rien que sa description ne laisse attendre ; il dit pourquoi une étape compte plutôt qu'empiler des obligations ; moins de 500 lignes, références à un seul niveau, chemins cités existants ; renvoi Claude identique ; cas de déclenchement relus (`.agents/skills/cas-declenchement.json`). Règles d'écriture : `100-equipe/050-Consignes/_GABARIT-skill.md`.
+5. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
 
 ## 4. Rendre le verdict
 

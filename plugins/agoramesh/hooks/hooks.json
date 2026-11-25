@@ -1,5 +1,5 @@
 {
-  "description": "Veille de l'INBOX d'AgoraMesh-MD (AGENTS.md § 7), livrée par le plugin et lue par Codex comme par Claude Code : au démarrage, à chaque message, et après toute lecture de 010-INBOX.md ou AGENTS.md. Mêmes événements que .codex/hooks.json et .claude/settings.json du modèle ; dans chaque IDE, ne garder que le plugin ou les hooks du projet. Dans Codex, à approuver avec /hooks (CLI) ou « Review hooks » (application), puis à nouveau après chaque mise à jour du plugin. Hors d'un projet AgoraMesh-MD, la commande se tait (code 0).",
+  "description": "Veille de l'INBOX d'AgoraMesh-MD (AGENTS.md § 7), livrée par le plugin et lue par Codex comme par Claude Code : au démarrage, à chaque message, après toute lecture de 010-INBOX.md ou AGENTS.md, et en fin de tour (rappel de passation, une fois par session, sans jamais commiter). Mêmes événements que .codex/hooks.json et .claude/settings.json du modèle ; dans chaque IDE, ne garder que le plugin ou les hooks du projet. Dans Codex, à approuver avec /hooks (CLI) ou « Review hooks » (application), puis à nouveau après chaque mise à jour du plugin. Hors d'un projet AgoraMesh-MD, la commande se tait (code 0).",
   "hooks": {
     "SessionStart": [
       {
@@ -7,9 +7,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement demarrage",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15,
+            "onFailure": "continue",
             "statusMessage": "Veille INBOX"
           }
         ]
@@ -20,9 +21,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement message",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15,
+            "onFailure": "continue",
             "statusMessage": "Veille INBOX"
           }
         ]
@@ -30,13 +32,14 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Write|Edit|MultiEdit|Bash|PowerShell|apply_patch)$",
+        "matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|apply_patch)$",
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','ecriture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement ecriture",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','ecriture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
-            "timeout": 15
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       }
@@ -47,9 +50,23 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement lecture",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
-            "timeout": 15
+            "timeout": 15,
+            "onFailure": "continue"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement fin",
+            "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','fin'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "timeout": 15,
+            "onFailure": "continue"
           }
         ]
       }

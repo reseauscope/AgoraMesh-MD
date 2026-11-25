@@ -57,12 +57,15 @@ L'**origine** dit qui peut corriger, donc à qui le constat est adressé :
 - **test** : le banc de test ou le jeu de données du lot ; à l'exécutant ;
 - **handoff** : un critère faux, incomplet ou sans résultat attendu précis ; à l'orchestrateur, qui ajoute une ligne datée au § 8 du handoff ;
 - **environnement** : poste, version, accès, outil ; à l'orchestrateur, ou au chef de projet s'il faut une décision.
+- **procédure** : un skill, un gabarit ou une consigne a conduit l'exécutant au défaut (étape absente, ordre trompeur, exemple faux) ; à l'orchestrateur, qui propose la correction du fichier en cause, relue comme tout lot (`APPROBATIONS.md`, A3 ou A4).
+
+**Corriger la procédure, pas seulement la réponse.** Un défaut corrigé dans le lot sans toucher la procédure qui l'a produit reviendra au lot suivant. Le constat d'origine « procédure » nomme le fichier et le passage. Si le même défaut revient d'un lot à l'autre (même passage cité dans deux revues de `040-Revues/`), la correction de la procédure n'est plus une option : l'orchestrateur la confie comme lot à part, et la revue suivante vérifie qu'elle a eu lieu.
 
 L'auditeur ne remplace jamais un critère par un critère plus faible pour pouvoir conclure : un critère qu'il juge faux est un constat d'origine « handoff ».
 
 | N° | Gravité | Origine | Déclencheur (comment le reproduire) | Conséquence observée | Preuve (commande, sortie, chemin) | Marqueur |
 |---|---|---|---|---|---|---|
-| 1 | bloquant / important / mineur / préexistant | code / test / handoff / environnement | | | | [vérifié] / [supposé] |
+| 1 | bloquant / important / mineur / préexistant | code / test / handoff / environnement / procédure | | | | [vérifié] / [supposé] |
 
 ### Sonde de régression
 Pour chaque test que le lot ajoute afin de couvrir un défaut : le test doit échouer sans la correction. L'auditeur le montre sur une **copie jetable**, hors du dépôt (dossier temporaire ou `git worktree` supprimé ensuite) : il y retire la correction, lance le test, constate l'échec, puis supprime la copie. Il ne touche jamais au code versionné (`AGENTS.md` § 12). Un échec de compilation ou d'import ne compte pas : c'est l'assertion visée qui doit échouer.

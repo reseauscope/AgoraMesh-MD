@@ -1,6 +1,8 @@
 ---
 name: repondre-a-une-tache
-description: Écrire une entrée dans l'INBOX d'AgoraMesh-MD, en particulier pour répondre à une tâche attribuée (FAIT, EN COURS, BLOQUÉ, REFUS, PRÊT POUR LA REVUE). À utiliser par tout agent avant chaque ajout dans 100-equipe/010-INBOX.md.
+description: Écrire une entrée dans l'INBOX d'AgoraMesh-MD, en particulier pour répondre à une tâche attribuée (FAIT, EN COURS, BLOQUÉ, REFUS, PRÊT POUR LA REVUE). À utiliser par tout agent avant chaque ajout dans 100-equipe/010-INBOX.md. Ne réécrit jamais une entrée existante ; pour confier un lot, skill dispatch.
+license: MIT, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
+compatibility: Python 3.9 ou plus (veille_inbox.py)
 ---
 
 # Répondre à une tâche dans l'INBOX
