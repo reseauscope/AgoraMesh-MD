@@ -5,3 +5,7 @@
 
 # Cache Python (au cas où un outil serait lancé sans -B)
 __pycache__/
+
+# Fichiers personnels de Claude Code (autorisations et notes d'un poste) : jamais commités
+.claude/settings.local.json
+CLAUDE.local.md
