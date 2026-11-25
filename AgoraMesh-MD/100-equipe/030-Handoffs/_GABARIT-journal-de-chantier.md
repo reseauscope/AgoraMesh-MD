@@ -13,7 +13,7 @@
 - **Handoff :** `030-Handoffs/<fichier du handoff>`
 - **Demande d'origine :** `#<identifiant de l'entrée INBOX du dispatch>`
 - **Exécutant :** <agent> · **Auditeur :** <agent>
-- **Sessions :** <une ligne par session de travail, ajoutée à chaque reprise (la *n*-ième ligne est la reprise n° *n*) : poste · IDE · identifiant de session · commit de départ · contrôle de départ (résultat de la commande de tests du handoff lancée une fois avant toute modification, par exemple `527 OK` ou `2 échecs : C3` ; `git status` propre ou non s'il n'y a pas de tests). Un changement de poste ou d'IDE se voit ainsi d'une ligne à l'autre. Pas de chemin : l'identifiant suffit pour retrouver le fichier sur le poste. La session reste sur le poste (`AGENTS.md` § 9).>
+- **Sessions :** <une ligne par session de travail, ajoutée à chaque reprise (la *n*-ième ligne est la reprise n° *n*) : poste · IDE · identifiant de session · commit de départ · contrôle de départ (résultat des commandes des critères du handoff, § 5, qui sont des tests ou des contrôles automatiques, lancées une fois avant toute modification, par exemple `527 OK` ou `2 échecs : C3` ; `git status` propre ou non s'il n'y a pas de tests). Un changement de poste ou d'IDE se voit ainsi d'une ligne à l'autre. Pas de chemin : l'identifiant suffit pour retrouver le fichier sur le poste. La session reste sur le poste (`AGENTS.md` § 9).>
 - **Point de reprise :** <une phrase, tenue à jour : où en est le chantier et quelle est la prochaine action concrète>
 
 ## 1. Avancement
