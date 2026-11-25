@@ -20,7 +20,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest]
+        # Ubuntu 24.04 et non « ubuntu-latest » : setup-python ne fournit pas Python 3.9 pour Ubuntu 26.04.
+        os: [ubuntu-24.04]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13"]
         include:
           # Les hooks appellent « python » : un poste Windows est le cas d'usage le plus courant.
