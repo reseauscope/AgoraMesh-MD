@@ -71,7 +71,7 @@ Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/skills/`, `100-equipe/`) 
 
 ## Version
 
-Le plugin a **sa propre version** (0.3.2 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
+Le plugin a **sa propre version** (0.4.3 depuis le 2026-11-25), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
 
 Elle change à **chaque** modification du dossier `plugins/agoramesh/`, même d'un texte. Claude Code range le plugin installé sous sa version (`~/.claude/plugins/cache/agoramesh-md/agoramesh/<version>/`) : tant qu'elle ne change pas, `claude plugin update` répond « already at the latest version » et garde l'ancien code, même si `main` a avancé `[vérifié]` (Claude Code 2.1.332, mise à jour simulée). Codex, lui, redemande l'approbation des hooks dès que le contenu change.
 

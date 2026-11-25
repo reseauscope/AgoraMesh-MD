@@ -197,6 +197,15 @@ class Plugin(unittest.TestCase):
                          "manifestes et .claude-plugin/marketplace.json, puis lancer "
                          "python outils/synchroniser_plugin.py --enregistrer-version")
 
+    def test_readme_annonce_la_version_des_manifestes(self):
+        """Le README du plugin annonce sa version : elle doit suivre celle des manifestes (écart 0.3.2 / 0.4.2
+        relevé le 2026-11-25), sinon il renseigne mal l'utilisateur sur ce qu'il installe."""
+        texte = (synchroniser_plugin.PLUGIN / "README.md").read_text(encoding="utf-8")
+        trouve = re.search(r"\*\*sa propre version\*\* \((\d+\.\d+\.\d+) depuis", texte)
+        self.assertIsNotNone(trouve, "README du plugin : phrase « **sa propre version** (X.Y.Z depuis … » introuvable")
+        self.assertEqual({trouve.group(1)}, synchroniser_plugin.versions_declarees(),
+                         "README du plugin : version annoncée différente de celle des manifestes")
+
     def test_enregistrer_version_refuse_une_version_inchangee(self):
         s = synchroniser_plugin
         racine = self.tmp / "depot"
