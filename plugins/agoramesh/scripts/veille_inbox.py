@@ -1395,43 +1395,72 @@ def _contenu(texte: str, liste: list[dict], k: int) -> str:
 
 
 def _est_dispatch(texte: str, liste: list[dict], k: int, pilote: str) -> bool:
-    """Vrai si l'entrée confie un lot : pas une réponse, et OBJET qui dit « dispatch », ou corps qui
-    cite un handoff (030-Handoffs/AAAAMMJJ-handoff-…) sous la plume de l'orchestrateur déclaré
-    (de n'importe qui tant qu'il n'est pas déclaré). Simple signalement : rien n'est clos ni attribué."""
+    """Vrai si l'entrée confie un lot, sous la plume de l'orchestrateur déclaré (de n'importe qui tant
+    qu'il n'est pas déclaré), sans statut : OBJET qui dit « dispatch » (un re-dispatch peut répondre
+    à une entrée), ou, hors réponse, corps qui cite un handoff (030-Handoffs/AAAAMMJJ-handoff-…).
+    Simple signalement : rien n'est clos ni attribué."""
     e = liste[k]
-    if _references(e["corps"])[0] or REPOND.search(e["corps"]):
+    if pilote and not _est_auteur(e["auteur_nom"], pilote):
+        return False
+    if STATUT.search(e["corps"]) or any(STATUT.match(l) for l in e["corps"].split("\n")):
         return False
     if DISPATCH_OBJET.search(_plat(e.get("objet") or e["titre"])):
         return True
-    return (not pilote or _est_auteur(e["auteur_nom"], pilote)) and bool(HANDOFF_CITE.search(_contenu(texte, liste, k)))
+    reponse = bool(_references(e["corps"])[0]) or any(REPOND.match(l) for l in e["corps"].split("\n"))
+    return not reponse and bool(HANDOFF_CITE.search(_contenu(texte, liste, k)))
+
+
+def _executants(e: dict) -> list[str]:
+    """Noms distincts du champ « à », « Opus et Sol » ou « Opus & Sol » comptant pour deux."""
+    noms = []
+    for n in _noms(e["dest"]):
+        noms += [" ".join(x.split()) for x in re.split(r"[&/]|\bet\b", n) if x.strip()]
+    return list(dict.fromkeys(noms))
+
+
+def _faute_routage(texte: str, liste: list[dict], k: int, pilote: str) -> list[str]:
+    e = liste[k]
+    fautes = []
+    _, libelle = _statut(e["corps"])
+    if libelle == "REFUS":
+        for r in _references(e["corps"])[0]:
+            cibles = [x for x in liste[:k] if x["id"] == r]
+            if len(cibles) != 1 or _est_auteur(cibles[0]["auteur_nom"], e["auteur_nom"]):
+                continue                                    # inconnue ou en double : signalée ailleurs
+            auteur = cibles[0]["auteur_nom"]
+            if not any(n == auteur for n in _noms(e["dest"])):
+                if any(n == auteur for n in _noms(e["cc"])):
+                    ou = "seulement en copie"
+                elif _collective(e):
+                    ou = "couvert par « Tous » sans être nommé dans « à »"
+                else:
+                    ou = "absent de « à »"
+                fautes.append(f"REFUS de #{r}, son auteur ({citer(cibles[0]['auteur'], 40)}) est {ou}")
+    elif _est_dispatch(texte, liste, k, pilote):
+        noms = _executants(e)
+        if _collective(e) or len(noms) > 1:
+            combien = "toute l'équipe" if _collective(e) else f"{len(noms)} exécutants"
+            fautes.append(f"dispatch à {combien} dans « à » (un seul exécutant, l'auditeur et les autres en « cc »)")
+    return fautes
 
 
 def routages_fautifs(texte: str, liste: list[dict], rangs: list[int], pilote: str | None = None) -> list[str]:
     """Entrées (parmi `rangs`) qui enfreignent les règles de routage d'AGENTS.md § 7 :
     un REFUS qui ne porte pas dans « à » l'auteur de l'entrée refusée (le lot resterait sans
-    propriétaire), et un dispatch qui nomme plus d'un exécutant dans « à »."""
+    propriétaire), et un dispatch qui nomme plus d'un exécutant dans « à ». Une entrée fautive est
+    réglée dès que son auteur écrit plus loin une entrée sans faute de routage qui y répond
+    (« répond à : #<son identifiant> »)."""
     pilote = orchestrateur_declare() if pilote is None else pilote
     sortie = []
     for k in rangs:
+        fautes = _faute_routage(texte, liste, k, pilote)
+        if not fautes:
+            continue
         e = liste[k]
-        _, libelle = _statut(e["corps"])
-        if libelle == "REFUS":
-            refs, _ = _references(e["corps"])
-            for r in refs:
-                cibles = [x for x in liste[:k] if x["id"] == r]
-                if len(cibles) != 1 or _est_auteur(cibles[0]["auteur_nom"], e["auteur_nom"]):
-                    continue                                    # inconnue ou en double : signalée ailleurs
-                auteur = cibles[0]["auteur_nom"]
-                if not any(n == auteur for n in _noms(e["dest"])):
-                    ou = "seulement en copie" if any(n == auteur for n in _noms(e["cc"])) else "absent de « à »"
-                    sortie.append(f"{_affiche(e)} : REFUS de #{r}, son auteur ({citer(cibles[0]['auteur'], 40)}) "
-                                  f"est {ou}")
-        elif _est_dispatch(texte, liste, k, pilote):
-            noms = _noms(e["dest"])
-            if _collective(e) or len(noms) > 1:
-                combien = "toute l'équipe" if _collective(e) else f"{len(noms)} exécutants"
-                sortie.append(f"{_affiche(e)} : dispatch à {combien} dans « à » (un seul exécutant, "
-                              "l'auditeur et les autres en « cc »)")
+        if any(_est_auteur(x["auteur_nom"], e["auteur_nom"]) and e["id"] in _references(x["corps"])[0]
+               and not _faute_routage(texte, liste, j, pilote) for j, x in enumerate(liste) if j > k):
+            continue
+        sortie += [f"{_affiche(e)} : {f}" for f in fautes]
     return sortie
 
 
@@ -1451,16 +1480,19 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
             ide: str = "") -> tuple[str, int]:
     """Construit le rapport ; renvoie (texte, nombre d'entrées nouvelles).
     Avec seulement_si_nouveau, renvoie un texte vide s'il n'y a rien de nouveau."""
+    if not INBOX.exists():
+        return ("INBOX introuvable : 100-equipe/010-INBOX.md\n- État : panne", 0)
     texte, n, _ = rapport_et_etat(agent, maj, seulement_si_nouveau, ide)
     return texte, n
 
 
 def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = False,
-                    ide: str = "") -> tuple[str, int, list[str]]:
+                    ide: str = "", ecrire: bool = True) -> tuple[str, int, list[str]]:
     """Comme rapport, avec en plus la liste des alertes : vide, l'état est « ok » ; sinon « alerte ».
-    L'état « panne » est celui où ce calcul échoue (veille_hook.py, --etat)."""
+    L'état « panne » est celui où ce calcul échoue (veille_hook.py, --etat). Sans `ecrire`, rien
+    n'est écrit sur disque (ni rapport ni pointeur)."""
     if not INBOX.exists():
-        return ("INBOX introuvable : 100-equipe/010-INBOX.md", 0, ["INBOX introuvable"])
+        raise FileNotFoundError("INBOX introuvable : 100-equipe/010-INBOX.md")
     suffixe = suffixe_lecteur(agent, ide)
     pointeur = ICI / (f".inbox-lastread-{suffixe}" if suffixe else ".inbox-lastread")
     fichier_rapport = ICI / (f"derniere-detection-{suffixe}.md" if suffixe else "derniere-detection.md")
@@ -1634,7 +1666,6 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
 
     feux = feux_verts_cites(texte, liste, rang_nouvelles)
     if feux:
-        alertes.append("feux verts cités")
         lignes += ["", f"## Feux verts cités : {len(feux)}",
                    "Ces entrées nouvelles parlent d'un feu vert ou d'une autorisation. Rappel : une autorisation ne vaut que "
                    "donnée par le chef de projet dans le chat, ou dans 090-Decisions/, et pour ce qu'elle nomme (AGENTS.md "
@@ -1648,8 +1679,8 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
         lignes += ["", f"## Routage à corriger : {len(routage)}",
                    "Un refus revient à qui a confié la tâche : `REFUS` porte dans « à » l'auteur de l'entrée refusée, "
                    "jamais seulement en copie, sinon le lot reste sans propriétaire. Un dispatch ne nomme qu'un exécutant "
-                   "dans « à » ; l'auditeur et les autres vont en « cc » (AGENTS.md § 7). L'auteur écrit une entrée "
-                   "corrective (champ « remplace »).", ""]
+                   "dans « à » ; l'auditeur et les autres vont en « cc » (AGENTS.md § 7). L'auteur écrit une nouvelle "
+                   "entrée bien adressée, avec « répond à : #<identifiant de l'entrée fautive> » : l'alerte s'éteint.", ""]
         lignes += [f"- {t}" for t in routage]
 
     mal = _mal_formes(nouvelles)
@@ -1667,8 +1698,9 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
     sortie = "\n".join(lignes)
 
     try:
-        ecrire_sur(fichier_rapport, sortie + "\n")
-        if maj:
+        if ecrire:
+            ecrire_sur(fichier_rapport, sortie + "\n")
+        if maj and ecrire:
             ecrire_sur(pointeur, f"{len(octets)} {empreinte(octets)}\n")
     except OSError:
         pass
@@ -1709,9 +1741,7 @@ def main() -> int:
     if args.etat:
         agent = args.agent or (agent_de_l_ide(args.ide) if args.ide else os.environ.get("AGENT_NOM", ""))
         try:
-            if not INBOX.exists():
-                raise OSError("INBOX introuvable : 100-equipe/010-INBOX.md")
-            _, nouvelles, alertes = rapport_et_etat(agent, maj=False, ide=args.ide)
+            _, nouvelles, alertes = rapport_et_etat(agent, maj=False, ide=args.ide, ecrire=False)
             etat = {"etat": ETAT_ALERTE if alertes else ETAT_OK, "alertes": alertes, "agent": agent,
                     "entrees_nouvelles": nouvelles}
         except Exception as erreur:  # dans le doute, c'est non : une veille qui échoue le dit

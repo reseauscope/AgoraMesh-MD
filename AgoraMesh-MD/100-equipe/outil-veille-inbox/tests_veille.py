@@ -1019,6 +1019,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     note("- État : alerte (secrets probables, routage à corriger)" in sortie.split("\n- Entrées nouvelles")[0]
          and "## Routage à corriger : 1" in sortie and "#ge2" in sortie.split("## Routage à corriger")[1],
          "état : « État : alerte (motifs) » en tête, section « Routage à corriger »", sortie[:600])
+    inbox.write_text(debut, encoding="utf-8")
+    crochet("demarrage")                           # pointeur remis sur l'INBOX de départ
+    inbox.write_text(debut + F("09:40", "Sol", "Opus", "COMMIT", ident="ge3", corps="Feu vert reçu."), encoding="utf-8")
+    for f in outil.glob("derniere-detection*.md"):
+        f.unlink()
+    code, etat = etat_cli()
+    note(code == 0 and etat["etat"] == "ok" and not list(outil.glob("derniere-detection*.md")),
+         "commande --etat : un feu vert cité (simple rappel) laisse l'état ok ; aucun rapport écrit", str(etat))
     inbox.unlink()
     inbox.mkdir()
     code, etat = etat_cli()
@@ -1066,6 +1074,24 @@ note(routage(confie, F("09:10", "Opus", "Fable, Sol", "LOT L3", ident="r10", rep
                        corps=handoff)) == [], "routage : une réponse qui cite le handoff n'est pas un dispatch")
 note(routage(F("09:00", "Fable (orchestrateur)", "Opus, Sol", "DISPATCHER PLUS TARD", ident="r11")) == [],
      "routage : « DISPATCHER » n'est pas « DISPATCH » (frontières de mots)")
+note(routage(F("09:00", "Opus", "Fable, Sol", "QUESTION SUR LE DISPATCH", ident="r12")) == [],
+     "routage : orchestrateur déclaré, un autre agent qui écrit « dispatch » dans l'objet n'écrit pas un dispatch")
+fautes = routage(F("09:00", "Fable (orchestrateur)", "Opus et Sol", "DISPATCH LOT L5", ident="r13"))
+note(len(fautes) == 1 and "2 exécutants" in fautes[0], "routage : « Opus et Sol » compte pour deux exécutants", str(fautes))
+note(routage(F("09:00", "Fable (orchestrateur)", "Opus, Opus", "DISPATCH LOT L5", ident="r14")) == [],
+     "routage : un nom répété ne fait pas deux exécutants")
+fautif = F("09:00", "Fable (orchestrateur)", "Opus, Sol", "DISPATCH LOT L6", ident="r15")
+note(routage(fautif, F("09:05", "Fable (orchestrateur)", "Opus", "DISPATCH LOT L6", ident="r16", cc="Sol", repond="#r15")) == [],
+     "routage : dispatch fautif réglé par un re-dispatch bien adressé qui y répond")
+fautes = routage(fautif, F("09:05", "Fable (orchestrateur)", "Opus, Sol", "DISPATCH LOT L6", ident="r17", repond="#r15"))
+note(len(fautes) == 2 and "#r17" in fautes[1], "routage : un re-dispatch encore fautif ne règle rien et est signalé", str(fautes))
+note(len(routage(fautif, F("09:05", "Opus", "Fable", "DISPATCH LOT L6", ident="r18", repond="#r15", statut="FAIT")))
+     == 1, "routage : la réponse d'un autre agent ne règle pas le dispatch fautif")
+refus_mal = F("09:10", "Opus", "Sol", "REFUS L3", ident="r19", repond="#r1", statut="REFUS")
+note(routage(confie, refus_mal, F("09:15", "Opus", "Fable", "REFUS L3", ident="r20", repond="#r19, #r1", statut="REFUS. Hors périmètre."))
+     == [], "routage : refus mal adressé réglé par un refus réadressé qui y répond")
+fautes = routage(confie, F("09:10", "Opus", "Tous", "REFUS L3", ident="r21", repond="#r1", statut="REFUS"))
+note(len(fautes) == 1 and "« Tous »" in fautes[0], "routage : REFUS à « Tous » signalé, avec le bon motif", str(fautes))
 
 # ---------------------------------------------------------------- Statuts de pilotage : ANNULÉ, SUSPENDU, REPRIS
 _orch_reel = v.orchestrateur_declare
