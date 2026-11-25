@@ -32,8 +32,12 @@ jobs:
         os: [ubuntu-24.04]
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
         include:
-          # Les hooks appellent « python » : un poste Windows est le cas d'usage le plus courant.
+          # Un poste Windows est le cas d'usage le plus courant. Codex y lance « commandWindows » par cmd,
+          # Claude Code « command » par Git Bash : tests_plugin.py rejoue les deux.
           - os: windows-latest
+            python: "3.13"
+          # macOS : python3 sans python sur un poste neuf ; les hooks passent par veille.sh, qui le trouve.
+          - os: macos-latest
             python: "3.13"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

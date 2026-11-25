@@ -16,5 +16,8 @@
     "revue-croisee",
     "orchestration",
     "markdown"
-  ]
+  ],
+  "engines": {
+    "claude-code": ">=2.1.328"
+  }
 }

@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement demarrage",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','demarrage'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15,
             "statusMessage": "Veille INBOX"
@@ -20,7 +20,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement message",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','message'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15,
             "statusMessage": "Veille INBOX"
@@ -34,9 +34,10 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','ecriture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement ecriture",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','ecriture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
-            "timeout": 15
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       }
@@ -47,7 +48,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
+            "command": "sh -c 'r=${PLUGIN_ROOT:-$CLAUDE_PLUGIN_ROOT}; [ -z \"$r\" ] || exec sh \"$r/scripts/veille.sh\" \"$@\"' veille --evenement lecture",
             "commandWindows": "python -I -c \"import os,runpy,sys;sys.dont_write_bytecode=True;r=os.environ.get('PLUGIN_ROOT') or os.environ.get('CLAUDE_PLUGIN_ROOT');sys.argv=['lancer_veille.py','--evenement','lecture'];r and runpy.run_path(os.path.join(r,'scripts','lancer_veille.py'),run_name='__main__')\"",
             "timeout": 15
           }
