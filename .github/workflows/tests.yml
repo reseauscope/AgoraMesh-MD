@@ -44,6 +44,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B 100-equipe/outil-veille-inbox/tests_sessions_et_trace.py
+      - name: Cas de test du skill suivi-avancement
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_suivi_avancement.py
       - name: Cas de test du plugin agoramesh
         env:
           PYTHONUTF8: "1"

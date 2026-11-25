@@ -32,7 +32,7 @@ Historique complet : `CHANGELOG.md`.
 - Gabarits : `030-Handoffs/` (handoff, suivi d'étapes, journal de chantier), `040-Revues/`, `050-Consignes/` (accueil, reprise de session), `060-Etats-des-lieux/`, `090-Decisions/`, `000-Cadrage/`.
 - `100-equipe/outil-veille-inbox/` : veille de l'INBOX par agent (`veille_inbox.py`), adaptateur de hooks (`veille_hook.py`), table IDE → agent (`agents-ide.json`), cas de test (`tests_veille.py`).
 - `.claude/`, `.codex/`, `.agents/` : déclencheurs de veille pour Claude Code, Codex (ChatGPT) et Antigravity.
-- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX. Table de déclenchement : `AGENTS.md` § 6.
+- Procédures pas à pas (skills) : `.agents/skills/` (Codex) et `.claude/skills/` (Claude Code, renvois vers les premiers) : émargement, réponse à une tâche, dispatch, revue croisée, archivage de l'INBOX, point d'avancement vérifié du plan d'action (`suivi-avancement`, avec son script `plan_stats.py`). Table de déclenchement : `AGENTS.md` § 6.
 - `Dev/` : arborescence de code théorique et adaptable.
 
 ## Utilisation
