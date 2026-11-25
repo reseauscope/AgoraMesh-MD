@@ -18,13 +18,13 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 - **Archivage de l'INBOX** : exception à l'ajout seul écrite ; preuve de conservation entrée par entrée.
 
 ### Ajouté
+- **Règle du déclencheur et de la conséquence** pour les revues, sur le modèle des « Code Review Rules » de l'OpenAI Agents SDK : chaque constat nomme un déclencheur rejouable et une conséquence observée ; gravité définie par la conséquence ; un NO-GO cite un constat bloquant `[vérifié]`. `_GABARIT-revue.md` (tableau des constats, remarques hors constat, règles du verdict), `AGENTS.md` § 6, consigne 002.
 - **Répartition des tâches** (qui fait, qui valide) : charte § 3.1.
 - **Un nom unique par agent, une session par agent** ; plusieurs agents dans un même IDE avec `AGENT_NOM` ; indépendance de l'auditeur (autre session, autre éditeur de préférence). `AGENTS.md` § 4 et § 7, `agents-ide.json`.
 - Compositions de référence à noms uniques (développeur dans Claude Code ou dans ChatGPT).
 - **Identifiant d'entrée** : chaque titre de l'INBOX se termine par `[#AAMMJJ-HHMM-<agent>]`, donné par `veille_inbox.py --nouvel-id`.
 - `tests_veille.py` : 149 cas de test de la veille (destinataires et noms composés, références par identifiant, archivage, statuts finaux et non finaux, clés de fichiers, exemple de la présentation, appels réels de la commande et du hook dans un dossier temporaire), à rejouer avant toute modification des scripts.
 - Émargement avec IDE et modèle (charte § 8) ; table d'équipe avec IDE et agents ponctuels (`ETAT-DU-PROJET.md`).
-- **Règle du déclencheur et de la conséquence** pour les revues, sur le modèle des « Code Review Rules » de l'OpenAI Agents SDK : chaque constat nomme un déclencheur rejouable et une conséquence observée ; gravité définie par la conséquence ; un NO-GO cite un constat bloquant `[vérifié]`. `_GABARIT-revue.md` (tableau des constats, remarques hors constat, règles du verdict), `AGENTS.md` § 6, consigne 002.
 
 ### Corrigé
 Relecture croisée de Codex du 2026-11-19 (verdict NO-GO, `REVUE-0.2.0-par-Codex-20261119.md`), corrections ci-dessous :
