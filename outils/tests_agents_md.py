@@ -129,6 +129,18 @@ class RaisonsDesInterdictions(unittest.TestCase):
                 self.assertIn(mot, interdiction.lower(),
                               f"la raison n° {rang} ne suit pas l'interdiction de même rang : {interdiction}")
 
+    def test_decisions_avec_motif(self):
+        # Chaque décision dit pourquoi (repris d'anthropics/claude-constitution : expliquer la règle).
+        dossier = MODELE / "100-equipe" / "090-Decisions"
+        self.assertRegex(texte(dossier / "_GABARIT-decision.md"), r"(?m)^- \*\*Motif :\*\* ")
+        for chemin in sorted(dossier.glob("*-decision-*.md")):
+            with self.subTest(decision=chemin.name):
+                motif = re.search(r"(?m)^- \*\*Motif :\*\* *(.*)$", texte(chemin))
+                self.assertIsNotNone(motif, "ligne « - **Motif :** » absente")
+                valeur = motif.group(1).strip()
+                self.assertTrue(valeur and not valeur.startswith(("<", "*(")),
+                                "motif vide ou laissé au gabarit (écrire « non donné » à défaut)")
+
     def test_renvoi_depuis_le_paragraphe_12(self):
         tete = texte(AGENTS).split("\n## ", 2)[1]
         self.assertIn("charte § 9.5", tete)
