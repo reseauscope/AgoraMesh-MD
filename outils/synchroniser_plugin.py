@@ -75,8 +75,8 @@ def enregistrer_version(dossier: Path = PLUGIN, registre: Path = REGISTRE,
     if ancien and cle(version) <= cle(ancien["version"]):
         raise ValueError(f"le plugin a changé : passer la version au-delà de {ancien['version']} "
                          f"dans les deux manifestes et le catalogue Claude (actuellement {version})")
-    registre.write_text(json.dumps({"version": version, "empreinte": empreinte}, indent=2) + "\n",
-                        encoding="utf-8", newline="\n")
+    with open(registre, "w", encoding="utf-8", newline="\n") as f:  # write_text(newline=) : Python 3.10 et plus
+        f.write(json.dumps({"version": version, "empreinte": empreinte}, indent=2) + "\n")
     return f"enregistré : {version} {empreinte}"
 
 
