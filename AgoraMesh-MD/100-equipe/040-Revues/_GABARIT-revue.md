@@ -52,4 +52,4 @@ GO | GO après corrections | NO-GO | Arbitrage requis
 - **GO** : aucun constat bloquant ni important ; les mineurs et les remarques peuvent attendre.
 - **Arbitrage requis** : un constat dépend d'un choix qui revient au chef de projet (`AGENTS.md` § 7 bis).
 
-Un verdict qui ne cite aucun constat numéroté vaut GO.
+Un NO-GO ou un « GO après corrections » qui ne cite aucun constat numéroté est incomplet : l'exécutant demande à l'auditeur de le compléter, sans corriger à l'aveugle.
