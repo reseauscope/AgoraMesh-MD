@@ -5,19 +5,22 @@ règles 1 et 7) : « la partie jugée ne relâche pas son propre juge » ; ne ja
 ni affaiblir un test pour faire passer une file. Ici, le juge, ce sont les suites de tests, la CI
 et les consignes de revue.
 
-Entre un commit de base et la tête, la garde compte, dans chaque fichier de tests, les sites
+Entre le point de départ de la branche (base de fusion du commit de base et de la tête : des tests
+ajoutés à main depuis ne comptent pas comme retirés) et la tête, la garde compte, dans chaque fichier de tests, les sites
 d'assertion (`note(`, `self.assert…(`, `assert `). Un compte qui baisse, ou un fichier de tests
-supprimé, fait échouer la garde, sauf si un message de commit de l'intervalle porte une ligne
+supprimé, fait échouer la garde (un fichier renommé garde son compte), sauf si un message de commit de l'intervalle porte une ligne
 `Tests retirés : <motif>` : le retrait est alors voulu, dit, et relu par l'auditeur. La garde
 liste aussi, pour l'auditeur, les fichiers du juge que le lot modifie (REVIEW.md, APPROBATIONS.md,
 gabarit et skill de revue, CI, outils de contrôle) : les toucher n'est pas interdit, mais le
 handoff doit l'avoir prévu (REVIEW.md § 3).
 
-Compter n'est pas comprendre : une assertion affaiblie sans être retirée (tolérance relâchée,
-valeur exacte remplacée par « vrai ») passe la garde. C'est à la revue de la voir ; la garde
-attrape le cas mécanique, le plus fréquent. Bibliothèque standard seule, aucun service payant.
+Compter n'est pas comprendre. La garde attrape un fichier supprimé et un site d'assertion retiré ou
+mis en commentaire `#`. Elle ne voit pas une assertion affaiblie (tolérance relâchée, valeur exacte
+remplacée par « vrai »), un cas mis dans une chaîne, sous `if False` ou `skip`, des paramètres
+retirés d'une boucle de cas, ni une suite retirée d'une liste : c'est à la revue de les voir
+(REVIEW.md § 3, point 5). Bibliothèque standard seule, aucun service payant.
 
-  python -B outils/garde_juge.py --base origin/main           # base..HEAD
+  python -B outils/garde_juge.py --base origin/main           # depuis le départ de la branche
   python -B outils/garde_juge.py --base <commit> --tete <ref>
 
 Code de sortie : 0 si aucun test n'est retiré sans motif, 1 sinon, 2 si git échoue.
@@ -31,7 +34,7 @@ import sys
 from pathlib import PurePosixPath
 
 ASSERTION = re.compile(r"(?<![\w.])note\(|\bself\.assert[A-Z]\w*\(|^\s*assert\s", re.M)
-MOTIF = re.compile(r"^\s*Tests retir[ée]s\s*:\s*\S", re.M | re.I)
+MOTIF = re.compile(r"^\s*Tests? retir[ée]e?s?\s*:\s*\S", re.M | re.I)
 # Fichiers qui jugent un lot, en plus des fichiers de tests : à relire si le lot les touche.
 JUGE = (
     "AgoraMesh-MD/REVIEW.md", "AgoraMesh-MD/APPROBATIONS.md", "AgoraMesh-MD/AGENTS.md",
@@ -76,8 +79,14 @@ def comptes(ref: str) -> dict[str, int]:
 
 
 def examiner(base: str, tete: str) -> tuple[list[str], list[str], list[str], bool]:
-    """(baisses, hausses, fichiers du juge touchés, motif donné)."""
-    avant, apres = comptes(base), comptes(tete)
+    """(baisses, hausses, fichiers du juge touchés, motif donné). Les comptes partent de la base de
+    fusion : la commande locale ne voit pas en baisse un fichier que main a enrichi depuis."""
+    depart = git("merge-base", base, tete).strip()
+    avant, apres = comptes(depart), comptes(tete)
+    for ligne in git("diff", "--name-status", "-M", depart, tete).splitlines():
+        champs = ligne.split("\t")
+        if champs[0].startswith("R") and len(champs) == 3 and champs[1] in avant:
+            avant[champs[2]] = avant.pop(champs[1])  # renommé : comparé sous son nouveau nom
     baisses, hausses = [], []
     for f in sorted(set(avant) | set(apres)):
         a, b = avant.get(f, 0), apres.get(f)
@@ -87,8 +96,8 @@ def examiner(base: str, tete: str) -> tuple[list[str], list[str], list[str], boo
             baisses.append(f"{f} : {a} -> {b} assertions")
         elif b > a:
             hausses.append(f"{f} : {a} -> {b} assertions")
-    touches = [f for f in git("diff", "--name-only", f"{base}...{tete}").splitlines() if est_du_juge(f)]
-    motif = bool(MOTIF.search(git("log", "--format=%B", f"{base}..{tete}")))
+    touches = [f for f in git("diff", "--name-only", depart, tete).splitlines() if est_du_juge(f)]
+    motif = bool(MOTIF.search(git("log", "--format=%B", f"{depart}..{tete}")))
     return baisses, hausses, touches, motif
 
 

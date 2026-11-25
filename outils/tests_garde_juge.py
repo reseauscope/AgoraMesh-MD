@@ -105,6 +105,32 @@ class Garde(unittest.TestCase):
         self.assertIn("À RELIRE", sortie)
         self.assertIn("AgoraMesh-MD/REVIEW.md", sortie)
 
+    def test_main_enrichi_depuis_le_depart(self):
+        """Constat 1 de la revue : des assertions ajoutées à la base après le départ ne comptent pas comme retirées."""
+        self.git("checkout", "-q", "-b", "lot")
+        self.ecrire("Dev/a.py", "x = 1\n")
+        self.commit("lot")
+        self.git("checkout", "-q", "-")
+        self.ecrire("outils/tests_x.py", TESTS + "    self.assertIn(1, [1])\n")
+        self.commit("main avance")
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", "lot")
+        code, sortie = self.garde()
+        self.assertEqual(code, 0, sortie)
+
+    def test_fichier_renomme(self):
+        self.git("mv", "outils/tests_x.py", "outils/tests_y.py")
+        self.commit("renomme")
+        code, sortie = self.garde()
+        self.assertEqual(code, 0, sortie)
+        self.assertNotIn("supprimé", sortie)
+
+    def test_motif_au_singulier(self):
+        self.ecrire("outils/tests_x.py", TESTS.replace("    assert h()\n", ""))
+        self.commit("retire h\n\nTest retiré : assert h(), fonction h supprimée")
+        code, sortie = self.garde()
+        self.assertEqual(code, 0, sortie)
+
     def test_base_inconnue(self):
         r = subprocess.run([sys.executable, "-B", str(GARDE), "--base", "inexistante"], cwd=self.dossier,
                            capture_output=True, text=True, encoding="utf-8")

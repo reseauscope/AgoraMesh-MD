@@ -12,7 +12,7 @@ Version courte : la règle complète est dans `AgoraMesh-MD/AGENTS.md`, `REVIEW.
 
 - [ ] Critères d'acceptation écrits avant l'exécution, chacun rejoué, avec son résultat
 - [ ] Un test ajouté pour un défaut échoue sans la correction (sonde de régression)
-- [ ] Aucun test retiré, commenté ni affaibli ; sinon une ligne « Tests retirés : <motif> » dans un commit (`python -B outils/garde_juge.py --base origin/main`)
+- [ ] Aucun test retiré, commenté ni affaibli ; sinon une ligne « Tests retirés : <motif> » dans un commit (la CI en contrôle la part mécanique : `python -B outils/garde_juge.py --base origin/main`)
 - [ ] Aucun service payant utilisé (abonnement, API, jetons facturés, service de revue ou de CI payant), ou décision A1 jointe
 - [ ] `python 100-equipe/outil-veille-inbox/veille_inbox.py --controle-secrets` en code 0 (depuis `AgoraMesh-MD/`)
 - [ ] `AGENTS.md` sous 30 000 octets, interdictions absolues en tête (`python -B outils/tests_agents_md.py`)
