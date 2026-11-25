@@ -39,7 +39,8 @@ Les choix faits par l'exécutant **dans son périmètre** (structure du code, no
 Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la levée des réserves. L'auditeur le lit avant de relire le code.
 
 - **Livré :** <fichiers créés ou modifiés, chemins relatifs>
-- **Critères d'acceptation :** <pour chacun : commande lancée, résultat obtenu, conforme ou non>
+- **Candidat livré :** commit de base `<empreinte courte>` ; empreinte SHA-256 de chaque fichier livré, ou de `git diff <base>`. La même empreinte figure dans l'entrée `PRÊT POUR LA REVUE` ; elle change à chaque correction.
+- **Critères d'acceptation :** <pour chacun, par son numéro C1, C2… : commande lancée, résultat obtenu, conforme ou non>
 - **Écarts au handoff :** <néant | lesquels, et pourquoi>
 - **Reste à faire, limites connues :** <…>
 - **Leçons pour les prochains lots :** <…>

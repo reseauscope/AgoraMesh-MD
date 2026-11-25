@@ -38,11 +38,13 @@ L'exécutant ne modifie pas ce handoff. Il vérifie chaque point lui-même, puis
 ## 5. Livrables attendus
 <Liste précise : fichiers, tests, rapport.>
 
-**Critères d'acceptation.** Chacun se vérifie par une commande ou une observation, avec le résultat attendu : l'exécutant les rejoue avant de demander la revue, l'auditeur les rejoue pendant la revue.
+**Critères d'acceptation.** Chacun porte un numéro (`C1`, `C2`…) et se vérifie par une commande ou une observation, avec le résultat attendu : l'exécutant les rejoue avant de demander la revue, l'auditeur les rejoue pendant la revue et rend une ligne par numéro (`040-Revues/_GABARIT-revue.md`, § 1).
 
-| Critère | Commande ou observation | Résultat attendu |
-|---|---|---|
-| <ce qui doit être vrai> | <commande exacte, depuis la racine du projet> | <sortie, code de retour, fichier produit> |
+Le résultat attendu est fixé ici par l'orchestrateur **avant l'exécution**. Ni l'exécutant ni l'auditeur ne le recopient de ce que le code produit : la sortie actuelle n'est pas une référence. Un critère sans résultat attendu précis revient à l'orchestrateur avant la revue.
+
+| N° | Critère | Commande ou observation | Résultat attendu |
+|---|---|---|---|
+| C1 | <ce qui doit être vrai> | <commande exacte, depuis la racine du projet> | <sortie, code de retour, fichier produit> |
 
 ## 6. Revue croisée à prévoir
 <Auditeur, points d'attention, date non fixée : « dès que [étape] est terminée ».>
