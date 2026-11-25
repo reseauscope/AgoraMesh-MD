@@ -28,7 +28,7 @@ Chaque constat entre dans une seule classe. Il nomme un déclencheur rejouable e
 1. Les critères d'acceptation du handoff, un par ligne, avec leur résultat attendu fixé avant l'exécution.
 2. Les contraintes : chemins relatifs, aucun secret (`veille_inbox.py --controle-secrets`), données sensibles restées dans le projet, seuil de modification automatique, horodatages lus sur l'horloge.
 3. La sonde de régression : chaque test ajouté pour un défaut échoue sans la correction, sur une copie jetable.
-4. Les approbations : le lot ne demande pas plus que ce qu'`APPROBATIONS.md` permet sans accord ; sinon, la revue nomme la ligne de la politique et la preuve qui manque.
+4. Les approbations : les preuves « à la revue » de la ligne d'`APPROBATIONS.md` qui s'applique existent ; sinon, la revue nomme la ligne et la preuve qui manque. Un manquement à une règle d'`AGENTS.md` (service payant, régime D) est bloquant.
 
 ## 4. Rendre le verdict
 
