@@ -95,22 +95,39 @@ def main() -> int:
 
         # 1) La garde mord : sans cela, un essai vert ne prouverait rien.
         temoin = projet / "ecriture-interdite.txt"
+        # Chaque sonde écrit « DÉMARRÉ » avant d'agir et « REFUSÉ » si l'action lève une erreur :
+        # un refus ne compte que si Python a bien tourné dans le bac à sable (srt qui ne démarre
+        # pas, faute d'une dépendance, échoue aussi, mais ne prouve rien).
+        def sonde(action):
+            return [py, "-c", "import socket, sys\nprint('DÉMARRÉ', flush=True)\ntry:\n    "
+                    + action + "\nexcept OSError as e:\n    print('REFUSÉ', type(e).__name__); sys.exit(3)"]
+        connexion = "socket.create_connection(('example.com', 80), timeout=5).close()"
         controles = (
-            ("Python démarre dans le bac à sable", [py, "-c", "print('ok')"], True),
-            ("une connexion sortante échoue",
-             [py, "-c", "import socket; socket.create_connection(('example.com', 80), timeout=5)"], False),
-            ("une écriture hors du dossier permis échoue",
-             [py, "-c", f"open({str(temoin)!r}, 'w').write('x')"], False),
+            ("Python démarre dans le bac à sable", sonde("pass"), True),
+            ("une connexion sortante est refusée", sonde(connexion), False),
+            ("une écriture hors du dossier permis est refusée",
+             sonde(f"open({str(temoin)!r}, 'w').write('x')"), False),
             ("une écriture dans le dossier permis réussit",
-             [py, "-c", f"open({str(outil / 'essai-bac-a-sable.tmp')!r}, 'w').write('x')"], True),
+             sonde(f"open({str(outil / 'essai-bac-a-sable.tmp')!r}, 'w').write('x')"), True),
         )
-        for nom, argv, attendu in controles:
+        for nom, argv, permis in controles:
             r = confine(srt, regl_veille, argv, projet, env)
-            ok = (r.returncode == 0) == attendu
+            demarre = "DÉMARRÉ" in r.stdout
+            ok = demarre and (r.returncode == 0 if permis else (r.returncode == 3 and "REFUSÉ" in r.stdout))
             print(f"{'OK  ' if ok else 'ÉCHEC'} garde : {nom} (code {r.returncode})")
             if not ok:
                 echecs.append(f"garde : {nom}")
                 print((r.stdout + r.stderr)[-1500:])
+        # Le refus de la connexion ne prouve quelque chose que si elle passe hors du bac à sable.
+        libre = subprocess.run(sonde(connexion), capture_output=True, text=True, encoding="utf-8",
+                               errors="replace", timeout=60, env=env)
+        if libre.returncode == 0:
+            print("OK   garde : la même connexion passe hors du bac à sable")
+        elif args.exiger:
+            echecs.append("garde : pas de réseau hors du bac à sable, refus non probant")
+            print("ÉCHEC garde : la connexion échoue aussi hors du bac à sable : refus non probant")
+        else:
+            print("NOTE garde : pas de réseau hors du bac à sable ici ; le refus de connexion n'est pas probant")
         if temoin.exists():
             echecs.append("garde : le fichier interdit a été écrit")
         (outil / "essai-bac-a-sable.tmp").unlink(missing_ok=True)

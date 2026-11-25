@@ -106,12 +106,12 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "22"
-      # bubblewrap et socat ; Ubuntu 24.04 refuse par défaut les espaces de noms aux utilisateurs
+      # bubblewrap, socat et ripgrep (srt y cherche les fichiers protégés) ; Ubuntu 24.04 refuse par défaut les espaces de noms aux utilisateurs
       # non privilégiés (AppArmor), dont bubblewrap a besoin.
-      - name: Installer bubblewrap, socat et srt ${{ env.SRT_VERSION }}
+      - name: Installer bubblewrap, socat, ripgrep et srt ${{ env.SRT_VERSION }}
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q bubblewrap socat
+          sudo apt-get install -y -q bubblewrap socat ripgrep
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           npm install -g "@anthropic-ai/sandbox-runtime@${SRT_VERSION}"
           srt --version
