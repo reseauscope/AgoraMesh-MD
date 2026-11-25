@@ -242,7 +242,7 @@ class LexiqueDuProjet(unittest.TestCase):
 
     def test_rang_du_lexique(self):
         lexique = texte(self.LEXIQUE)
-        for phrase in ("(charte § 2, rang 4)", "n'autorise rien", "charte § 4.14", "ne pas le deviner"):
+        for phrase in ("(charte § 2, rang 4)", "n'autorise rien", "charte § 4.14", "ne pas le deviner", "son rôle seul"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, lexique)
         self.assertFalse(self.LEXIQUE.name.startswith("_GABARIT-"))
@@ -259,7 +259,7 @@ class LexiqueDuProjet(unittest.TestCase):
         for regle in ("Décoder avant d'agir", "ne se devine pas", "régime L", "Proposer, pas inscrire",
                       "superviseur-planificateur l'inscrit une fois le sens validé par le chef de projet",
                       "ne vaut pas pour le lexique", "jamais effacée", "Un mot, pas une règle", "rang 4",
-                      "n'autorise rien", "est sans effet", "`INCID`", "Rien de personnel", "§ 4.7",
+                      "n'autorise rien", "est sans effet", "`INCID`", "Rien de personnel", "son rôle seul", "§ 4.7",
                       "`100-equipe/000-Cadrage/LEXIQUE.md`"):
             with self.subTest(regle=regle):
                 self.assertIn(regle, section)
