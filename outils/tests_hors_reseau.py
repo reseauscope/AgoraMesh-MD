@@ -22,6 +22,7 @@ SUITES = (
     (RACINE / "AgoraMesh-MD", "100-equipe/outil-veille-inbox/tests_sessions_et_trace.py"),
     (RACINE, "outils/tests_suivi_avancement.py"),
     (RACINE, "outils/tests_plugin.py"),
+    (RACINE, "outils/tests_agents_md.py"),
 )
 
 

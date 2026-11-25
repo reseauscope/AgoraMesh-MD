@@ -18,3 +18,9 @@ Règle : `AGENTS.md` § 7, « Rituel de remise au propre ». C'est la seule exce
 7. Après le feu vert seulement : remplacer l'INBOX par l'actif prévu, ajouter une ligne `ORGA` à `Log_Works.md`, et relancer la veille pour vérifier que rien n'a changé.
 
 Ne pas faire : retirer une entrée encore ouverte pour un membre, réécrire ou résumer une entrée, archiver sans instantané, retirer quoi que ce soit avant le feu vert.
+
+## Membres contrôlés (règle d'AGENTS.md § 7)
+
+Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que comme lui. En cas d'écart, `AGENTS.md` prime.
+
+La veille calcule l'état des tâches sur l'actif seul : retirer une réponse peut rouvrir la tâche qu'elle fermait. Les membres sont ceux de la liste `equipe` d'`agents-ide.json`, que l'orchestrateur tient à jour, plus les noms présents dans l'INBOX : un agent qui n'a encore rien écrit garde ainsi ses tâches adressées à `Tous`. Sans cette liste, si elle contient un champ non renseigné ou un nom réservé, ou si elle omet un nom présent dans l'INBOX (auteur, destinataire ou copie), le retrait d'une entrée adressée à `Tous` est refusé. Un agent absent à la fois de la liste et de l'INBOX échappe au contrôle : la liste se complète dès l'arrivée d'un agent. `--sauf` ne vaut que pour le destinataire nommé ; les autres restent contrôlés.

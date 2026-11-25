@@ -63,7 +63,11 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_plugin.py
-      # Test de l'avion : les quatre suites rejouées avec toute sortie réseau refusée et consignée.
+      - name: Taille et ordre d'AGENTS.md (moins de 30 Ko, lu en entier par Codex)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_agents_md.py
+      # Test de l'avion : les cinq suites rejouées avec toute sortie réseau refusée et consignée.
       - name: Cas de test hors réseau
         env:
           PYTHONUTF8: "1"

@@ -49,7 +49,7 @@ Squelette prêt à remplir, avec l'heure lue sur l'horloge et un identifiant neu
 > - **Statuts finaux**, les seuls qui closent une tâche : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Commentaire après un point (`FAIT. GO après corrections.`), aucune autre ponctuation (`FAIT (tests OK)` ne clôt pas). Autres statuts usuels : `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET`, `AUCUN COMMIT`. `ANNULÉ`, `SUSPENDU`, `REPRIS` : orchestrateur seul. Qui écrit quel statut, et ce qu'il clôt : `AGENTS.md` § 7, « Cycle de vie d'une tâche ».
 > - Dans le doute, rien ne se ferme : champ inconnu, répété ou laissé `<…>`, identifiant mal écrit. La veille le signale ; l'auteur écrit une nouvelle entrée correcte.
 > - Dans un exemple, un titre daté s'écrit en citation (`> ## 2026-…`) : en colonne 1, il ouvre une entrée réelle.
-> - Veille : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Règle complète (identifiants en double, ancien format à flèche toujours lu) : `AGENTS.md` § 7.
+> - Veille : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Règle complète (identifiants en double, ancien format à flèche toujours lu) : skill `repondre-a-une-tache`, « Format d'une entrée » (règle d'`AGENTS.md` § 7).
 > - Une question pour le chef de projet va dans `005-A-TRANCHER-CHEF-DE-PROJET.md` et lui est posée aussitôt dans le chat (`AGENTS.md` § 7 bis) ; l'INBOX y renvoie.
 
 Suivi des étapes d'un chantier : voir `030-Handoffs/_GABARIT-etapes-coding.md` (une entrée signée par étape faite ; personne ne coche dans l'entrée d'un autre).
