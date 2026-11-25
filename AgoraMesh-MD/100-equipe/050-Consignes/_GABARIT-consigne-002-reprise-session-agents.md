@@ -10,7 +10,7 @@
 ## 1. Ce que fait l'agent à chaque reprise
 
 1. **Veille.** Elle se déclenche d'elle-même à la lecture de `AGENTS.md` ou de l'INBOX (hooks Claude Code et Codex, règle Antigravity) ; sinon lancer `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"`. Puis relire dans `100-equipe/010-INBOX.md` chaque entrée signalée : le rapport de veille n'est qu'un index.
-2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu. Pour un chantier déjà commencé, relire son journal de chantier (`030-Handoffs/AAAAMMJJ-journal-<chantier>-<agent>.md`), à commencer par le « Point de reprise ».
+2. **Relevé.** Lister ses tâches ouvertes : entrées, dispatchs, handoffs, revues demandées et points à trancher qui le nomment et auxquels il n'a pas encore répondu. Pour un chantier déjà commencé, relire son journal de chantier (`030-Handoffs/AAAAMMJJ-journal-<chantier>-<agent>.md`), à commencer par le « Point de reprise ». Reprise n° *n* : la session ajoute sa ligne à « Sessions » en tête du journal (la *n*-ième), repart de l'état du dossier et ne rejoue pas un constat marqué `[vérifié]` dans le journal, sauf si un fichier qu'il couvre a changé depuis le commit de départ de la session qui l'a établi (`git diff --stat <commit> -- <fichiers>`). Un poste ou un IDE différent de la ligne précédente se signale dans le journal (section 2).
 3. **Traitement, une tâche après l'autre, dans l'ordre du fichier :**
    - l'exécuter et déposer le livrable au chemin convenu ;
    - ajouter une entrée INBOX au format à champs, avec `- répond à : #<identifiant de la tâche>` et `- statut : FAIT` dans son bloc de champs, puis, dans le corps, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
@@ -60,6 +60,7 @@ Tu n'écris pas le code. Tu ne commites qu'après le GO de l'auditeur et mon feu
 Reprise de session {{NOM_PROJET}}. Tu es {{DEVELOPPEUR}}, développeur. Relis AGENTS.md (§ 4 à § 7 bis) et ETAT-DU-PROJET.md, puis lance
 python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "{{DEVELOPPEUR}}"
 Traite les handoffs et dispatchs qui te sont attribués et sans réponse de ta part : code et tests dans Dev/,
+repars du Point de reprise de ton journal sans refaire ce qui y est [vérifié], sauf fichier changé depuis,
 tiens à jour ton journal de chantier dans 100-equipe/030-Handoffs/ (avancement, surprises, décisions, bilan),
 puis entrée INBOX signée avec la preuve (tests passés, fichiers modifiés). Lot prêt : entrée « Statut : PRÊT POUR LA REVUE »
 adressée à {{AUDITEUR}}, cc {{ORCHESTRATEUR}}. Tu ne commites pas et tu ne valides pas ton propre code.
@@ -128,4 +129,4 @@ Reste : <ce qui n'est pas fait, sans date butoir>
 - **Squelette** prêt à remplir, heure lue sur l'horloge et identifiant neuf : `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>" --modele-entree`. L'identifiant d'une tâche à laquelle on répond est dans son champ `id`, et entre crochets dans le rapport de veille.
 - **Seul le bloc de champs est lu** par la veille, de la ligne sous le titre à la première ligne vide ; le corps est libre.
 - **`répond à`** : des identifiants seulement, séparés par des virgules.
-- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Un commentaire vient après un point : `statut : FAIT. Tests passés.` et non `statut : FAIT (tests passés)`.
+- **Statuts finaux**, les seuls qui closent la tâche pour la veille : `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS`. Un commentaire vient après un point : `statut : FAIT. Tests passés.` et non `statut : FAIT (tests passés)`. Qui écrit quel statut, et ce qu'il clôt : `AGENTS.md` § 7, « Cycle de vie d'une tâche ».

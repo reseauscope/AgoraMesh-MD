@@ -7,7 +7,7 @@
 - **Exécutant désigné :** <agent>
 - **Auditeur :** <agent différent de l'exécutant>
 - **Écart au rôle par défaut (à justifier) :** <néant | explication>
-- **Statut :** brouillon | prêt | en exécution | en revue | clos
+- **Statut :** brouillon | prêt (figé à « prêt » au dispatch ; l'état du chantier se lit dans l'INBOX, `AGENTS.md` § 7, « Cycle de vie d'une tâche »)
 - **Demande d'origine :** <entrée INBOX, décision du chef de projet, note de cadrage>
 - **Journal de l'exécutant :** `030-Handoffs/AAAAMMJJ-journal-<chantier>-<agent>.md` (créé par l'exécutant à partir de `_GABARIT-journal-de-chantier.md`, voir § 8)
 
