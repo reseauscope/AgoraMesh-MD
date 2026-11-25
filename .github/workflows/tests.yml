@@ -1,4 +1,4 @@
-# Rejoue les cas de test de la veille de l'INBOX à chaque poussée et à chaque pull request.
+# Rejoue les cas de test de la veille de l'INBOX et du plugin agoramesh à chaque poussée et à chaque pull request.
 # Versions couvertes : celles qu'annonce le modèle (Python 3.9 ou plus), jusqu'à la dernière stable.
 # Les actions sont épinglées par empreinte de commit ; la version lisible est en commentaire.
 name: Tests de la veille
@@ -39,3 +39,7 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B 100-equipe/outil-veille-inbox/tests_veille.py
+      - name: Cas de test du plugin agoramesh
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_plugin.py
