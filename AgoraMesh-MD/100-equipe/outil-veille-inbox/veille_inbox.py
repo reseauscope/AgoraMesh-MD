@@ -46,7 +46,7 @@ tout ce que lit la veille est dans un bloc de champs, juste sous le titre :
 - Le bloc commence à la première ligne non vide sous le titre, si elle est un champ connu
   (« - <clé> : <valeur> »), et s'arrête à la première ligne qui n'est pas un champ. Un champ
   connu placé plus bas (après une ligne vide, par exemple) n'est pas lu et rend l'entrée
-  « à vérifier ». Le bloc n'est lu que si le titre n'a ni « -> » ni « [#id] » ; sous un titre à
+  « à vérifier ». Le bloc n'est lu que si la tête du titre (avant « : ») n'a pas de « -> » ; sous un titre à
   l'ancien format, un bloc qui porte « répond à » ou « remplace » rend l'entrée « à vérifier ».
 - Clés : id, de, à, cc, répond à, statut, remplace (CLES). Casse, accents, espaces et soulignés
   indifférents dans la clé (« Repond_a » vaut « répond à »).
@@ -408,7 +408,7 @@ def entrees(texte: str) -> list[dict]:
         e["corps"] = "\n".join(actives)
         e["format"] = "titre"
         bloc = _bloc_champs(brut)
-        if bloc is not None and "->" not in e["titre"] and not ID_TITRE.search(e["titre"]):
+        if bloc is not None and "->" not in e["titre"].split(" : ", 1)[0]:   # la tête du titre, pas l'OBJET
             # Format à champs : seul le bloc est lu. Le corps ne clôt rien, mais un bloc de code ou
             # un commentaire qu'il laisse ouvert rend l'entrée « à vérifier » (un titre placé
             # dedans ouvre quand même une entrée), comme à l'ancien format.

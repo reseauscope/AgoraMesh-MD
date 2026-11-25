@@ -477,6 +477,10 @@ deux_faux = ("## 2026-11-19 10:00 - Jean -> Tous : GUIDE [#g2]\n\nExemple :\n\n`
              "## 2026-11-19 10:06 - Codex -> Jean : EXEMPLE 2 [#ex3]\nStatut : EN COURS\n```\n\n---\n")
 cas("un « <!-- » isolé plus haut ne décale pas l'appariement des exemples", J("A", "j1") + isole + deux_faux, "Codex",
     [], ["Tous : GUIDE [#g2]"], ["Codex : A [#j1] [" + v.A_VERIFIER + "]"])
+for objet in ("PORTAGE PY2 -> PY3", "SUITE DE [#d1]"):
+    cas(f"champs : « {objet} » dans l'OBJET : la tâche reste lue au format à champs",
+        F("09:00", "Fable", "Sol", objet, ident="o9"), "Sol", ["Sol : " + objet + " [#o9]"])
+cas("champs : réponse dont l'OBJET contient « -> » : elle clôt", demande + F("10:00", "Sol", "Fable", "RE -> FABLE", repond="#d1", statut="FAIT"), "Sol")
 trou = demande + "## 2026-11-25 10:00 +0100 : R\n\n- id : #r9\n- de : Sol\n- à : Fable\n\n- répond à : #d1\n- statut : FAIT\n\n---\n"
 note(any(v.CHAMP_HORS_BLOC in x for x in v.entrees_a_verifier(v.entrees(trou))), "champs : ligne vide dans le bloc : champs suivants signalés")
 cas("champs : le bloc s'arrête à la première ligne qui n'est pas un champ",
