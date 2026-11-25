@@ -22,12 +22,14 @@ license: MIT, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
 ---
 ```
 
+La ligne `license` ci-dessus est celle des skills du modèle : un skill écrit pour un projet instancié porte la licence de ce projet.
+
 Règles de l'en-tête (contrôlées par `outils/tests_skills.py`) :
 
 - `name` : 64 caractères au plus, minuscules non accentuées, chiffres et tirets, sans tiret en tête, en fin ou doublé ; égal au nom du dossier.
 - `description` : une seule ligne, de 1 à 1 024 caractères, sans chevrons. Elle dit **quoi**, **qui et quand** (avec les mots du chef de projet), et **quand s'abstenir** (« Pas pour… »). C'est le seul texte qu'un agent lit avant de choisir le skill.
-- **Pas de « : » ni de « # » précédé d'une espace dans une valeur sans guillemets.** La typographie française met une espace avant les deux-points : « Faire le point : vérifier » est refusé par un lecteur YAML, et « voir #3 » est coupé en « voir ». Reformuler, ou mettre toute la valeur entre guillemets droits.
-- Facultatifs : `license` ; `compatibility` (500 caractères au plus) si le skill lance un script ou un outil (« Python 3.9 ou plus (veille_inbox.py) »). Pas de bloc sur plusieurs lignes (`>` ou `|`), pas de `metadata`.
+- **Dans une valeur sans guillemets, ni « : » suivi d'une espace, ni « # » précédé d'une espace.** La typographie française met une espace avant et après les deux-points : « Faire le point : vérifier » est refusé par un lecteur YAML, et « voir #3 » est coupé en « voir ». Le test refuse aussi une valeur que YAML lit comme un booléen, un nombre ou une date (`oui` passe, `yes`, `3.9` ou `2026-11-25` seuls non). Reformuler, ou mettre toute la valeur entre guillemets droits.
+- `license` (imposé par le test) ; `compatibility` (500 caractères au plus, imposé dès que le skill lance un script ou la veille) (« Python 3.9 ou plus (veille_inbox.py) »). Pas de bloc sur plusieurs lignes (`>` ou `|`), pas de `metadata`.
 
 ## 3. En-tête et corps du renvoi
 

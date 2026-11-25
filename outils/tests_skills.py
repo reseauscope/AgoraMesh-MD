@@ -30,7 +30,13 @@ CLES_RENVOI = {"name", "description", "argument-hint", "allowed-tools"}
 NOM = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 LIGNE = re.compile(r"([a-z][a-z0-9-]*): (.*)")
 # Caractères qui, en tête d'une valeur simple, changent son sens en YAML.
-DEBUTS_RESERVES = set("-?:,[]{}#&*!|>'\"%@`")
+DEBUTS_RESERVES = set("-?:,[]{}#&*!|<>'\"%@`")
+# Valeurs simples que YAML lit comme un booléen, un nul, un nombre, une date ou une heure, pas comme du texte.
+NON_TEXTE = re.compile(
+    r"(?i:true|false|yes|no|y|n|on|off|null|~)"
+    r"|[-+]?(?:\.inf|\.nan|0x[0-9a-fA-F_]+|0o?[0-7_]+|0b[01_]+|[0-9][0-9_]*(?::[0-5]?[0-9])*(?:\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?|\.[0-9_]+)"
+    r"|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}(?:[Tt ].*)?")
+CONTROLE = re.compile("[\x00-\x08\x0b-\x1f\x7f\x85\u2028\u2029]")
 
 
 class EnteteInvalide(ValueError):
@@ -41,9 +47,13 @@ def lire_valeur(brut: str) -> str:
     """Valeur d'un champ, ou EnteteInvalide si un lecteur YAML la lirait autrement que le texte écrit."""
     if not brut:
         raise EnteteInvalide("valeur vide")
+    if CONTROLE.search(brut):
+        raise EnteteInvalide("caractère de contrôle dans la valeur")
     if brut != brut.strip():
         raise EnteteInvalide("espace en tête ou en fin de valeur")
     if brut[0] == '"':
+        if "\\" in brut:
+            raise EnteteInvalide("pas d'échappement entre guillemets doubles : écrire le caractère lui-même")
         try:
             valeur = json.loads(brut)
         except ValueError:
@@ -58,10 +68,12 @@ def lire_valeur(brut: str) -> str:
         return interieur.replace("''", "'")
     if brut[0] in DEBUTS_RESERVES:
         raise EnteteInvalide(f"une valeur sans guillemets ne peut pas commencer par « {brut[0]} »")
-    if ": " in brut or brut.endswith(":"):
+    if re.search(r":[ \t]", brut) or brut.endswith(":"):
         raise EnteteInvalide("« : » dans une valeur sans guillemets : reformuler ou mettre la valeur entre guillemets")
     if re.search(r"\s#", brut):
         raise EnteteInvalide("« # » après une espace ouvre un commentaire YAML et coupe la valeur")
+    if NON_TEXTE.fullmatch(brut):
+        raise EnteteInvalide("YAML lit cette valeur comme un booléen, un nombre ou une date : la mettre entre guillemets")
     return brut
 
 
@@ -123,6 +135,26 @@ class LecteurSur(unittest.TestCase):
         with self.assertRaisesRegex(EnteteInvalide, "« : »"):
             lire_entete(self.entete("name: a", "description: Règles: AGENTS.md"))
 
+    def test_deux_points_tabulation_refuse(self):
+        with self.assertRaisesRegex(EnteteInvalide, "« : »"):
+            lire_entete(self.entete("name: a", "description: Confier un lot:\tde travail"))
+
+    def test_valeur_non_texte_refusee(self):
+        for valeur in ("true", "No", "on", "null", "~", "123", "3.9", "0x1F", "2026-11-25", "12:30", "1_000"):
+            with self.subTest(valeur=valeur):
+                with self.assertRaisesRegex(EnteteInvalide, "booléen"):
+                    lire_entete(self.entete("name: a", f"description: {valeur}"))
+        with self.assertRaises(EnteteInvalide):
+            lire_entete(self.entete("name: 123", "description: x"))
+        self.assertEqual(lire_entete(self.entete("name: a", 'description: "true"'))["description"], "true")
+        self.assertEqual(lire_entete(self.entete("name: a", "description: Python 3.9 ou plus"))["description"], "Python 3.9 ou plus")
+
+    def test_caractere_de_controle_refuse(self):
+        for c in ("\x00", "\x0b", "\x0c", "\x1b", "\x85", "\u2028"):
+            with self.subTest(c=repr(c)):
+                with self.assertRaisesRegex(EnteteInvalide, "contrôle"):
+                    lire_entete(self.entete("name: a", f"description: a{c}b"))
+
     def test_diese_apres_espace_refuse(self):
         with self.assertRaisesRegex(EnteteInvalide, "commentaire"):
             lire_entete(self.entete("name: a", "description: voir #3 du plan"))
@@ -136,6 +168,12 @@ class LecteurSur(unittest.TestCase):
             with self.subTest(valeur=valeur):
                 with self.assertRaises(EnteteInvalide):
                     lire_entete(self.entete("name: a", f"description: {valeur}"))
+
+    def test_echappement_et_fusion_refuses(self):
+        with self.assertRaisesRegex(EnteteInvalide, "échappement"):
+            lire_entete(self.entete("name: a", 'description: "\\ud83d\\ude00"'))
+        with self.assertRaises(EnteteInvalide):
+            lire_entete(self.entete("name: a", "description: <<"))
 
     def test_cle_en_double_refusee(self):
         with self.assertRaisesRegex(EnteteInvalide, "double"):
@@ -198,7 +236,7 @@ class SkillsDuModele(unittest.TestCase):
             with self.subTest(skill=nom):
                 texte = (SOURCES / nom / "SKILL.md").read_text(encoding="utf-8")
                 corps = texte.split("\n---\n", 1)[1]
-                lance = re.search(r"python3? (?:-\S+ )*\S+\.py", corps)
+                lance = re.search(r"python3? (?:-\S+ )*\S+\.py|[Rr]elancer la veille", corps)
                 if lance:
                     self.assertIn("compatibility", lire_entete(texte), f"{nom} lance {lance.group(0)}")
 

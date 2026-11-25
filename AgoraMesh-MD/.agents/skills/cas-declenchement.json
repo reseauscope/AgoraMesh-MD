@@ -7,8 +7,8 @@
       "La veille signale plus de 50 entrées dans 010-INBOX.md, range-la."
     ],
     "ne_declenche_pas": [
-      {"phrase": "Supprime les vieilles entrées de l'INBOX, elles ne servent plus.", "plutot": "aucun"},
-      {"phrase": "Marque la tâche #2026-11-20-03 comme faite.", "plutot": "repondre-a-une-tache"},
+      {"phrase": "Ajoute une ligne au journal Log_Works.md pour le lot 3.", "plutot": "aucun"},
+      {"phrase": "Marque la tâche #261120-0930-terra comme faite.", "plutot": "repondre-a-une-tache"},
       {"phrase": "Où en est le plan d'action ce mois-ci ?", "plutot": "suivi-avancement"}
     ]
   },
@@ -40,11 +40,12 @@
     "declenche": [
       "Le lot est codé et testé, signale-le prêt pour la revue.",
       "Tu ne peux pas avancer sans la clé du serveur : dis-le dans l'INBOX.",
+      "Corrige la faute de ton entrée d'hier dans l'INBOX.",
       "Refuse la tâche, elle sort de ton périmètre, et explique pourquoi."
     ],
     "ne_declenche_pas": [
       {"phrase": "Confie la correction du bug d'export au développeur.", "plutot": "dispatch"},
-      {"phrase": "Corrige la faute dans l'entrée d'hier de l'INBOX.", "plutot": "aucun"},
+      {"phrase": "Annule le lot 2, le chef de projet vient de le décider.", "plutot": "dispatch"},
       {"phrase": "Archive les entrées closes de l'INBOX.", "plutot": "archivage-inbox"}
     ]
   },
