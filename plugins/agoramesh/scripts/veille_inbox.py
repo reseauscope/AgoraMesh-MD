@@ -982,12 +982,14 @@ def taches_suspendues(texte: str, agent: str) -> list[str]:
 def pilotages_refuses(liste: list[dict], pilote: str | None = None) -> list[tuple[int, str]]:
     """(rang, texte) des entrées dont le statut ANNULÉ, SUSPENDU ou REPRIS est sans effet."""
     pilote = orchestrateur_declare() if pilote is None else pilote
+    retraits, _ = _retraits(liste)
     res = []
     for k, e in enumerate(liste):
         if _pilotage(e):
             motif = _pilotage_valable(e, pilote)
             if not motif:
-                avant = [x["id"] for x in liste[:k]]
+                retirees = {j for r, js in retraits.items() if r < k for j in js}   # doublons régularisés
+                avant = [x["id"] for j, x in enumerate(liste[:k]) if j not in retirees]
                 if any(avant.count(r) != 1 for r in _references(e["corps"])[0]):
                     motif = "« répond à » ne désigne pas une entrée unique déjà écrite (identifiant inconnu ou en double)"
             if motif:

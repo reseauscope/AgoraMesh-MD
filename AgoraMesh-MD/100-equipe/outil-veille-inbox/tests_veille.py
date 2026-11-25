@@ -1066,6 +1066,12 @@ note(v.controle_archivage(lot + annule, lot, equipe=("Fable", "Opus", "Sol")) !=
 inconnu = v.pilotages_refuses(v.entrees(lot + F("10:00", "Fable", "Opus", ident="p14", repond="#zz", statut="ANNULÉ")))
 note(len(inconnu) == 1 and "entrée unique" in inconnu[0][1], "pilotage : ANNULÉ vers un identifiant inconnu signalé", str(inconnu))
 note(v.pilotages_refuses(v.entrees(lot + annule)) == [], "pilotage : ANNULÉ valable non signalé")
+_double = F("09:10", "Fable", "Opus", "AUTRE", ident="p1")
+_marque = v.entrees(lot + _double)[1]["marque"]
+_regul = lot + _double + F("09:20", "Fable", "Opus", "AUTRE", ident="p16", extra=f"- remplace : #{_marque}")
+cas("pilotage : ANNULÉ après un doublon régularisé par « remplace » a effet", _regul + annule, "Opus", ["Opus : AUTRE [#p16]"])
+note(v.pilotages_refuses(v.entrees(_regul + annule)) == [], "pilotage : doublon régularisé, ANNULÉ non signalé à tort",
+     str(v.pilotages_refuses(v.entrees(_regul + annule))))
 cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
     + F("10:00", "Fable (chef de projet)", "Opus", ident="p15", repond="#p1", statut="ANNULÉ"), "Opus",
     [TACHE_P1, "Opus : OBJET [#p15]"])
