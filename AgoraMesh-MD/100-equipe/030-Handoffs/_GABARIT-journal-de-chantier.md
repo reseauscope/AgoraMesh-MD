@@ -12,6 +12,7 @@
 - **Handoff :** `030-Handoffs/<fichier du handoff>`
 - **Demande d'origine :** `#<identifiant de l'entrée INBOX du dispatch>`
 - **Exécutant :** <agent> · **Auditeur :** <agent>
+- **Sessions :** <une ligne par session de travail, ajoutée à chaque reprise : IDE · identifiant de session · commit de départ. Pas de chemin : l'identifiant suffit pour retrouver le fichier sur le poste. La session reste sur le poste (`AGENTS.md` § 9).>
 - **Point de reprise :** <une phrase, tenue à jour : où en est le chantier et quelle est la prochaine action concrète>
 
 ## 1. Avancement
@@ -40,6 +41,7 @@ Rempli à la demande de revue (`PRÊT POUR LA REVUE`), complété après la lev�
 
 - **Livré :** <fichiers créés ou modifiés, chemins relatifs>
 - **Candidat livré :** commit de base `<empreinte courte>` ; empreinte SHA-256 de chaque fichier livré, ou de `git diff <base>`. La même empreinte figure dans l'entrée `PRÊT POUR LA REVUE` ; elle change à chaque correction.
+- **Sessions :** <reprendre la ligne d'en-tête ; elle figure aussi dans le corps de l'entrée `PRÊT POUR LA REVUE`, pas dans son bloc de champs.>
 - **Critères d'acceptation :** <pour chacun, par son numéro C1, C2… : commande lancée, résultat obtenu, conforme ou non>
 - **Écarts au handoff :** <néant | lesquels, et pourquoi>
 - **Reste à faire, limites connues :** <…>

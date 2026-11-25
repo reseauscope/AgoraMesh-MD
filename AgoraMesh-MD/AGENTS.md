@@ -131,7 +131,7 @@ Verbes : **L** lecture, **A** ajout, **M** modification sous autorisation, **S**
 
 ## 6. Méthode de travail
 
-- **Fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer.
+- **Fait vérifié.** Chaque constat est marqué `[vérifié]` ou `[supposé]`. Un point `[supposé]` ne peut pas bloquer. L'exécutant cite ses sessions d'IDE dans son journal ; l'auditeur y retrouve les preuves du journal, et une preuve introuvable reste `[supposé]` (`040-Revues/_GABARIT-revue.md`).
 - **Constat de revue.** Un constat nomme un déclencheur réel, que l'exécutant peut rejouer, et une conséquence observable ; un défaut qu'on ne sait pas déclencher, ou une préférence, va en remarque et n'entre pas dans le verdict. Seul un constat bloquant `[vérifié]` fonde un NO-GO (`040-Revues/_GABARIT-revue.md`). Chaque constat dit son origine (code, test, handoff, environnement), qui désigne son destinataire.
 - **Critères rejoués.** La revue rend une ligne par critère d'acceptation du handoff (`C1`, `C2`…), rejoué ou non, et porte sur un candidat exact, nommé par son empreinte. Un critère non rejoué ou impossible à rejouer interdit le GO : le verdict est alors « arbitrage requis ». Le résultat attendu d'un critère est fixé dans le handoff avant l'exécution, jamais d'après la sortie du code.
 - **Cycle d'un chantier.** Besoin (chef de projet) → découpage en lots (superviseur-planificateur) → handoff (orchestrateur) → exécution (développeur) → revue croisée (auditeur ; demande, verdict et corrections s'échangent directement entre eux, orchestrateur en copie, § 4) → relecture finale si l'interface est touchée (consultant, s'il y en a un) → feu vert du chef de projet → commit et clôture (orchestrateur) → mise à jour de `ETAT-DU-PROJET.md` (superviseur-planificateur).
@@ -280,6 +280,7 @@ Règles d'écriture : en dehors de la ligne de statut de ses propres questions, 
 - `100-Confidentiel/` : secrets, clés d'API et données personnelles, uniquement là. Lisible pour exécuter un script, jamais recopié ni affiché.
 - Aucun secret, jeton ni mot de passe dans `100-equipe/`, le dépôt ou le code versionné.
 - Les clés d'API et jetons d'accès sont masqués dans les journaux.
+- **Sessions d'IDE** (fichiers où l'IDE enregistre une conversation : commandes, sorties, instructions) : elles restent sur le poste. Ni versionnées, ni copiées dans `100-equipe/`, ni chargées sur un service en ligne ; les partager relève du régime D. Une revue n'en cite qu'un extrait, clés masquées, avec l'empreinte SHA-256 du fichier d'origine.
 
 ## 10. Environnement
 

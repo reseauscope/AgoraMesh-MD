@@ -41,6 +41,9 @@ Points du handoff qui ne sont pas des critères (périmètre, interdits, livrabl
 | Données sensibles non copiées hors du projet | | |
 | Seuil de modification automatique | | |
 | Horodatages cohérents | | |
+| Preuves retrouvées dans la session | <pour chaque preuve du journal (commande et sortie) : retrouvée ou non dans la session de l'exécutant ; « session non fournie » sinon> | |
+
+**Preuves et sessions.** Le journal, l'INBOX et `Log_Works.md` sont écrits par l'exécutant ; sa session d'IDE est la seule trace qu'il n'écrit pas. Quand elle est fournie, l'auditeur y retrouve chaque preuve citée au journal : la commande a bien tourné, avec cette sortie. Une preuve introuvable dans la session est `[supposé]` et ne peut pas fonder un GO. L'auditeur lit la session sur le poste où elle se trouve et ne cite qu'un extrait, clés masquées, avec l'empreinte SHA-256 du fichier (`AGENTS.md` § 9). Une session non fournie ne bloque pas : la revue le dit au § 4.
 
 ## 3. Constats
 Un constat par ligne. La gravité dépend de la conséquence, pas de l'effort de correction :
@@ -73,7 +76,7 @@ Un test qui passe quand même est un constat (origine « test »).
 <Préférences, pistes d'amélioration, doutes sans déclencheur. Elles n'entrent pas dans le verdict.>
 
 ## 4. Ce que la revue n'a PAS couvert
-<Périmètre non relu, fichiers non ouverts. Les critères non rejoués figurent déjà au § 1 : les rappeler ici par leur numéro.>
+<Périmètre non relu, fichiers non ouverts, session de l'exécutant non fournie ou non relue. Les critères non rejoués figurent déjà au § 1 : les rappeler ici par leur numéro.>
 
 ## 5. Verdict
 GO | GO après corrections | NO-GO | Arbitrage requis
