@@ -1090,6 +1090,12 @@ note(len(routage(fautif, F("09:05", "Opus", "Fable", "DISPATCH LOT L6", ident="r
 refus_mal = F("09:10", "Opus", "Sol", "REFUS L3", ident="r19", repond="#r1", statut="REFUS")
 note(routage(confie, refus_mal, F("09:15", "Opus", "Fable", "REFUS L3", ident="r20", repond="#r19, #r1", statut="REFUS. Hors périmètre."))
      == [], "routage : refus mal adressé réglé par un refus réadressé qui y répond")
+note(len(routage(confie, refus_mal, F("09:15", "Opus", "Sol", "REFUS L3", ident="r22", repond="#r19", statut="REFUS")))
+     == 1, "routage : un second refus encore mal adressé ne règle pas le premier")
+note(len(routage(confie, refus_mal, F("09:15", "Opus", "Sol", "SUITE", ident="r23", repond="#r19", statut="FAIT"))) == 1,
+     "routage : une simple réponse FAIT ne règle pas un refus mal adressé")
+note(len(routage(fautif, F("09:05", "Fable (orchestrateur)", "Opus", "QUESTION", ident="r24", repond="#r15"))) == 1,
+     "routage : une question qui répond au dispatch fautif ne le règle pas")
 fautes = routage(confie, F("09:10", "Opus", "Tous", "REFUS L3", ident="r21", repond="#r1", statut="REFUS"))
 note(len(fautes) == 1 and "« Tous »" in fautes[0], "routage : REFUS à « Tous » signalé, avec le bon motif", str(fautes))
 

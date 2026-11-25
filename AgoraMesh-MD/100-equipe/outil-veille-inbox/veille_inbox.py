@@ -1457,11 +1457,27 @@ def routages_fautifs(texte: str, liste: list[dict], rangs: list[int], pilote: st
         if not fautes:
             continue
         e = liste[k]
-        if any(_est_auteur(x["auteur_nom"], e["auteur_nom"]) and e["id"] in _references(x["corps"])[0]
-               and not _faute_routage(texte, liste, j, pilote) for j, x in enumerate(liste) if j > k):
+        if any(_corrige(texte, liste, k, j, pilote) for j in range(k + 1, len(liste))):
             continue
         sortie += [f"{_affiche(e)} : {f}" for f in fautes]
     return sortie
+
+
+def _corrige(texte: str, liste: list[dict], k: int, j: int, pilote: str) -> bool:
+    """Vrai si l'entrée j corrige le routage fautif de l'entrée k : même auteur, « répond à » k,
+    sans faute elle-même, et de même nature. Un REFUS se corrige par un REFUS qui nomme dans « à »
+    chaque auteur oublié ; un dispatch, par un dispatch à un seul exécutant."""
+    e, x = liste[k], liste[j]
+    if not _est_auteur(x["auteur_nom"], e["auteur_nom"]) or e["id"] not in _references(x["corps"])[0]:
+        return False
+    if _faute_routage(texte, liste, j, pilote):
+        return False
+    if _statut(e["corps"])[1] == "REFUS":
+        if _statut(x["corps"])[1] != "REFUS":
+            return False
+        oublies = {c["auteur_nom"] for r in _references(e["corps"])[0] for c in liste[:k] if c["id"] == r}
+        return all(any(n == a for n in _noms(x["dest"])) for a in oublies if not _est_auteur(a, e["auteur_nom"]))
+    return _est_dispatch(texte, liste, j, pilote) and len(_executants(x)) == 1 and not _collective(x)
 
 
 def suffixe_lecteur(agent: str = "", ide: str = "") -> str:
