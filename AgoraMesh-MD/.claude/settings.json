@@ -1,4 +1,23 @@
 {
+  "permissions": {
+    "ask": [
+      "Bash(rm -r:*)",
+      "Bash(rm -rf:*)",
+      "Bash(rm -fr:*)",
+      "Bash(rm -R:*)",
+      "Bash(rm -Rf:*)",
+      "Bash(rm --recursive:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(git checkout -- .:*)",
+      "Bash(git restore .:*)",
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push *--force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * -f *)"
+    ]
+  },
   "hooks": {
     "SessionStart": [
       {

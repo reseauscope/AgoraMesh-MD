@@ -82,7 +82,8 @@ Le rapport affiche la version du **projet** (`- Modèle : AgoraMesh-MD …`). La
 
 ## Limites
 
-- **`AGENTS.md` du modèle (environ 40 Kio) dépasse la limite de lecture par défaut de Codex (32 Kio)** : la fin du fichier n'est pas chargée dans le contexte. Le plugin n'y peut rien ; le réglage se fait dans `~/.codex/config.toml`, par exemple `project_doc_max_bytes = 65536`.
+- **Taille d'`AGENTS.md`** : Codex n'en lit que 32 Kio par défaut (`project_doc_max_bytes` de `~/.codex/config.toml`). Le modèle garde `AGENTS.md` sous 30 000 octets, avec les interdictions absolues en tête ; `outils/tests_agents_md.py` le vérifie en CI. Le plugin n'y est pour rien : si un projet fait grossir son `AGENTS.md` au-delà, c'est la fin du fichier qui manque à Codex.
+- **Le plugin n'apporte pas les règles de permission** de `.claude/settings.json` (`permissions.ask` du régime D) : elles ne viennent qu'avec le dossier du modèle.
 
 ## Pour les mainteneurs
 

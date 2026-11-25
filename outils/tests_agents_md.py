@@ -106,5 +106,34 @@ class RevueEtApprobations(unittest.TestCase):
         self.assertIn(table["orchestrateur"], table.get("equipe", []))
 
 
+class ChargementParClaudeCode(unittest.TestCase):
+    """Claude Code ne charge AGENTS.md de lui-même que si le projet n'a pas de CLAUDE.md : le CLAUDE.md du
+    modèle l'importe (@AGENTS.md) et ne porte aucune règle. Réglages du poste ignorés ; régime D demandé."""
+
+    def test_claude_md_importe_agents_md(self):
+        claude = MODELE / "CLAUDE.md"
+        self.assertTrue(claude.is_file(), "CLAUDE.md manque : un /init en créerait un sans AGENTS.md")
+        lignes = [l.strip() for l in texte(claude).splitlines()]
+        self.assertIn("@AGENTS.md", lignes, "CLAUDE.md doit importer AGENTS.md sur une ligne à lui")
+        self.assertLess(claude.stat().st_size, 1_000, "CLAUDE.md ne porte aucune règle : AGENTS.md seul fait foi (§ 2)")
+
+    def test_fichiers_du_poste_ignores(self):
+        import subprocess
+        for chemin in (".claude/settings.local.json", "CLAUDE.local.md"):
+            with self.subTest(fichier=chemin):
+                r = subprocess.run(["git", "check-ignore", "-q", f"AgoraMesh-MD/{chemin}"], cwd=RACINE)
+                if r.returncode == 128:
+                    self.skipTest("pas de dépôt git")
+                self.assertEqual(r.returncode, 0, f"{chemin} serait commité")
+
+    def test_regime_d_demande_accord(self):
+        import json
+        regles = json.loads(texte(MODELE / ".claude" / "settings.json")).get("permissions", {}).get("ask", [])
+        for commande in ("rm -r", "rm -rf", "git reset --hard", "git clean", "git push --force", "git push -f"):
+            with self.subTest(commande=commande):
+                self.assertIn(f"Bash({commande}:*)", regles)
+        self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
