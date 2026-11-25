@@ -1000,6 +1000,77 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     note(p.returncode == 0 and "aucun secret" in p.stdout, "commande --controle-secrets : rien à signaler, code 0", p.stdout[:300])
     note(not list(Path(tmp).rglob("__pycache__")), "garde : aucun __pycache__ créé")
 
+# ---------------------------------------------------------------- Statuts de pilotage : ANNULÉ, SUSPENDU, REPRIS
+_orch_reel = v.orchestrateur_declare
+v.orchestrateur_declare = lambda: "Fable"
+lot = F("09:00", "Fable (orchestrateur)", "Opus, Sol", "LOT L2", ident="p1")
+TACHE_P1 = "Opus, Sol : LOT L2 [#p1]"
+annule = F("10:00", "Fable (orchestrateur)", "Opus, Sol", "ARRÊT DU LOT L2", ident="p2", repond="#p1", statut="ANNULÉ. Décision du chef de projet.")
+cas("pilotage : ANNULÉ de l'orchestrateur clôt la tâche de chaque destinataire (Opus)", lot + annule, "Opus")
+cas("pilotage : ANNULÉ de l'orchestrateur clôt la tâche de chaque destinataire (Sol)", lot + annule, "Sol")
+cas("pilotage : « ANNULE » sans accent vaut ANNULÉ", lot + F("10:00", "Fable", "Opus", ident="p3", repond="#p1", statut="annule"), "Opus")
+note(v.etats(v.entrees(lot + annule), "Opus") == {0: "annulée"}, "pilotage : état « annulée » pour le contrôle d'archivage")
+cas("pilotage : l'entrée ANNULÉ ne crée pas de tâche pour ses destinataires", annule, "Opus")
+cas("pilotage : ANNULÉ d'un autre auteur est sans effet, et devient une tâche", lot
+    + F("10:00", "Sonnet (auditeur)", "Opus", "ARRÊT", ident="p4", repond="#p1", statut="ANNULÉ"), "Opus",
+    [TACHE_P1, "Opus : ARRÊT [#p4]"])
+refus = v.pilotages_refuses(v.entrees(lot + F("10:00", "Sonnet", "Opus", ident="p5", repond="#p1", statut="ANNULÉ")))
+note(len(refus) == 1 and "réservé à l'orchestrateur (Fable)" in refus[0][1], "pilotage : statut d'un autre auteur signalé", str(refus))
+cas("pilotage : se dire « chef de projet » ne suffit pas", lot
+    + F("10:00", "Jean (chef de projet)", "Opus", ident="p6", repond="#p1", statut="ANNULÉ"), "Opus",
+    [TACHE_P1, "Opus : OBJET [#p6]"])
+cas("pilotage : ANNULÉ sans « répond à » est sans effet", lot + F("10:00", "Fable", "Sonnet", ident="p7", statut="ANNULÉ"), "Opus", [TACHE_P1])
+cas("pilotage : ANNULÉ dans une entrée à vérifier est sans effet", lot
+    + F("10:00", "Fable", "Sonnet", ident="p8", repond="#p1", statut="ANNULÉ", corps="```\nexemple jamais refermé"), "Opus", [TACHE_P1])
+cas("pilotage : « ANNULÉ (tests) » n'est pas un statut de pilotage", lot
+    + F("10:00", "Fable", "Sonnet", ident="p9", repond="#p1", statut="ANNULÉ (tests)"), "Opus", [TACHE_P1])
+suspend = F("10:00", "Fable (orchestrateur)", "Opus", "PAUSE L2", ident="p10", repond="#p1", statut="SUSPENDU. En attente d'arbitrage.")
+cas("pilotage : SUSPENDU retire la tâche des tâches à traiter", lot + suspend, "Opus")
+note(v.taches_suspendues(lot + suspend, "Opus") == ["2026-11-25 09:00 - Fable (orchestrateur) -> Opus, Sol : LOT L2 [#p1]"],
+     "pilotage : la tâche suspendue est listée à part", str(v.taches_suspendues(lot + suspend, "Opus")))
+repris = F("11:00", "Fable (orchestrateur)", "Opus", "REPRISE L2", ident="p11", repond="#p1", statut="REPRIS")
+cas("pilotage : REPRIS rend la tâche à traiter", lot + suspend + repris, "Opus", [TACHE_P1])
+cas("pilotage : REPRIS sans suspension ne change rien", lot + repris, "Opus", [TACHE_P1])
+cas("pilotage : FAIT du destinataire clôt aussi une tâche suspendue", lot + suspend
+    + F("11:00", "Opus (dev)", "Fable", ident="p12", repond="#p1", statut="FAIT"), "Opus")
+cas("pilotage : une tâche close n'est pas rouverte par REPRIS", lot + annule + repris, "Sol")
+v.orchestrateur_declare = lambda: ""
+cas("pilotage : orchestrateur non déclaré, ANNULÉ est sans effet (fail closed)", lot + annule, "Opus", [TACHE_P1, "Opus, Sol : ARRÊT DU LOT L2 [#p2]"])
+note(any("orchestrateur non déclaré" in t for _, t in v.pilotages_refuses(v.entrees(lot + annule))), "pilotage : orchestrateur non déclaré signalé")
+v.orchestrateur_declare = lambda: "Fable"
+cas("pilotage : ANNULÉ ne vise que la tâche désignée", lot + F("09:30", "Fable", "Opus", "AUTRE", ident="p13") + annule, "Opus",
+    ["Opus : AUTRE [#p13]"])
+
+# --relance : ordre BLOQUÉ d'abord, puis le plus ancien ; dormante au-delà du seuil
+fixe = datetime(2026, 11, 28, 9, 0).astimezone()
+inbox_r = (F("09:00", "Fable (orchestrateur)", "Opus", "VIEUX", ident="r1")
+           + F("09:05", "Fable (orchestrateur)", "Opus", "BLOQUE", ident="r2")
+           + F("09:10", "Fable (orchestrateur)", "Sol", "REVUE", ident="r3")
+           + F("09:20", "Opus (dev)", "Fable", "POINT", ident="r4", repond="#r2", statut="BLOQUÉ. Accès manquant.")
+           + F("09:30", "Fable (orchestrateur)", "Opus", "PAUSE", ident="r5", repond="#r1", statut="SUSPENDU"))
+texte_r = v.relance(inbox_r, ("Opus", "Sol", "Sonnet"), maintenant=fixe, seuil_heures=48)
+lignes_r = [l for l in texte_r.splitlines() if l.startswith("- ")]
+note(lignes_r[0].startswith("- [BLOQUÉ") and "#r2" in lignes_r[0] and "DORMANTE" in lignes_r[0],
+     "--relance : la tâche bloquée vient en premier, dormante après 48 h", texte_r)
+note(texte_r.index("## Opus") < texte_r.index("## Sol"), "--relance : le membre qui a une tâche bloquée passe d'abord", texte_r)
+note("## Suspendues par l'orchestrateur : 1" in texte_r and "#r1" in texte_r.split("## Suspendues")[1],
+     "--relance : la tâche suspendue est à part", texte_r)
+note("## Sonnet" not in texte_r and "## Fable : 1" in texte_r,
+     "--relance : un membre sans tâche n'est pas listé ; un nom présent dans l'INBOX l'est", texte_r)
+note(v.relance("", (), maintenant=fixe).count("Aucune tâche à relancer") == 1, "--relance : INBOX vide")
+note(v._duree(fixe - datetime(2026, 11, 25, 9, 20).astimezone()) == "2 j 23 h", "--relance : ancienneté en jours et heures")
+note(v.controle_archivage(lot + annule, "", equipe=("Fable", "Opus", "Sol")) == [],
+     "pilotage : un lot annulé et son entrée ANNULÉ s'archivent sans écart")
+note(v.controle_archivage(lot + annule, lot, equipe=("Fable", "Opus", "Sol")) != [],
+     "pilotage : retirer seulement l'entrée ANNULÉ rouvre la tâche, signalé")
+inconnu = v.pilotages_refuses(v.entrees(lot + F("10:00", "Fable", "Opus", ident="p14", repond="#zz", statut="ANNULÉ")))
+note(len(inconnu) == 1 and "entrée unique" in inconnu[0][1], "pilotage : ANNULÉ vers un identifiant inconnu signalé", str(inconnu))
+note(v.pilotages_refuses(v.entrees(lot + annule)) == [], "pilotage : ANNULÉ valable non signalé")
+cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
+    + F("10:00", "Fable (chef de projet)", "Opus", ident="p15", repond="#p1", statut="ANNULÉ"), "Opus",
+    [TACHE_P1, "Opus : OBJET [#p15]"])
+v.orchestrateur_declare = _orch_reel
+
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
 for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "Bash", "PowerShell")),
                         (".codex/hooks.json", ("Bash", "apply_patch"))):

@@ -16,6 +16,7 @@ Règles : `AGENTS.md` § 4 (indépendance de l'auditeur, échange direct), § 6 
 7. Rendre le verdict par une entrée INBOX (skill `repondre-a-une-tache`) avec `- répond à : #<identifiant de la demande de revue>` et `- statut : FAIT. <verdict>.` :
    - « GO après corrections » ou NO-GO : `- à :` l'exécutant, `- cc :` l'orchestrateur ;
    - GO ou « arbitrage requis » : `- à :` l'orchestrateur, `- cc :` l'exécutant.
+   - **Deuxième NO-GO sur le même lot** : le verdict est « arbitrage requis », pas un troisième tour de corrections. L'orchestrateur pose alors un point dans `005-A-TRANCHER-CHEF-DE-PROJET.md` (§ 7 bis) avec trois options : redécouper le lot, changer d'exécutant, ou accepter avec réserves par dérogation écrite (§ 4). Compter les NO-GO dans les revues du lot (`040-Revues/`).
 8. Contre-vérification : après des corrections, vous seul constatez la levée des réserves, par une nouvelle entrée ; le commit attend ce constat.
 
 Ne pas faire : corriger le code vous-même, valider un lot dont vous êtes l'exécutant, rendre un NO-GO sans constat vérifié qui le fonde.

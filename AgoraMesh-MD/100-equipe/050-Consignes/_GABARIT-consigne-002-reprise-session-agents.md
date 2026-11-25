@@ -15,7 +15,8 @@
    - l'exécuter et déposer le livrable au chemin convenu ;
    - ajouter une entrée INBOX au format à champs, avec `- répond à : #<identifiant de la tâche>` et `- statut : FAIT` dans son bloc de champs, puis, dans le corps, la preuve (chemin, empreinte, sortie de commande) et ce qui reste ;
    - s'il ne peut pas finir : entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque et à qui ; la tâche reste dans sa veille jusqu'à une réponse au statut final ;
-   - si la tâche sort de son périmètre : refus motivé dans l'INBOX (`- statut : REFUS`), adressé `à` l'auteur de la tâche et non en copie, jamais le silence.
+   - si la tâche sort de son périmètre : refus motivé dans l'INBOX (`- statut : REFUS`), adressé `à` l'auteur de la tâche et non en copie, jamais le silence ;
+   - si l'orchestrateur a annulé ou suspendu la tâche (`ANNULÉ`, `SUSPENDU`, rubrique « Suspendues » de la veille) : s'arrêter, le noter au journal de chantier, ne rien livrer de plus jusqu'à `REPRIS`.
 4. **Questions au chef de projet.** Toute ambiguïté rencontrée suit le protocole § 7 bis : inscription dans `005-A-TRANCHER-CHEF-DE-PROJET.md`, question posée aussitôt dans le chat avec trois options (la première recommandée et détaillée).
 5. **Registre.** Une ligne dans `Log_Works.md` pour tout changement de code, d'outillage ou d'organisation, dont la trace commence par le chantier, le lot et l'identifiant de l'entrée INBOX d'origine.
 6. **Fin de session.** Dernière entrée INBOX : ce qui est FAIT, EN COURS, BLOQUÉ. Relancer la veille pour vérifier qu'aucune tâche n'est arrivée entre-temps.
@@ -100,7 +101,7 @@ Rends compte par une entrée INBOX signée (FAIT / EN COURS / BLOQUÉ avec preuv
 ```
 
 ### Pour toute l'équipe (relance générale)
-À coller dans une session à la fois : attendre qu'un agent ait fini d'écrire dans l'INBOX avant de relancer le suivant, pour que deux agents n'écrivent pas dans le même fichier au même moment.
+Ordre de relance : `python 100-equipe/outil-veille-inbox/veille_inbox.py --relance` (bloquées d'abord, puis les plus anciennes). À coller dans une session à la fois : attendre qu'un agent ait fini d'écrire dans l'INBOX avant de relancer le suivant, pour que deux agents n'écrivent pas dans le même fichier au même moment.
 ```
 Relance {{NOM_PROJET}} : chacun relève dans l'INBOX les tâches qui lui sont attribuées et sans réponse de sa part
 (veille_inbox.py --agent "<ton nom>"), les traite avant toute autre, et répond dans l'INBOX par FAIT, EN COURS ou BLOQUÉ
