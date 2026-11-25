@@ -22,7 +22,10 @@ IDE : Codex fournit PLUGIN_ROOT (et CLAUDE_PLUGIN_ROOT, par compatibilité) ; Cl
 fournit que CLAUDE_PLUGIN_ROOT. Sans PLUGIN_ROOT, l'IDE est donc « claude », sinon « codex » :
 c'est la clé lue dans agents-ide.json, et le nom du pointeur de lecture.
 
-Ne bloque jamais l'agent : toute erreur est ignorée et le script sort avec le code 0.
+Ne bloque jamais l'agent pour la veille : le script sort toujours avec le code 0. Si la veille
+ne peut pas s'établir, l'agent lit « VEILLE INBOX EN PANNE » dans son contexte ; si le contrôle
+d'écriture (--evenement ecriture) tombe en panne sur un outil qui nomme 010-INBOX.md, il refuse
+l'écriture (AGENTS.md § 6 : dans le doute, c'est non).
 """
 import importlib.util
 import io
@@ -34,6 +37,11 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # pas de __pycache__ dans le plugin : il changerait son empreinte
 ICI = Path(__file__).resolve().parent
 OUTIL = Path("100-equipe") / "outil-veille-inbox"
+ENTREE = {"brut": ""}  # entrée du hook, gardée pour l'avis de panne
+PANNE = ("VEILLE INBOX EN PANNE ({motif}). Le rapport automatique n'a pas pu être établi : lisez "
+         "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
+         "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
+         "veille, et signalez la panne au chef de projet.")
 
 
 def lire_stdin() -> str:
@@ -67,6 +75,7 @@ def ide_hote() -> str:
 
 def main(argv) -> int:
     brut = lire_stdin()
+    ENTREE["brut"] = brut
     try:
         donnees = json.loads(brut) if brut.strip() else {}
     except ValueError:
@@ -93,11 +102,34 @@ def main(argv) -> int:
     return h.main()
 
 
+def avis_panne(argv, motif: str) -> None:
+    """Rend la panne visible, avec les mêmes textes que veille_hook.py (copie du modèle)."""
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # l'IDE lit de l'UTF-8 ; sous Windows, la sortie serait en cp1252
+    except (AttributeError, ValueError, OSError):
+        pass
+    motif = " ".join(motif.split())[:200]
+    evenement = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a == "--evenement"), "")
+    brut = ENTREE["brut"]
+    if evenement in ("demarrage", "message"):
+        print(PANNE.format(motif=motif))
+    elif evenement == "lecture" and "010-inbox.md" in brut.lower():
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                 "additionalContext": PANNE.format(motif=motif)}}, ensure_ascii=False))
+    elif evenement == "ecriture" and "010-inbox.md" in brut.lower():
+        raison = (f"Refusé par la veille AgoraMesh : le contrôle de 010-INBOX.md (ajout seul, AGENTS.md § 5 et § 7) "
+                  f"est en panne ({motif}) ; par prudence, l'écriture est refusée.")
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": raison}}, ensure_ascii=False))
+
+
 if __name__ == "__main__":
     try:
         main(sys.argv[1:])
     except SystemExit as exc:  # argparse : arguments invalides
         print(f"[veille INBOX indisponible : arguments {exc}]", file=sys.stderr)
-    except Exception as exc:  # la veille ne doit jamais bloquer l'agent
+        avis_panne(sys.argv, f"arguments {exc}")
+    except Exception as exc:  # la veille ne doit jamais bloquer l'agent, mais sa panne se voit
         print(f"[veille INBOX indisponible : {exc}]", file=sys.stderr)
+        avis_panne(sys.argv, f"{type(exc).__name__} : {exc}")
     sys.exit(0)

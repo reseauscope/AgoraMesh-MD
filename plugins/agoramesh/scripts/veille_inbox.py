@@ -303,6 +303,21 @@ def _table_ide() -> dict:
         return {}
 
 
+def agents_ide_illisible() -> str:
+    """Motif, si agents-ide.json existe mais ne peut pas servir (JSON invalide, autre chose qu'un objet,
+    fichier illisible) ; chaîne vide s'il est absent ou valable. Un fichier absent est normal ; un
+    fichier cassé se signale, au lieu de passer pour « agent inconnu » (AGENTS.md § 6)."""
+    if not AGENTS_IDE.exists():
+        return ""
+    try:
+        table = json.loads(AGENTS_IDE.read_bytes().decode("utf-8"))
+    except json.JSONDecodeError as exc:
+        return f"JSON invalide, ligne {exc.lineno}, colonne {exc.colno} : {exc.msg}"
+    except (OSError, ValueError) as exc:
+        return f"fichier illisible ({exc})"
+    return "" if isinstance(table, dict) else "le fichier doit contenir un objet JSON { … }"
+
+
 def agent_de_l_ide(ide: str) -> str:
     """Nom de l'agent qui travaille dans cet IDE : AGENT_NOM, sinon agents-ide.json."""
     if os.environ.get("AGENT_NOM"):
@@ -1066,6 +1081,10 @@ def rapport(agent: str = "", maj: bool = True, seulement_si_nouveau: bool = Fals
     if agent and nom_reserve(agent):
         lignes += ["", f"**ALERTE : « {agent} » est un nom réservé (cc, Tous, équipe, all et leurs variantes).** Un agent qui "
                        "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]
+    config = agents_ide_illisible()
+    if config:
+        lignes += ["", f"**ALERTE : 100-equipe/outil-veille-inbox/agents-ide.json est inutilisable ({config}).** "
+                       "La veille l'ignore : agent de l'IDE et liste de l'équipe inconnus. Le corriger avant tout archivage."]
     if not prefixe_ok:
         lignes += ["", "**ALERTE : la partie déjà lue de l'INBOX a changé (réécriture, archivage ou autre poste).** Relire le fichier en entier."]
     if refus:
