@@ -63,6 +63,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_suivi_avancement.py
+      - name: Cas de test du vérificateur de handoff (skill dispatch)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_verifier_handoff.py
       - name: Cas de test du plugin agoramesh
         env:
           PYTHONUTF8: "1"
