@@ -1,4 +1,4 @@
-"""Test de l'avion : les cas de test de la veille, du plugin et du skill passent sans réseau.
+"""Test de l'avion : les cas de test de la veille, du plugin et des skills passent sans réseau.
 
 La veille de l'INBOX ne doit rien envoyer hors du poste. Ce test le prouve : il rejoue chaque
 suite avec la garde outils/hors_reseau/sitecustomize.py, qui refuse et consigne toute tentative
@@ -21,6 +21,7 @@ SUITES = (
     (RACINE / "AgoraMesh-MD", "100-equipe/outil-veille-inbox/tests_veille.py"),
     (RACINE / "AgoraMesh-MD", "100-equipe/outil-veille-inbox/tests_sessions_et_trace.py"),
     (RACINE, "outils/tests_suivi_avancement.py"),
+    (RACINE, "outils/tests_skills.py"),
     (RACINE, "outils/tests_plugin.py"),
     (RACINE, "outils/tests_agents_md.py"),
 )
