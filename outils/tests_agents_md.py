@@ -121,6 +121,13 @@ class RaisonsDesInterdictions(unittest.TestCase):
             len(lignes), len(interdictions),
             f"{len(interdictions)} interdictions au § 12, {len(lignes)} raisons dans la charte § 9.5 : "
             "ajouter ou retirer la ligne correspondante, dans le même ordre.")
+        # Même ordre : le premier mot de chaque ligne (verbe, ou rôle) se retrouve dans l'interdiction de même
+        # rang. Contrôle grossier : deux interdictions qui commencent par le même mot peuvent s'échanger.
+        for rang, (ligne, interdiction) in enumerate(zip(lignes, interdictions), 1):
+            mot = re.match(r"[\w-]+", ligne).group(0).lower()
+            with self.subTest(rang=rang, raison=ligne):
+                self.assertIn(mot, interdiction.lower(),
+                              f"la raison n° {rang} ne suit pas l'interdiction de même rang : {interdiction}")
 
     def test_renvoi_depuis_le_paragraphe_12(self):
         tete = texte(AGENTS).split("\n## ", 2)[1]
