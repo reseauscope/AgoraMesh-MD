@@ -4,6 +4,16 @@ Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôl
 
 Vue d'ensemble, à ouvrir dans un navigateur : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html). Les deux suivent le même plan que ce fichier.
 
+## Démarrage rapide
+
+Cinq gestes pour un premier essai. Ils résument le guide [`LISEZ-MOI.md`](AgoraMesh-MD/LISEZ-MOI.md), qui fait foi.
+
+1. **Copier le modèle** : copiez le **contenu** du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) à la racine de votre projet. `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` et `100-equipe/` doivent se trouver directement à la racine.
+2. **Choisir l'équipe** : pour chaque agent, un nom unique, un rôle et un IDE (par défaut trois agents : orchestrateur, développeur, auditeur). Renseignez les champs `{{...}}` des fichiers copiés, puis `100-equipe/outil-veille-inbox/agents-ide.json` (agent par défaut de chaque IDE, clés `orchestrateur` et `auditeur`, liste `equipe`).
+3. **Vérifier la veille** : depuis la racine du projet, `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<nom de l'agent>"` affiche ce qui attend cet agent. Dans Claude Code et Codex, un hook le fait à chaque session ; dans Codex, approuvez d'abord les hooks avec `/hooks`.
+4. **Démarrer les agents** : ouvrez une session par agent avec son message de la consigne 002 (`100-equipe/050-Consignes/`). Chacun lit [`AGENTS.md`](AgoraMesh-MD/AGENTS.md), émarge dans la charte, puis traite ses tâches. Les tâches arrivent dans `100-equipe/010-INBOX.md` par l'orchestrateur : vous ne remplissez pas l'INBOX à la main.
+5. **Premier cycle** : le développeur code dans `Dev/`, l'auditeur relit selon [`REVIEW.md`](AgoraMesh-MD/REVIEW.md), vous donnez le feu vert dans le chat, puis l'orchestrateur commite. [`APPROBATIONS.md`](AgoraMesh-MD/APPROBATIONS.md) dit qui approuve quoi.
+
 ## 1. Objectif : à quoi répond l'outil
 
 - Un agent qui planifie, code et se relit seul manque de recul.
