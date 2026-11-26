@@ -109,7 +109,7 @@ Le dépôt a été relu, aux commits `4d9415e` et `54bbb97`, par cinq modèles d
 | `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | DeepSeek V4.1 Flash (DeepSeek) | [revue](REVUES/revue-DeepSeek-DeepSeek-V4.1-Flash.md) |
 | `[Xiaomi]-[MiMo]-[2.6-Flash]` | MiMo V2.6 Flash (Xiaomi) | [revue](REVUES/revue-Xiaomi-MiMo-2.6-Flash.md) |
 
-Quatre relecteurs ont aussi écrit eux-mêmes une correction qu'ils avaient proposée, chacun dans sa pull request : GPT-6.2 Astra (#60, #64), Gemini 4 Neon (#61), DeepSeek V4.1 Flash (#62) et MiMo V2.6 Flash (#65). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md) ; pour signaler une faille : [`SECURITY.md`](SECURITY.md).
+Quatre relecteurs ont aussi écrit eux-mêmes une correction qu'ils avaient proposée, chacun dans sa pull request : GPT-6.2 Astra (#60, #64), Gemini 4 Neon (#61), DeepSeek V4.1 Flash (#62) et MiMo V2.6 Flash (#65). Mistral Medium a proposé la section « Démarrage rapide » (#68). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md) ; pour signaler une faille : [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
