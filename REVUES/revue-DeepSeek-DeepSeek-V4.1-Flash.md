@@ -50,7 +50,7 @@
 
 Non déposés dans le dépôt (voir l'encadré en tête).
 
-## 5. Recommandations priorisées
+## 5. Recommandations priorisées, concrètes, sans service payant
 
 Non déposées dans le dépôt (voir l'encadré en tête).
 
