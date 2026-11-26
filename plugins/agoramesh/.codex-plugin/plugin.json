@@ -1,7 +1,7 @@
 {
   "name": "agoramesh",
-  "version": "0.4.12",
-  "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Codex : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md (ajout seul) avant apply_patch, Bash ou PowerShell. Refuse aussi toute écriture et commande tant que STOP.md (arrêt d'urgence du chef de projet) existe, et toute écriture de l'auditeur déclaré dans Dev/ ou l'outillage. En fin de tour, rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Hors d'un projet AgoraMesh-MD, ne regarde que le dossier de la session et ses parents, et ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/. Aucun accès réseau. Évite de copier .codex/ dans le projet.",
+  "version": "0.4.19",
+  "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Codex : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md (ajout seul) avant apply_patch, Bash, PowerShell, ou un outil MCP qui porte un chemin ou une commande. Soumet à l'accord du chef de projet un git commit ou un git push lancé par un autre agent que l'orchestrateur (effet à vérifier dans Codex). Refuse aussi toute écriture et commande tant que STOP.md (arrêt d'urgence du chef de projet) existe, et toute écriture de l'auditeur déclaré dans Dev/ ou l'outillage. En fin de tour, rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Hors d'un projet AgoraMesh-MD, ne regarde que le dossier de la session et ses parents, et ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/. Aucun accès réseau. Évite de copier .codex/ dans le projet.",
   "author": {
     "name": "reseauscope",
     "url": "https://github.com/reseauscope"

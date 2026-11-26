@@ -53,15 +53,75 @@ ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|
 # descripteur : « 1> », « 2> », « &> » et « >& fichier » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
-_CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
-REECRITURE_SHELL = re.compile(
-    r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|>&(?!\s*(?:\d+|-)(?:[\s;|&]|$))\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
-    + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
-    + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
-    + r"|\btee\b(?![^|;&\n]*\s(?:-a|--append)\b)" + _CIBLE_INBOX, re.I)
+# Analyse en temps linéaire (sans retour sur trace quadratique sur les suites de « > »).
 INBOX_NOM = "010-inbox.md"
+_SED_PERL = re.compile(r"\b(?:sed|perl)\b", re.I)
+_OPTION_INPLACE = re.compile(r"\s(?:-[A-Za-z]*i|--in-place)", re.I)
+_EFFACE_SHELL = re.compile(r"\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b", re.I)
+_OUT_FILE = re.compile(r"\bOut-File\b", re.I)
+_TEE_CMD = re.compile(r"\btee\b", re.I)
+_TEE_APPEND = re.compile(r"\s(?:-a|--append)\b", re.I)
+_SEP_SEGMENT = re.compile(r"[|;&\n]")
+
+
+_FIN_DE_CIBLE = re.compile(r"[\s|;&\"']+")
+
+
+def _reecriture_shell(commande: str) -> bool:
+    """Vrai si `commande` réécrit, vide ou supprime 010-INBOX.md, en temps linéaire O(len(commande)).
+
+    Redirections : mêmes refus que l'ancienne expression régulière, qui lisait la cible comme une suite
+    de caractères sans blanc ni « | ; & " ' » placée après « > », « >| » ou « >& », un guillemet ouvrant
+    au plus entre les deux. La commande est découpée une fois en mots de cette forme ; seuls ceux qui
+    nomment l'INBOX sont regardés, chacun une fois. Un « > » cité dans une chaîne (grep ">" fichier) ou
+    suivi d'un autre mot avant l'INBOX (citation Markdown, flèche « -> ») n'est donc pas une réécriture."""
+    debut = 0
+    for m in list(_FIN_DE_CIBLE.finditer(commande)) + [None]:
+        fin = m.start() if m else len(commande)
+        mot = commande[debut:fin]
+        nom = mot.lower().rfind(INBOX_NOM)
+        if nom >= 0:
+            # « > » ou « >& » dans le mot, avant le nom : « >a>100-equipe/010-INBOX.md », « x>010-INBOX.md ».
+            k = mot.find(">")
+            while 0 <= k < nom:
+                suivant = mot[k + 1] if k + 1 < len(mot) else ""
+                precedent = mot[k - 1] if k else (commande[debut - 1] if debut else "")
+                if suivant == "&" or (suivant != ">" and precedent != ">"):
+                    return True
+                k = mot.find(">", k + 1)
+            # « > », « >| » ou « >& » juste avant le mot : blancs et un guillemet ouvrant permis entre les deux.
+            p = debut - 1
+            if p >= 0 and commande[p] in "\"'":
+                p -= 1
+            while p >= 0 and commande[p].isspace():
+                p -= 1
+            if p >= 1 and commande[p] == "&" and commande[p - 1] == ">":
+                return True
+            if p >= 0 and commande[p] == "|":
+                p -= 1
+            if p >= 0 and commande[p] == ">" and (p == 0 or commande[p - 1] != ">"):
+                return True
+        debut = m.end() if m else fin
+    # Une ligne continuée par « \ » reste une seule commande (sed \⏎ -i …).
+    for seg in _SEP_SEGMENT.split(commande.replace("\\\r\n", " ").replace("\\\n", " ")):
+        pos = seg.lower().rfind(INBOX_NOM)
+        if pos < 0:
+            continue
+        avant = seg[:pos + 1]  # un caractère du nom, pour que « tee010-INBOX.md » ne soit pas lu « tee »
+        if _EFFACE_SHELL.search(avant):
+            return True
+        m = _SED_PERL.search(avant)
+        if m and _OPTION_INPLACE.search(avant[m.end():]):
+            return True
+        m = _OUT_FILE.search(avant)
+        if m and "-append" not in seg[m.end():].lower():
+            return True
+        m = _TEE_CMD.search(avant)
+        if m and not _TEE_APPEND.search(seg[m.end():]):
+            return True
+    return False
+
+
 PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
          "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
@@ -79,6 +139,14 @@ STOP_NOM = "STOP.md"
 ARRET = ("Refusé par la veille AgoraMesh : arrêt d'urgence demandé par le chef de projet (STOP.md à la racine "
          "du projet, AGENTS.md § 7). Aucune écriture ni commande tant que ce fichier existe ; la lecture reste "
          "permise. Dites au chef de projet où vous en êtes et attendez qu'il retire STOP.md lui-même.")
+ARRET_EXTERNE = (" Un outil externe (MCP) qui reçoit un chemin ou une commande ne peut pas être classé en lecture "
+                 "ou en écriture : tant que STOP.md existe, il est refusé lui aussi ; lisez avec les outils de "
+                 "l'éditeur. Un outil externe sans chemin ni commande (message au chef de projet) passe.")
+EXTERNE_INBOX = ("Un outil externe (MCP) vise 010-INBOX.md par un chemin ou une commande : la veille ne sait pas "
+                 "vérifier qu'il n'y fait qu'un ajout. Lisez et complétez l'INBOX avec les outils de fichiers de l'éditeur.")
+# Arguments par lesquels un outil externe reçoit d'ordinaire un chemin ou une commande (filtre sur le nom, pas un contrôle).
+CLES_EXTERNES = frozenset(("command", "cmd", "script", "code", "path", "paths", "file", "files", "file_path", "filepath",
+                           "filename", "source", "destination", "target", "uri", "directory", "dir"))
 ARRET_FICHIER = ("Refusé par la veille AgoraMesh : STOP.md est le frein d'urgence du chef de projet (AGENTS.md § 7). "
                  "Seul le chef de projet le crée et le retire, à la main ; un agent ne l'écrit, ne le déplace "
                  "ni ne le supprime jamais. Si un arrêt vous semble nécessaire, demandez-le dans le chat.")
@@ -89,6 +157,11 @@ ROLE = ("Refusé par la veille AgoraMesh : {agent} est l'auditeur (clé « audit
         "lecture seule sur le code et l'outillage (AGENTS.md § 4). {motif} Écrivez votre revue dans "
         "100-equipe/040-Revues/ et vos constats dans l'INBOX ; la sonde de régression se fait sur une copie "
         "jetable hors du dépôt (REVIEW.md § 3).")
+COMMIT = ("Veille AgoraMesh : seul l'orchestrateur ({orchestrateur}, clé « orchestrateur » d'agents-ide.json) commite "
+          "et pousse (AGENTS.md § 4 et § 11) ; cette session est celle de {agent}. La commande n'est pas refusée "
+          "par la veille : elle est soumise au chef de projet, qui ne l'accorde que par dérogation (AGENTS.md § 4). "
+          "Sans décision de sa part, renoncez et demandez le commit à l'orchestrateur dans l'INBOX.")
+_GIT_AVEC_VALEUR = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
 ZONES_AUDITEUR = ("Dev", "100-equipe/outil-veille-inbox")  # chemins relatifs à la racine du projet
 ARRET_INCERTAIN = ("Refusé par la veille AgoraMesh : le contrôle de l'arrêt d'urgence (STOP.md, AGENTS.md § 7) n'a pas "
                    "pu se faire ({motif}). Dans le doute, c'est non : aucune écriture ni commande tant que le "
@@ -195,10 +268,37 @@ def _apres_edition(avant: str, ancien, nouveau, tout: bool):
     return avant.replace(ancien, nouveau) if tout else avant.replace(ancien, nouveau, 1)
 
 
+def _externe(donnees: dict) -> bool:
+    """Vrai pour un outil d'un serveur MCP (nom « mcp__serveur__outil »), dont l'entrée n'a pas de forme connue."""
+    return str(donnees.get("tool_name") or "").startswith("mcp__")
+
+
+def _cibles_externes(entree, sous_cle: bool = False) -> list:
+    """Textes passés à un outil externe sous une clé de chemin ou de commande, à toute profondeur.
+    Une entrée qui n'est pas un objet est prise en entier (dans le doute, c'est non)."""
+    if isinstance(entree, str):
+        return [entree] if sous_cle else []
+    if isinstance(entree, list):
+        return [c for e in entree for c in _cibles_externes(e, sous_cle)]
+    if isinstance(entree, dict):
+        return [c for k, e in entree.items()
+                for c in _cibles_externes(e, sous_cle or str(k).lower() in CLES_EXTERNES)]
+    return []
+
+
+def _agit_sur_fichiers(donnees: dict) -> bool:
+    """Vrai pour un outil externe dont l'entrée porte un chemin ou une commande."""
+    entree = donnees.get("tool_input")
+    return _externe(donnees) and bool(_cibles_externes(entree, not isinstance(entree, dict)))
+
+
 def reecriture_inbox(donnees: dict) -> str:
     """Motif du refus si l'outil s'apprête à réécrire 010-INBOX.md, chaîne vide sinon."""
     outil = str(donnees.get("tool_name") or "")
     entree = donnees.get("tool_input") or {}
+    if _externe(donnees):  # dans le doute, c'est non : entrée de forme inconnue, ajout seul invérifiable
+        cibles = _cibles_externes(entree, not isinstance(entree, dict))
+        return EXTERNE_INBOX if any(INBOX_NOM in c.lower() for c in cibles) else ""
     if not isinstance(entree, dict):
         return ""
     if outil in ("Write", "Edit", "MultiEdit"):
@@ -241,7 +341,7 @@ def reecriture_inbox(donnees: dict) -> str:
             if fichier_courant and ligne.startswith("-"):
                 motif = "Le correctif retire des lignes existantes."
         return motif
-    if REECRITURE_SHELL.search(commande):
+    if _reecriture_shell(commande):
         return "La commande réécrit, vide ou supprime le fichier."
     return ""
 
@@ -494,6 +594,8 @@ def arret_de_secours(brut: str, exc: Exception) -> str:
             donnees = {}
         racine = _racine_de_secours(donnees if isinstance(donnees, dict) else {})
         if racine is not None and os.path.lexists(str(racine / STOP_NOM)):
+            if isinstance(donnees, dict) and _externe(donnees):
+                return refus_brut(ARRET + ARRET_EXTERNE) if _agit_sur_fichiers(donnees) else ""
             return refus_brut(ARRET)
     except Exception as exc2:
         return refus_brut(ARRET_INCERTAIN.format(motif=_motif_court(exc2)))
@@ -509,6 +611,8 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
     if any(r is not None and r.lower() == STOP_NOM.lower() for r in relatifs) or ECRIT_STOP.search(_commande(donnees)):
         return refus_brut(ARRET_FICHIER)
     if os.path.lexists(str(racine / STOP_NOM)):  # un lien cassé nommé STOP.md arrête aussi
+        if _externe(donnees):  # un message au chef de projet doit rester possible pendant l'arrêt
+            return refus_brut(ARRET + ARRET_EXTERNE) if _agit_sur_fichiers(donnees) else ""
         return refus_brut(ARRET)
     auditeur = v.auditeur_declare()
     if auditeur and agent and v._norme(agent) == v._norme(auditeur):
@@ -521,6 +625,56 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
         if r:
             return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé par la commande : {r}."))
     return ""
+
+
+def _commit_ou_push(commande: str, _profondeur: int = 0) -> bool:
+    """Vrai si la commande lance « git commit » ou « git push » : le mot est la sous-commande de git, pas un
+    texte entre guillemets, un commentaire, un nom de fichier ni une valeur d'option (git stash push, git log
+    --grep commit et echo "git commit" ne comptent pas). Une passe, par _segments_shell."""
+    for mots, _ in _segments_shell(_sans_heredocs(commande)):
+        while mots:
+            tete = mots[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", mots[0]) or tete in ("&", "."):
+                mots = mots[1:]
+            elif tete in _PREFIXES:
+                mots = mots[1:]
+                while mots and mots[0].startswith("-"):
+                    mots = mots[2:] if mots[0] in ("-u", "-g") else mots[1:]
+            else:
+                break
+        if not mots:
+            continue
+        nom = mots[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if nom in ("git", "git.exe"):
+            k = 1
+            while k < len(mots) and mots[k].startswith("-"):
+                k += 2 if mots[k] in _GIT_AVEC_VALEUR else 1
+            if k < len(mots) and mots[k].lower() in ("commit", "push"):
+                return True
+        elif nom in _SHELLS and _profondeur < 2:
+            for k, m in enumerate(mots[1:-1], 1):
+                if m.lower() in ("/c", "/k", "-command") or re.fullmatch(r"-[a-z]*c", m):
+                    if _commit_ou_push(" ".join(mots[k + 1:]) if nom.startswith("cmd") else mots[k + 1], _profondeur + 1):
+                        return True
+                    break
+    return False
+
+
+def commit_reserve(donnees: dict, agent: str) -> str:
+    """Demande d'accord (jamais un refus) quand un autre agent que l'orchestrateur lance git commit ou git push.
+    Appelée en dernier : un refus (arrêt, rôle, ajout seul de l'INBOX) l'emporte toujours sur une demande."""
+    import veille_inbox as v
+    outil = str(donnees.get("tool_name") or "")
+    commande = _commande(donnees)
+    if _externe(donnees) or outil == "apply_patch" or commande.lstrip().startswith("*** Begin Patch"):
+        return ""
+    orchestrateur = v.orchestrateur_declare()
+    agent = (agent or "").strip()
+    if not orchestrateur or not agent or v._norme(agent) == v._norme(orchestrateur) or not _commit_ou_push(commande):
+        return ""
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "ask",
+        "permissionDecisionReason": COMMIT.format(orchestrateur=orchestrateur, agent=agent)}}, ensure_ascii=False)
 
 
 def refus_brut(texte: str) -> str:
@@ -551,7 +705,13 @@ def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
         if INBOX_NOM in brut.lower():
             return refus(f"Le contrôle n'a pas pu juger cette écriture ({_motif_court(exc)}) : par prudence, elle est refusée.")
         return ""
-    return refus(motif) if motif else ""
+    if motif:
+        return refus(motif)
+    try:  # en dernier : une demande d'accord ne remplace jamais un refus
+        import veille_inbox as v
+        return commit_reserve(donnees, agent or v.agent_de_l_ide(ide)) if isinstance(donnees, dict) else ""
+    except (Exception, SystemExit):
+        return ""
 
 
 def deja_rappele(agent: str, texte: str) -> bool:
@@ -667,6 +827,20 @@ def fin_de_tour(args, donnees: dict) -> str:
     return json.dumps({"decision": "block", "reason": FIN.format(n=len(ouvertes), agent=agent)}, ensure_ascii=False)
 
 
+def _avec_relance(v, texte: str, agent: str) -> str:
+    """Ajoute au rapport de démarrage le résumé des sessions à relancer (autres membres qui ont des
+    tâches non closes). Un échec de ce résumé ne doit jamais priver l'agent de son rapport : il le
+    dit en une ligne, sans masquer le reste."""
+    try:
+        if not v.INBOX.exists():
+            return texte
+        brut = v.INBOX.read_text(encoding="utf-8", errors="replace")
+        resume = v.resume_relance(brut, tuple(v.equipe_declaree()), agent, seuil_heures=v.relance_heures())
+    except Exception as exc:  # dans le doute, on le dit : la liste de relance n'a pas pu être calculée
+        resume = f"## Sessions à relancer : indisponible ({_motif_court(exc)})\n"
+    return texte.rstrip("\n") + "\n\n" + resume if resume else texte
+
+
 def veille(args, donnees: dict) -> int:
     import veille_inbox as v
     agent = args.agent or v.agent_de_l_ide(args.ide)
@@ -675,9 +849,9 @@ def veille(args, donnees: dict) -> int:
     arret = ARRET_RAPPORT if (_racine() / STOP_NOM).exists() else ""
     if args.evenement == "demarrage":
         texte, _ = v.rapport(agent, ide=args.ide)
-        deja_rappele(lecteur, texte)
+        deja_rappele(lecteur, texte)  # empreinte du rapport seul : la lecture de l'INBOX ne le redonne pas
         noter_debut_session(agent, lecteur, donnees)
-        print(arret + ENTETE + texte)
+        print(arret + ENTETE + _avec_relance(v, texte, agent))
     elif args.evenement == "message":
         texte, _ = v.rapport(agent, seulement_si_nouveau=True, ide=args.ide)
         if texte and not deja_rappele(lecteur, texte):

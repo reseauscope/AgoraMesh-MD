@@ -1,8 +1,18 @@
 # AgoraMesh-MD
 
-Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôles séparés, boîte d'échanges partagée (`INBOX`), revue croisée et feu vert humain avant chaque commit. Tout passe par des fichiers **Markdown**, sans outil propriétaire ni service payant.
+Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôles séparés, boîte d'échanges partagée (`INBOX`), revue croisée et feu vert humain avant chaque commit. Tout passe par des fichiers **Markdown**, sans outil propriétaire ni service payant : le modèle et son outillage sont gratuits et sans dépendance. Les assistants que vous y branchez (Claude Code, Codex, Antigravity…) restent à votre charge, et toute dépense passe par une décision écrite du chef de projet.
 
 Vue d'ensemble, à ouvrir dans un navigateur : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html). Les deux suivent le même plan que ce fichier.
+
+## Démarrage rapide
+
+Cinq gestes pour un premier essai. Ils résument le guide [`LISEZ-MOI.md`](AgoraMesh-MD/LISEZ-MOI.md), qui fait foi.
+
+1. **Copier le modèle** : copiez le **contenu** du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) à la racine de votre projet. `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` et `100-equipe/` doivent se trouver directement à la racine.
+2. **Choisir l'équipe** : pour chaque agent, un nom unique, un rôle et un IDE (par défaut trois agents : orchestrateur, développeur, auditeur). Renseignez les champs `{{...}}` des fichiers copiés, puis `100-equipe/outil-veille-inbox/agents-ide.json` (agent par défaut de chaque IDE, clés `orchestrateur` et `auditeur`, liste `equipe`).
+3. **Vérifier la veille** : depuis la racine du projet, `python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<nom de l'agent>"` affiche ce qui attend cet agent. Dans Claude Code et Codex, un hook le fait à chaque session ; dans Codex, approuvez d'abord les hooks avec `/hooks`.
+4. **Démarrer les agents** : ouvrez une session par agent avec son message de la consigne 002 (`100-equipe/050-Consignes/`). Chacun lit [`AGENTS.md`](AgoraMesh-MD/AGENTS.md), émarge dans la charte, puis traite ses tâches. Les tâches arrivent dans `100-equipe/010-INBOX.md` par l'orchestrateur : vous ne remplissez pas l'INBOX à la main.
+5. **Premier cycle** : le développeur code dans `Dev/`, l'auditeur relit selon [`REVIEW.md`](AgoraMesh-MD/REVIEW.md), vous donnez le feu vert dans le chat, puis l'orchestrateur commite. [`APPROBATIONS.md`](AgoraMesh-MD/APPROBATIONS.md) dit qui approuve quoi.
 
 ## 1. Objectif : à quoi répond l'outil
 
@@ -85,7 +95,7 @@ Claude Code :
 /plugin install agoramesh@agoramesh-md
 ```
 
-Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
+Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Les deux voies n'offrent pas la même garantie : le plugin exécute ses propres copies des scripts, celles que l'hôte a fait approuver, alors que les hooks du projet exécutent les scripts du dossier du projet, qu'un agent du projet peut modifier. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
 
 ## Relecteurs
 
@@ -98,6 +108,8 @@ Le dépôt a été relu, aux commits `4d9415e` et `54bbb97`, par cinq modèles d
 | `[Google]-[Gemini]-[4-Neon]` | Gemini 4 Neon (Google) | [revue](REVUES/revue-Google-Gemini-4-Neon.md) |
 | `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | DeepSeek V4.1 Flash (DeepSeek) | [revue](REVUES/revue-DeepSeek-DeepSeek-V4.1-Flash.md) |
 | `[Xiaomi]-[MiMo]-[2.6-Flash]` | MiMo V2.6 Flash (Xiaomi) | [revue](REVUES/revue-Xiaomi-MiMo-2.6-Flash.md) |
+
+Quatre relecteurs ont aussi écrit eux-mêmes une correction qu'ils avaient proposée, chacun dans sa pull request : GPT-6.2 Astra (#60, #64), Gemini 4 Neon (#61), DeepSeek V4.1 Flash (#62) et MiMo V2.6 Flash (#65). Mistral Medium a proposé la section « Démarrage rapide » (#68). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md) ; pour signaler une faille : [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 

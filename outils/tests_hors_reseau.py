@@ -6,6 +6,10 @@ de sortie réseau, y compris dans les sous-processus. Il échoue si une suite é
 ou si une seule tentative est consignée, même rattrapée par le code. Il vérifie d'abord que la
 garde mord. Bibliothèque standard seule, comme la veille.
 
+Limite : la garde se charge par PYTHONPATH, qu'un sous-processus lancé en « python -I » (les hooks du
+plugin et de Codex) ne lit pas. Ces sous-processus sont couverts par la passe sous bac à sable de la CI
+(outils/essai_bac_a_sable.py, réseau fermé par le système), pas par ce test.
+
   python -B outils/tests_hors_reseau.py
 """
 import os
@@ -24,6 +28,7 @@ SUITES = (
     (RACINE, "outils/tests_skills.py"),
     (RACINE, "outils/tests_plugin.py"),
     (RACINE, "outils/tests_agents_md.py"),
+    (RACINE, "outils/tests_verifier_handoff.py"),
 )
 
 

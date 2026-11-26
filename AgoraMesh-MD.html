@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>AgoraMesh-MD 0.2.0 — Présentation</title>
+<title>AgoraMesh-MD 0.3.0 — Présentation</title>
 <style>
 /* Layout : une colonne de fiche technique en quatre parties (Objectif, Comment, Avec quoi, Mise en place) ; encadrés réservés aux règles bloquantes */
 :root {
@@ -102,8 +102,8 @@ footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--lin
   <h1>AgoraMesh-MD</h1>
   <p class="lede">Kit de fichiers Markdown pour faire travailler plusieurs LLM en équipe sur un projet : rôles séparés, boîte d'échanges partagée, revue croisée, feu vert humain avant chaque commit. Pas d'application, pas de serveur, pas d'outil propriétaire.</p>
   <div class="meta">
-    <span>Modèle <b>0.2.0</b> (non livrée)</span>
-    <span>Plugin <b>0.4.9</b></span>
+    <span>Modèle <b>0.3.0</b> (non livrée)</span>
+    <span>Plugin <b>0.4.18</b></span>
     <span>Licence <b>MIT</b></span>
     <span>Python <b>≥ 3.9</b>, stdlib seule</span>
   </div>
@@ -156,7 +156,7 @@ footer { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--lin
     <ul>
       <li>Pas un orchestrateur automatique : un IDE ne réveille pas un autre, le chef de projet relance chaque session.</li>
       <li>Pas une barrière : les hooks sont des garde-fous de bonne foi, les règles se lisent et ne s'exécutent pas.</li>
-      <li>Aucun service payant : ni API facturée, ni jetons, ni CI ou revue en ligne payante, sauf décision écrite du chef de projet.</li>
+      <li>Aucun service payant imposé par le modèle : ni API facturée, ni jetons, ni CI ou revue en ligne payante, sauf décision écrite du chef de projet. Les assistants que vous y branchez restent à votre charge.</li>
     </ul>
   </section>
 </div>
@@ -424,7 +424,7 @@ Opus
     <h3>Qualité du modèle lui-même <span class="ref">.github/workflows/tests.yml</span></h3>
     <ul>
       <li>CI gratuite (GitHub Actions) sous Python 3.9 à 3.14, Linux, macOS et Windows, à chaque poussée, chaque PR et chaque lundi.</li>
-      <li>Rejoué le 2026-11-26 sur main : <code>tests_veille.py</code> 673/673, <code>tests_sessions_et_trace.py</code> 40/40, hors réseau 7/7, les 10 suites d'<code>outils/</code> au vert.</li>
+      <li>Rejoué le 2026-11-26 sur main : <code>tests_veille.py</code> 694/694, <code>tests_sessions_et_trace.py</code> 40/40, hors réseau 8/8, les 10 suites d'<code>outils/</code> au vert. Chiffres relevés sous Linux ; sous Windows et macOS, les cas propres à un autre système ne sont pas exécutés et le total affiché est plus bas.</li>
       <li>Juge mis à l'épreuve : <code>sonde_mutations.py</code> (pannes semées) et <code>garde_juge.py</code> (tests retirés ou commentés).</li>
       <li>Passe sous sandbox-runtime : la veille n'écrit que dans son dossier, réseau fermé.</li>
       <li>Validateur officiel de Claude Code en <code>--strict</code> sur le plugin et le catalogue.</li>
