@@ -9,6 +9,7 @@ ce test vérifie aussi que chaque renvoi mène à un passage qui existe. Bibliot
   python -B outils/tests_agents_md.py
 """
 import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -16,6 +17,7 @@ RACINE = Path(__file__).resolve().parent.parent
 MODELE = RACINE / "AgoraMesh-MD"
 AGENTS = MODELE / "AGENTS.md"
 LIMITE = 30_000  # octets ; Codex en lit 32 768
+AVIS = 500  # octets de marge sous lesquels le test prévient, sans échouer
 
 
 def texte(chemin: Path) -> str:
@@ -31,6 +33,17 @@ class TailleEtOrdre(unittest.TestCase):
             f"AGENTS.md pèse {taille} octets, plus que {LIMITE} : Codex risque d'en couper la fin. "
             "Déplacer le détail dans la charte (§ 9), un skill ou un gabarit, sous un titre « règle "
             "d'AGENTS.md § <n> », et laisser un renvoi dans AGENTS.md.")
+        if LIMITE - taille < AVIS:
+            print(f"avis : AGENTS.md est à {LIMITE - taille} octets du plafond de {LIMITE} ; les champs {{{{...}}}} "
+                  "remplis à la création d'un projet l'allongent encore (la veille le signale dans le projet).",
+                  file=sys.stderr)
+
+    def test_readme_et_page_suivent_le_meme_plan(self):
+        """Le README et AgoraMesh-MD.html présentent le modèle en parties numérotées portant le même nom."""
+        readme = re.findall(r"^## (\d)\. ([^:\n]+?)(?: :|$)", texte(RACINE / "README.md"), flags=re.M)
+        page = re.findall(r"<span>(\d) · ([^<]+)</span>", texte(RACINE / "AgoraMesh-MD.html"))
+        self.assertTrue(readme, "README.md : aucune partie « ## N. Titre : » trouvée")
+        self.assertEqual(readme, page, "README.md et AgoraMesh-MD.html n'ont pas les mêmes parties numérotées")
 
     def test_interdictions_absolues_en_tete(self):
         titres = re.findall(r"^## (.+)$", texte(AGENTS), flags=re.M)
