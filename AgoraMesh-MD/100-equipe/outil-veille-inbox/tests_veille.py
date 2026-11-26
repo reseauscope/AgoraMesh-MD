@@ -1674,6 +1674,12 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
         note(refus2(entree, "Fable", "arrêt d'urgence"), f"arrêt : STOP.md présent, {nom} refusé")
     note(refus2({"tool_name": "Bash", "tool_input": {"command": "rm STOP.md"}, "cwd": tmp}, "Opus", "frein d'urgence"),
          "arrêt : un agent ne retire pas STOP.md")
+    mcp_lit = {"tool_name": "mcp__disque__read_file", "tool_input": {"path": str(racine / "Dev" / "a.py")}}
+    note(refus2(mcp_lit, "Fable", "outil externe (MCP)"), "arrêt : STOP.md présent, un outil MCP qui reçoit un chemin est refusé (inclassable)")
+    note(refus2({"tool_name": "mcp__poste__start_process", "tool_input": {"options": {"command": "ls"}}}, "Fable", "outil externe (MCP)"),
+         "arrêt : STOP.md présent, un outil MCP qui reçoit une commande est refusé, même imbriquée")
+    mcp_dit = {"tool_name": "mcp__chat__post_message", "tool_input": {"text": "Arrêté. J'en étais à 100-equipe/010-INBOX.md."}}
+    note(passe2(mcp_dit, "Fable"), "arrêt : STOP.md présent, un message au chef de projet par un outil MCP passe")
     code, sortie = crochet2("demarrage", {"session_id": "s0"}, "Fable")
     note(code == 0 and sortie.startswith("ARRÊT D'URGENCE") and "# Veille INBOX : Fable" in sortie,
          "arrêt : annoncé en tête du rapport de démarrage", sortie[:200])
@@ -1681,6 +1687,20 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(code == 0 and sortie.startswith("ARRÊT D'URGENCE"), "arrêt : rappelé à chaque message, même sans nouveauté", sortie[:200])
     (racine / "STOP.md").unlink()
     note(passe2(ecrit_dev, "Fable"), "arrêt : STOP.md retiré, l'écriture repasse")
+    note(passe2(mcp_lit, "Fable"), "outil MCP : sans STOP.md, un outil qui ne nomme pas l'INBOX passe")
+    for nom, entree in (("chemin", {"path": str(racine / "100-equipe" / "010-INBOX.md"), "content": "x"}),
+                        ("chemin Windows", {"file": "100-equipe\\010-inbox.MD"}),
+                        ("commande", {"command": ["sh", "-c", ": > 100-equipe/010-INBOX.md"]}),
+                        ("argument imbriqué", {"edits": [{"uri": "file:///p/100-equipe/010-INBOX.md"}]})):
+        note(refus2({"tool_name": "mcp__disque__write_file", "tool_input": entree}, "Fable", "outil externe (MCP)"),
+             f"outil MCP : entrée qui nomme 010-INBOX.md refusée, ajout seul invérifiable ({nom})")
+    note(refus2({"tool_name": "mcp__disque__write_file", "tool_input": "010-INBOX.md"}, "Fable", "outil externe (MCP)"),
+         "outil MCP : entrée qui n'est pas un objet et nomme l'INBOX, refusée (dans le doute, c'est non)")
+    note(passe2({"tool_name": "mcp__disque__write_file", "tool_input": ["Dev/a.py"]}, "Fable"),
+         "outil MCP : entrée qui n'est pas un objet et ne nomme pas l'INBOX, pas d'erreur")
+    note(passe2(mcp_dit, "Fable") and passe2({"tool_name": "mcp__forge__create_pull_request",
+                                              "tool_input": {"title": "t", "body": "voir 010-INBOX.md"}}, "Fable"),
+         "outil MCP : un message ou une description qui cite 010-INBOX.md passe")
     # L'arrêt d'urgence ne dépend pas de veille_inbox.py : outil cassé, STOP.md reste tenu.
     sain = (outil / "veille_inbox.py").read_text(encoding="utf-8")
     (outil / "veille_inbox.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
@@ -1725,8 +1745,8 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(code == 0 and sortie == "", "fin : marque illisible, l'agent finit sans rappel ni erreur")
 
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
-for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")),
-                        (".codex/hooks.json", ("Bash", "apply_patch"))):
+for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "mcp__serveur__outil")),
+                        (".codex/hooks.json", ("Bash", "apply_patch", "mcp__serveur__outil"))):
     source = ICI.parent.parent / reglage
     if not source.exists():
         print(f"NON CONTRÔLÉ : {reglage} absent")
@@ -1738,6 +1758,7 @@ for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit",
     ok = ok and all(g[0]["hooks"][0].get("onFailure") == "continue" for e, g in _autres.items() if e != "PreToolUse")
     ok = ok and "--evenement','ecriture'" in avant[0]["hooks"][0].get("commandWindows", "--evenement','ecriture'")
     ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
+    ok = ok and not any(re.search(avant[0]["matcher"], o) for o in ("Grep", "xmcp__a__b", "Bashmcp__"))
     note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read, bloquant en cas de panne")
     fin = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("Stop", [])
     note(bool(fin) and re.search(r"--evenement['\s,]+'?fin\b", fin[0]["hooks"][0]["command"]) is not None and "commit" not in json.dumps(fin),
