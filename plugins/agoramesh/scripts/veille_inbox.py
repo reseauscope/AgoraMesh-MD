@@ -1422,52 +1422,95 @@ def controle_secrets(racine: Path) -> list[str]:
     return controle_secrets_detail(racine)[0]
 
 
+def _parcours(dossier: Path, illisibles: list[str], racine: Path) -> list[Path]:
+    """Fichiers de « dossier », sans suivre les liens. Un dossier qu'on ne peut pas lister est nommé dans
+    « illisibles » : ce qu'il contient n'a pas été contrôlé. Un lien vers un dossier est rendu comme un fichier,
+    pour être nommé parmi les écartés."""
+    trouves: list[Path] = []
+
+    def erreur(exc: OSError) -> None:
+        chemin = Path(exc.filename) if exc.filename else dossier
+        try:
+            nom = chemin.relative_to(racine).as_posix()
+        except ValueError:
+            nom = str(chemin)
+        illisibles.append(f"{nom}/ ({type(exc).__name__} : dossier non parcouru)")
+
+    for ici, dossiers, fichiers in os.walk(str(dossier), onerror=erreur, followlinks=False):
+        trouves += [Path(ici) / d for d in dossiers if os.path.islink(os.path.join(ici, d))]
+        trouves += [Path(ici) / f for f in fichiers]
+    return sorted(trouves)
+
+
+def _texte_ou_rien(brut: bytes):
+    """Texte d'un fichier lu en octets, ou None s'il est binaire. L'UTF-16 avec marque d'ordre (redirection
+    PowerShell) est lu ; une marque d'ordre suivie d'autre chose que de l'UTF-16 (UTF-32, binaire) ne l'est pas."""
+    if brut[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        try:
+            texte = brut.decode("utf-16")
+        except UnicodeDecodeError:
+            return None
+        return None if "\0" in texte else texte
+    if b"\0" in brut:
+        return None
+    return brut.decode("utf-8", errors="replace")
+
+
 def controle_secrets_detail(racine: Path) -> tuple[list[str], list[str], list[str]]:
     """Parcourt 100-equipe/ (sauf 100-Confidentiel/), Log_Works.md et le code de Dev/. Renvoie (secrets
-    probables, fichiers illisibles, fichiers écartés). Dans Dev/ : tout fichier texte, quel que soit son
-    suffixe, préfixes connus seulement. Un fichier illisible n'a pas été contrôlé : il empêche la preuve.
-    Un fichier écarté (lien, binaire, plus d'un mégaoctet) l'est par règle : il est nommé, pas tu."""
-    fichiers = [racine / "Log_Works.md"] + sorted((racine / "100-equipe").rglob("*"))
+    probables, fichiers et dossiers illisibles, fichiers écartés). Dans Dev/ : tout fichier texte, quel que soit
+    son suffixe, préfixes connus seulement. Un fichier ou un dossier illisible n'a pas été contrôlé : il empêche
+    la preuve. Un fichier écarté (lien, fichier spécial, binaire, plus d'un mégaoctet) l'est par règle : il est
+    nommé, pas tu."""
     sortie, illisibles, ecartes = [], [], []
+    equipe = racine / "100-equipe"
+    fichiers = [racine / "Log_Works.md"] + (_parcours(equipe, illisibles, racine) if equipe.is_dir() else [])
     for f in fichiers:
         rel = f.relative_to(racine) if f.is_absolute() else f
-        if any(part in SECRETS_DOSSIERS_EXCLUS for part in rel.parts) or f.suffix.lower() not in SECRETS_SUFFIXES:
-            continue
-        if not _lisible(f):
-            if f.is_symlink() or f.is_file():
-                ecartes.append(f"{rel.as_posix()} (lien)")
+        if any(part in SECRETS_DOSSIERS_EXCLUS for part in rel.parts):
             continue
         try:
-            texte = f.read_bytes().decode("utf-8", errors="replace")
+            if f.is_symlink() and f.is_dir():
+                ecartes.append(f"{rel.as_posix()}/ (lien : dossier non parcouru)")
+                continue
+            if f.suffix.lower() not in SECRETS_SUFFIXES:
+                continue
+            if not _lisible(f):
+                if f.is_symlink() or f.exists():
+                    ecartes.append(f"{rel.as_posix()} (lien ou fichier spécial)")
+                continue
+            texte = _texte_ou_rien(f.read_bytes())
         except OSError as exc:
             illisibles.append(f"{rel.as_posix()} ({type(exc).__name__})")
+            continue
+        if texte is None:
+            ecartes.append(f"{rel.as_posix()} (binaire)")
             continue
         sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})" for n, masque, nature in secrets_dans(texte)]
     code = racine / SECRETS_CODE
     if code.is_dir() and _est_lien(code):
         ecartes.append(f"{SECRETS_CODE}/ (lien : dossier non parcouru)")
-    for f in (sorted(code.rglob("*")) if code.is_dir() and not _est_lien(code) else []):
+    for f in (_parcours(code, illisibles, racine) if code.is_dir() and not _est_lien(code) else []):
         rel = f.relative_to(racine)
-        if any(part in SECRETS_CODE_EXCLUS for part in rel.parts) or f.is_dir():
-            continue
-        if not _lisible(f):
-            ecartes.append(f"{rel.as_posix()} (lien)")
+        if any(part in SECRETS_CODE_EXCLUS for part in rel.parts):
             continue
         try:
+            if f.is_symlink() and f.is_dir():
+                ecartes.append(f"{rel.as_posix()}/ (lien : dossier non parcouru)")
+                continue
+            if not _lisible(f):
+                ecartes.append(f"{rel.as_posix()} (lien ou fichier spécial)")
+                continue
             if f.stat().st_size > SECRETS_CODE_OCTETS:
                 ecartes.append(f"{rel.as_posix()} (plus d'un mégaoctet)")
                 continue
-            brut = f.read_bytes()
+            texte = _texte_ou_rien(f.read_bytes())
         except OSError as exc:
             illisibles.append(f"{rel.as_posix()} ({type(exc).__name__})")
             continue
-        if brut[:2] in (b"\xff\xfe", b"\xfe\xff"):  # texte UTF-16 (redirection PowerShell) : lu, pas pris pour un binaire
-            texte = brut.decode("utf-16", errors="replace")
-        elif b"\0" in brut:
+        if texte is None:
             ecartes.append(f"{rel.as_posix()} (binaire)")
             continue
-        else:
-            texte = brut.decode("utf-8", errors="replace")
         sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})" for n, masque, nature in secrets_dans(texte, generique=False)]
     return sortie, illisibles, ecartes
 
@@ -1509,13 +1552,18 @@ HORS_CANDIDAT = ("100-equipe/010-INBOX.md", "100-equipe/040-Revues", "100-equipe
 
 def candidat(racine: Path, base: str) -> tuple[str, list[str]]:
     """(empreinte SHA-256, fichiers changés) du candidat depuis le commit `base` : `git diff --binary <base>`
-    plus chaque fichier non suivi (nom et contenu), hors HORS_CANDIDAT. Même calcul pour l'exécutant,
-    l'auditeur et l'orchestrateur : `veille_inbox.py --empreinte-candidat <base>`."""
+    des fichiers déjà suivis à `base`, plus chaque fichier nouveau (nom et contenu), hors HORS_CANDIDAT. Un
+    fichier nouveau compte de la même façon qu'il soit indexé ou non, et un renommage comme un retrait et un
+    ajout : l'empreinte ne change pas quand l'orchestrateur indexe le candidat. Chemins relatifs au projet.
+    Même calcul pour l'exécutant, l'auditeur et l'orchestrateur : `veille_inbox.py --empreinte-candidat <base>`."""
     spec = ["--", "."] + [f":(exclude){x}" for x in HORS_CANDIDAT]
-    h = hashlib.sha256(_git(racine, "diff", "--binary", base, *spec))
-    changes = [c for c in _git(racine, "diff", "--name-only", "-z", base, *spec).decode("utf-8", "replace").split("\0") if c]
-    nouveaux = sorted(c for c in _git(racine, "ls-files", "--others", "--exclude-standard", "-z", *spec)
-                      .decode("utf-8", "replace").split("\0") if c)
+
+    def noms(*args: str) -> list[str]:
+        return [c for c in _git(racine, *args, *spec).decode("utf-8", "replace").split("\0") if c]
+    h = hashlib.sha256(_git(racine, "diff", "--binary", "--no-renames", "--relative", "--diff-filter=a", base, *spec))
+    changes = noms("diff", "--name-only", "--no-renames", "--relative", "-z", base)
+    nouveaux = sorted(set(noms("ls-files", "--others", "--exclude-standard", "-z"))
+                      | set(noms("diff", "--name-only", "--no-renames", "--relative", "--diff-filter=A", "-z", base)))
     for chemin in nouveaux:
         h.update(b"\0nouveau\0" + chemin.encode("utf-8") + b"\0")
         f = racine / chemin
@@ -1523,17 +1571,22 @@ def candidat(racine: Path, base: str) -> tuple[str, list[str]]:
     return h.hexdigest(), sorted(set(changes) | set(nouveaux))
 
 
-def ecart_index(racine: Path) -> tuple[bool, list[str]]:
-    """(un commit est-il en préparation ?, fichiers du candidat que l'index n'emporterait pas tels que relus).
-    Git commite l'index, pas le dossier de travail : dès qu'un fichier est indexé, tout fichier du candidat
-    modifié ou nouveau hors de l'index ferait un commit différent du candidat relu."""
+def ecart_index(racine: Path) -> tuple[bool, list[str], int]:
+    """(un commit est-il en préparation ?, fichiers du candidat que l'index n'emporterait pas tels que relus,
+    nombre de fichiers indexés hors du projet). Git commite l'index, pas le dossier de travail : dès qu'un
+    fichier est indexé, tout fichier du candidat modifié ou nouveau hors de l'index ferait un commit différent
+    du candidat relu ; et un fichier indexé hors du dossier du projet partirait dans le même commit."""
     spec = ["--", "."] + [f":(exclude){x}" for x in HORS_CANDIDAT]
 
     def noms(*args: str) -> list[str]:
-        return [c for c in _git(racine, *args, *spec).decode("utf-8", "replace").split("\0") if c]
-    if not noms("diff", "--cached", "--name-only", "-z"):
-        return False, []
-    return True, sorted(set(noms("diff", "--name-only", "-z")) | set(noms("ls-files", "--others", "--exclude-standard", "-z")))
+        return [c for c in _git(racine, *args).decode("utf-8", "replace").split("\0") if c]
+    partout = noms("diff", "--cached", "--name-only", "-z")
+    dedans = noms("diff", "--cached", "--name-only", "--relative", "-z", "--", ".")
+    hors = len(partout) - len(dedans)
+    if not noms("diff", "--cached", "--name-only", "--relative", "-z", *spec):
+        return False, [], hors
+    return True, sorted(set(noms("diff", "--name-only", "--relative", "-z", *spec))
+                        | set(noms("ls-files", "--others", "--exclude-standard", "-z", *spec))), hors
 
 
 def controle_commit(revue: Path, feu_vert: str, racine: Path) -> tuple[list[str], bool]:
@@ -1585,8 +1638,12 @@ def controle_commit(revue: Path, feu_vert: str, racine: Path) -> tuple[list[str]
                     preuves["candidat"] = (f"manquante : le candidat a changé depuis la revue (empreinte de "
                                            f"--empreinte-candidat {base.group(1)} différente)")
                 if preuves["candidat"].startswith("trouvée"):
-                    prepare, hors_index = ecart_index(racine)
-                    if hors_index:
+                    prepare, hors_index, hors_projet = ecart_index(racine)
+                    if hors_projet:
+                        preuves["candidat"] = (f"manquante : l'index Git porte aussi {hors_projet} fichier(s) hors du "
+                                               "dossier du projet, qui partiraient dans le même commit (les retirer de "
+                                               "l'index, puis relancer)")
+                    elif hors_index:
                         preuves["candidat"] = ("manquante : l'index Git n'est pas le candidat relu ; fichier(s) modifié(s) ou "
                                                "nouveau(x) hors de l'index : " + ", ".join(hors_index[:5])
                                                + " (git add ces fichiers, ou vider l'index, puis relancer)")
@@ -1904,7 +1961,7 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
     alertes = []
     for drapeau, motif in ((agent and nom_reserve(agent), "nom réservé"), (config, "agents-ide.json inutilisable"),
                            (not prefixe_ok, "partie déjà lue modifiée"), (refus, "fichier de la veille non écrit"),
-                           (secrets, "secrets probables")):
+                           (secrets, "secrets probables"), (trop, "AGENTS.md trop long")):
         if drapeau:
             alertes.append(motif)
     lignes += [f"- Entrées nouvelles : {len(entetes)}", ""]
@@ -2108,6 +2165,9 @@ def main() -> int:
                     help="archivage : écrit sur la sortie, octet pour octet, ce qui a été ajouté à l'INBOX depuis "
                          "l'instantané (à ajouter à l'actif prévu avant de remplacer l'INBOX) ; code 0 : rien de nouveau, "
                          "1 : des ajouts, 2 : l'INBOX ne commence plus par l'instantané")
+    ap.add_argument("--vers", metavar="FICHIER", default="",
+                    help="avec --ajouts-depuis : ajouter ces octets à la fin de FICHIER (l'actif prévu) au lieu de les "
+                         "écrire sur la sortie ; à préférer sous PowerShell, dont la redirection >> change l'encodage")
     ap.add_argument("--sauf", default="", metavar="NOMS",
                     help="avec --controle-archivage : destinataires qui ne répondent pas dans l'INBOX (le chef de projet), "
                          "séparés par des virgules ; le retrait d'une entrée qui leur est adressée n'est pas signalé pour eux")
@@ -2192,11 +2252,23 @@ def main() -> int:
         if not ajout.strip():
             print("Aucune entrée ajoutée à l'INBOX depuis l'instantané.", file=sys.stderr)
             return 0
+        nombre = len(entrees(ajout.decode('utf-8', errors='replace')))
+        quoi = f"{nombre} entrée(s)" if nombre else f"{len(ajout)} octet(s) de texte hors entrée"
+        if args.vers:
+            try:
+                with open(args.vers, "ab") as f:
+                    f.write(ajout)
+            except OSError as exc:
+                print(f"Fichier non écrit : {exc}", file=sys.stderr)
+                return 2
+            print(f"{quoi} arrivé(s) depuis l'instantané, ajouté(s) tel(s) quel(s) à la fin de {args.vers} : "
+                  "relancer --controle-archivage.", file=sys.stderr)
+            return 1
         sys.stdout.flush()
         sys.stdout.buffer.write(ajout)
         sys.stdout.buffer.flush()
-        print(f"{len(entrees(ajout.decode('utf-8', errors='replace')))} entrée(s) ajoutée(s) depuis l'instantané : à ajouter "
-              "telles quelles à la fin de l'actif prévu, puis relancer --controle-archivage.", file=sys.stderr)
+        print(f"{quoi} arrivé(s) depuis l'instantané : à ajouter tel(s) quel(s) à la fin de l'actif prévu, puis "
+              "relancer --controle-archivage.", file=sys.stderr)
         return 1
     if args.controle_secrets:
         trouves, illisibles, ecartes = controle_secrets_detail(ICI.parent.parent)
