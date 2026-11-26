@@ -13,6 +13,7 @@ permises, commandes exclues, modes affaiblis…) se règle sur le poste, dans
 
   python -B outils/tests_reglages_bac_a_sable.py
 """
+import importlib.util
 import json
 import re
 import sys
@@ -97,6 +98,10 @@ def ecarts_codex(texte: str) -> list:
 
 
 def ecarts_codex_texte(texte: str) -> list:
+    # Sans tomllib (Python < 3.11) : les échappements \uXXXX et \UXXXXXXXX sont décodés avant la recherche.
+    texte = re.sub(r"\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})",
+                   lambda m: chr(int(m.group(1) or m.group(2), 16)) if int(m.group(1) or m.group(2), 16) < 0x110000 else m.group(0),
+                   texte)
     ecarts = []
     if re.search(r'sandbox_mode\s*=\s*["\']danger-full-access["\']', texte):
         ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
@@ -173,7 +178,7 @@ class LeControleMord(unittest.TestCase):
             with self.subTest(texte=texte):
                 self.assertNotEqual(ecarts_codex(texte), [])
                 self.assertNotEqual(ecarts_codex_texte(texte), [])
-        if sys.version_info >= (3, 11):
+        if importlib.util.find_spec("tomllib") is not None and sys.modules.get("tomllib", True) is not None:
             self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
             self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
         for texte in ('notify = ["codex", "--dangerously-bypass-approvals-and-sandbox"]\n',
