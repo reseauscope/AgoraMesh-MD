@@ -61,7 +61,8 @@ INBOX_NOM = "010-inbox.md"
 PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
          "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
-         "veille, et signalez la panne au chef de projet.")
+         "veille, et signalez la panne au chef de projet."
+         " Mode dégradé tant que dure la panne : commencez chaque réponse par « [DÉGRADÉ : veille en panne] », ne faites que du régime L (AGENTS.md § 6), dites ce que vous n'avez pas pu vérifier ; au retour de la veille, relisez AGENTS.md et l'INBOX avant toute autre action.")
 REFUS = ("Refusé par la veille AgoraMesh : 010-INBOX.md est en ajout seul (AGENTS.md § 5 et § 7). {motif} "
          "Écrivez votre entrée à la fin du fichier, sans toucher au reste. Pour corriger une entrée, ajoutez-en "
          "une nouvelle (champ « remplace »). L'archivage suit le skill archivage-inbox, après le feu vert du chef de projet.")

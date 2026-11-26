@@ -94,6 +94,7 @@ def main(argv) -> int:
     v.A_TRANCHER = outil.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
     v.AGENTS_IDE = outil / "agents-ide.json"
     v.VERSION = projet / "VERSION"
+    v.AGENTS = projet / "AGENTS.md"
     h = charger("veille_hook")
     h.ICI = outil  # marque du dernier rappel, propre à l'agent, dans le projet
 

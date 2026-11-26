@@ -282,7 +282,7 @@ Chaque agent a son propre pointeur : la lecture de l'un ne masque rien aux autre
 
 **Ajout seul imposé.** Le hook avant outil de Claude Code et de Codex refuse, avec son motif, une écriture qui modifie ou retire du texte déjà présent dans `010-INBOX.md` : outil d'écriture, correctif, redirection `>`, `sed -i`, effacement. L'ajout en fin de fichier passe, et le remplacement par copie (`cp`, `mv`) du rituel d'archivage aussi, sous feu vert.
 
-**Panne.** La veille est en panne quand elle ne peut pas s'établir (INBOX illisible, script cassé : `AGENTS.md` § 7). Un `agents-ide.json` inutilisable (JSON invalide) est signalé en alerte, avec la ligne fautive.
+**Panne.** La veille est en panne quand elle ne peut pas s'établir (INBOX illisible, script cassé : `AGENTS.md` § 7). Un `agents-ide.json` inutilisable (JSON invalide) est signalé en alerte, avec la ligne fautive. **Mode dégradé déclaré, jamais improvisé** (repris d'anthropics/oncall-kit) : tant que dure la panne, l'agent commence chaque réponse par `[DÉGRADÉ : veille en panne]`, ne fait que du régime L (`AGENTS.md` § 6) et dit ce qu'il n'a pas pu vérifier ; au retour de la veille, il relit `AGENTS.md` et l'INBOX avant toute autre action. L'avis de panne le rappelle.
 
 Le même rapport n'est injecté qu'une fois : un rappel identique au précédent est omis. En complément, `/loop 10m python 100-equipe/outil-veille-inbox/veille_inbox.py --agent "<Nom>"` reste possible dans une longue session sans échange. Ne pas réagir depuis le rapport seul : relire l'entrée dans l'INBOX.
 
