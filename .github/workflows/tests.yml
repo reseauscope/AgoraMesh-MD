@@ -63,6 +63,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_suivi_avancement.py
+      - name: Cas de test du vérificateur de handoff (skill dispatch)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_verifier_handoff.py
       - name: Format des skills (en-têtes, gabarit, cas de déclenchement)
         env:
           PYTHONUTF8: "1"
@@ -75,16 +79,91 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_agents_md.py
+      - name: Réglages livrés sans clé qui élargit le bac à sable
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_reglages_bac_a_sable.py
+      # Discipline de la CI (par contraste avec anthropics/devcontainer-features, dont la CI ne peut pas être rouge) :
+      # chaque suite lancée, aucun continue-on-error, actions et paquets épinglés, canari présent.
+      - name: Discipline de la CI (suites lancées, échecs visibles, versions figées)
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_ci.py
       # Partie mécanique de l'essai à blanc (outils/essai-a-blanc/) : aucun modèle appelé, aucun service payant.
       - name: Essai à blanc (projet fictif et corrigé)
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_essai_a_blanc.py
+      - name: Cas de test de la garde du juge et de la sonde de mutations
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_garde_juge.py
       # Test de l'avion : les six suites rejouées avec toute sortie réseau refusée et consignée.
       - name: Cas de test hors réseau
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_hors_reseau.py
+
+  # Le juge mis à l'épreuve (repris d'anthropics/code-migration-kit-with-claude-code) : la sonde de mutations casse à
+  # la main sept règles de la veille sur une copie jetable et exige que les suites échouent à chaque fois ; sur une
+  # pull request, la garde du juge refuse un test retiré sans ligne « Tests retirés : <motif> » dans un commit.
+  juge:
+    name: Juge mis à l'épreuve (mutations, tests retirés)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      - name: Sonde de mutations
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/sonde_mutations.py
+      - name: Garde du juge (pull request seulement)
+        if: github.event_name == 'pull_request'
+        env:
+          PYTHONUTF8: "1"
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python -B outils/garde_juge.py --base "$BASE_SHA"
+
+  # Essai du bac à sable : la veille (hooks du modèle et du plugin) et les suites du test de l'avion rejouées sous
+  # sandbox-runtime d'Anthropic (srt), réseau fermé et écriture confinée par le système, pas par Python.
+  # srt n'est installé qu'ici : ce n'est pas une dépendance du modèle. Gratuit, sans compte ni secret.
+  # Version figée, comme Claude Code plus bas : une montée de version est une PR relue.
+  bac-a-sable:
+    name: Bac à sable (srt, Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      SRT_VERSION: "0.0.83"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.13"
+      # srt demande Node 22.12 ou plus.
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "22"
+      # bubblewrap, socat et ripgrep (srt y cherche les fichiers protégés) ; Ubuntu 24.04 refuse par défaut les espaces de noms aux utilisateurs
+      # non privilégiés (AppArmor), dont bubblewrap a besoin.
+      - name: Installer bubblewrap, socat, ripgrep et srt ${{ env.SRT_VERSION }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q bubblewrap socat ripgrep
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          npm install -g "@anthropic-ai/sandbox-runtime@${SRT_VERSION}"
+          srt --version
+      - name: Veille et suites sous le bac à sable
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/essai_bac_a_sable.py --exiger
 
   # Le validateur de Claude Code, comme dans le job « validate » d'anthropics/claude-plugins-official :
   # commande locale, sans compte, sans secret, sans appel à un modèle (aucun jeton consommé).

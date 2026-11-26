@@ -8,6 +8,7 @@ Code de sortie 0 si tous les cas réussissent, 1 sinon.
 """
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import os
@@ -594,6 +595,28 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     note(avant == pointeur_ab.read_text(encoding="utf-8"), "hook : la lecture de « A+B » n'avance pas le pointeur de « A B »")
     note(": SUITE" in hook("A B"), "hook : « A B » reçoit ensuite le rappel de la nouvelle entrée")
     note(hook("A B") == "", "hook : sans nouveauté, pas de second rappel")
+
+    # Écriture impossible (droits, disque plein, bac à sable en lecture seule) : la panne se voit,
+    # au lieu d'un « ok » dont le pointeur n'avance jamais (AGENTS.md § 6).
+    entete = "import sys; sys.path.insert(0, sys.argv[1]); import veille_inbox as v\n"
+    refus_ecriture = (entete + "def refuse(*a, **k):\n    raise PermissionError(13, 'Permission denied')\n"
+                      "v.ecrire_sur = refuse\nprint(v.rapport_et_etat('Sans Droit')[0])")
+    code, sortie = lancer(["-c", refus_ecriture, str(outil)])
+    pointeur_sd = outil / f".inbox-lastread-{v.nom_fichier('Sans Droit')}"
+    note(code == 0 and "État : alerte (fichier de la veille non écrit)" in sortie and pointeur_sd.name in sortie
+         and "PermissionError" in sortie and not pointeur_sd.exists(),
+         "écriture impossible : alerte dans le rapport, pointeur nommé, état alerte", sortie[:500])
+    code, sortie = lancer(["-c", refus_ecriture.replace("print(v.rapport_et_etat('Sans Droit')[0])",
+                                                        "print(v.rapport_et_etat('Sans Droit', maj=False)[2])"), str(outil)])
+    note(code == 0 and "fichier de la veille non écrit" in sortie,
+         "écriture impossible : le rapport seul qui ne s'écrit pas est aussi une alerte", sortie[:300])
+    lecture_seule = (entete + "v.os.access = lambda *a, **k: False\nsys.argv = ['veille_inbox.py', '--agent', 'Sans Droit', '--etat']\n"
+                     "sys.exit(v.main())")
+    code, sortie = lancer(["-c", lecture_seule, str(outil)])
+    note(code == 1 and '"etat": "alerte"' in sortie and "fichier de la veille non écrit" in sortie,
+         "écriture impossible : --etat signale un dossier de la veille en lecture seule (code 1)", sortie[:300])
+    code, sortie = lancer([veille, "--agent", "Sans Droit", "--etat"])
+    note(code == 0 and '"etat": "ok"' in sortie, "écriture possible : --etat reste ok", sortie[:300])
 
     code, sortie = lancer([veille, "--agent", "Sol Nord", "--sans-maj"])
     note(code == 0 and ouvertes_de(sortie).count("- [ ]") == 1 and ": NORD" in ouvertes_de(sortie),
@@ -1195,8 +1218,221 @@ cas("pilotage : orchestrateur qui se dit « chef de projet » : sans effet", lot
     [TACHE_P1, "Opus : OBJET [#p15]"])
 v.orchestrateur_declare = _orch_reel
 
+# ---------------------------------------------------------------- Contrôle avant commit (APPROBATIONS.md A2), échec par défaut
+if shutil.which("git"):
+    with tempfile.TemporaryDirectory(prefix="agoramesh-commit-") as tmp:
+        racine = Path(tmp)
+        outil = racine / "100-equipe" / "outil-veille-inbox"
+        outil.mkdir(parents=True)
+        (racine / "Dev").mkdir()
+        (racine / "100-equipe" / "040-Revues").mkdir()
+        shutil.copyfile(ICI / "veille_inbox.py", outil / "veille_inbox.py")
+        (outil / "agents-ide.json").write_text(json.dumps({"claude": "Opus", "orchestrateur": "Opus",
+                                                           "equipe": ["Opus", "Sol", "Fable"]}), encoding="utf-8")
+        NOM_REVUE = "20261125-revue-lot1-par-Sol.md"
+        inbox = outil.parent / "010-INBOX.md"
+        inbox.write_text("# INBOX\n\n---\n\n", encoding="utf-8")
+        (racine / "Dev" / "a.py").write_text("x = 1\n", encoding="utf-8")
+        (racine / "Dev" / "b.py").write_text("y = 1\n", encoding="utf-8")
+        git = ["git", "-C", tmp, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        subprocess.run(git + ["init", "-q"], check=True)
+        subprocess.run(git + ["add", "-A"], check=True)
+        subprocess.run(git + ["commit", "-q", "-m", "base"], check=True)
+        base = subprocess.run(git + ["rev-parse", "--short", "HEAD"], capture_output=True, text=True).stdout.strip()
+        (racine / "Dev" / "a.py").write_text("x = 2\n", encoding="utf-8")
+
+        def empreinte_cli() -> str:
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--empreinte-candidat", base],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            m = re.search(r"\b[0-9a-f]{64}\b", p.stdout)
+            return m.group(0) if m else ""
+
+        empreinte = empreinte_cli()
+        note(len(empreinte) == 64, "commit : --empreinte-candidat donne une empreinte SHA-256")
+
+        def revue(verdict: str, candidat: str = "") -> Path:
+            r = racine / "100-equipe" / "040-Revues" / NOM_REVUE
+            r.write_text(f"# Revue : lot 1 par Sol\n\n- **Date :** x\n- **Candidat relu :** commit de base `{base}` ; "
+                         + (candidat or f"empreinte de `--empreinte-candidat {base}` : `{empreinte}`")
+                         + f"\n- **Statut :** rendue\n\n## 5. Verdict\n{verdict}\n\n- **Revues NO-GO déjà rendues :** 0\n",
+                         encoding="utf-8")
+            return r
+
+        with inbox.open("a", encoding="utf-8") as f:
+            f.write(F("10:00", "Opus (orchestrateur)", "Tous", "FEU VERT DE COMMIT", ident="fv1",
+                      corps=f"Feu vert du chef de projet donné dans le chat pour le lot 1, revue {NOM_REVUE}.")
+                    + F("10:02", "Fable (développeur)", "Opus", "DEMANDE", ident="fv2",
+                        corps=f"Je demande le feu vert du chef pour {NOM_REVUE}.")
+                    + F("10:03", "Opus (orchestrateur)", "Tous", "FEU VERT AUTRE LOT", ident="fv3",
+                        corps="Feu vert du chef de projet pour le lot 2.")
+                    + F("10:05", "Opus (orchestrateur)", "Tous", "POINT", ident="sans1", corps=NOM_REVUE))
+
+        def controle(r: Path, *extra: str) -> tuple[int, str]:
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-commit", str(r), *extra],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            return p.returncode, p.stdout
+
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 0 and "prêt" in sortie and sortie.count(" : trouvée") == 4,
+             "commit : quatre preuves trouvées, code 0 (entrées INBOX ajoutées après la revue hors empreinte)", sortie[:600])
+        code, sortie = controle(revue("**GO.**"), "--feu-vert", "fv1")
+        note(code == 0, "commit : verdict en gras avec point, identifiant sans « # »", sortie[:400])
+        code, sortie = controle(revue("GO"))
+        note(code == 1 and "PAS PRÊT" in sortie and "feu vert : manquante" in sortie, "commit : sans --feu-vert, la preuve manque", sortie[:400])
+        for ident, motif, nom in (("#sans1", "ne consigne aucun feu vert", "entrée sans feu vert"),
+                                  ("#inconnu", "introuvable", "entrée introuvable"),
+                                  ("#fv2", "pas de l'orchestrateur", "« feu vert » écrit par l'exécutant"),
+                                  ("#fv3", "ne cite pas la revue", "feu vert d'un autre lot")):
+            code, sortie = controle(revue("GO"), "--feu-vert", ident)
+            note(code == 1 and motif in sortie, f"commit : feu vert refusé ({nom})", sortie[:400])
+        for verdict in ("GO après corrections", "GO (sous réserve de C3)", "GO (après corrections des constats 2 et 3)",
+                        "NO-GO", "Arbitrage requis", "GO | GO après corrections | NO-GO | Arbitrage requis"):
+            code, sortie = controle(revue(verdict), "--feu-vert", "#fv1")
+            note(code == 1 and "revue : manquante" in sortie, f"commit : verdict « {verdict[:28]} » n'est pas un GO", sortie[:300])
+        # Trou trouvé par outils/sonde_mutations.py (M7) : le § 5 vide, suivi d'un autre titre, n'était couvert par aucun cas.
+        code, sortie = controle(revue("\n## 6. Signature\nGO"), "--feu-vert", "#fv1")
+        note(code == 1 and "verdict non rendu" in sortie, "commit : § 5 vide suivi d'un titre, verdict non rendu", sortie[:300])
+        code, sortie = controle(revue("GO", f"empreinte : `{'0' * 64}`"), "--feu-vert", "#fv1")
+        note(code == 1 and "a changé depuis la revue" in sortie, "commit : candidat modifié après la revue, empreinte différente")
+        sha_a = hashlib.sha256((racine / "Dev" / "a.py").read_bytes()).hexdigest()
+        code, sortie = controle(revue("GO", f"`Dev/a.py` : `{sha_a}`"), "--feu-vert", "#fv1")
+        note(code == 0, "commit : liste de fichiers complète, à leur empreinte", sortie[:400])
+        (racine / "Dev" / "b.py").write_text("y = 2\n", encoding="utf-8")
+        code, sortie = controle(revue("GO", f"`Dev/a.py` : `{sha_a}`"), "--feu-vert", "#fv1")
+        note(code == 1 and "absent(s) de la liste relue" in sortie and "Dev/b.py" in sortie,
+             "commit : un fichier changé hors de la liste relue n'est pas couvert", sortie[:400])
+        (racine / "Dev" / "b.py").write_text("y = 1\n", encoding="utf-8")
+        (racine / "Dev" / "nouveau.txt").write_text("z\n", encoding="utf-8")
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 1 and "a changé depuis la revue" in sortie, "commit : fichier non suivi ajouté après la revue détecté", sortie[:400])
+        (racine / "Dev" / "nouveau.txt").unlink()
+        code, sortie = controle(racine / "absente.md", "--feu-vert", "#fv1")
+        note(code == 1 and "revue illisible" in sortie and "candidat : manquante" in sortie, "commit : revue absente, tout reste manquant")
+        r = revue("GO")
+        (outil.parent / "note.md").write_text("cle = sk-ant-api03-" + "A1b2C3d4E5f6G7h8" * 4 + "\n", encoding="utf-8")
+        code, sortie = controle(r, "--feu-vert", "#fv1")
+        note(code == 1 and "secrets : manquante" in sortie, "commit : secret probable dans 100-equipe/, preuve manquante", sortie[:400])
+        journal = subprocess.run(git + ["log", "--oneline"], capture_output=True, text=True).stdout.strip().splitlines()
+        note(len(journal) == 1, "commit : le contrôle n'a rien commité")
+else:
+    print("NON CONTRÔLÉ : git absent, --controle-commit non rejoué")
+
+# ---------------------------------------------------------------- Arrêt d'urgence, garde de l'auditeur, rappel de fin (cwc-long-running-agents)
+with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
+    racine = Path(tmp)
+    outil = racine / "100-equipe" / "outil-veille-inbox"
+    outil.mkdir(parents=True)
+    (racine / "Dev").mkdir()
+    for nom in ("veille_inbox.py", "veille_hook.py"):
+        shutil.copyfile(ICI / nom, outil / nom)
+    (outil / "agents-ide.json").write_text(json.dumps({"claude": "Opus", "codex": "Sol", "orchestrateur": "Opus",
+                                                       "auditeur": "Sol", "equipe": ["Opus", "Sol", "Fable"]}),
+                                           encoding="utf-8")
+    inbox = outil.parent / "010-INBOX.md"
+    inbox.write_text("# INBOX\n\n---\n\n" + F("09:00", "Opus (orchestrateur)", "Fable", "LOT 1", ident="a1"), encoding="utf-8")
+
+    def crochet2(evenement: str, entree: dict, agent: str, ide: str = "claude") -> tuple[int, str]:
+        p = subprocess.run([sys.executable, "-B", str(outil / "veille_hook.py"), "--ide", ide, "--evenement", evenement],
+                           input=json.dumps(entree, ensure_ascii=False), capture_output=True, text=True,
+                           encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8", AGENT_NOM=agent), cwd=tmp)
+        return p.returncode, p.stdout
+
+    def refus2(entree: dict, agent: str, mot: str) -> bool:
+        code, sortie = crochet2("ecriture", entree, agent)
+        if code != 0 or not sortie.strip():
+            return False
+        d = json.loads(sortie)["hookSpecificOutput"]
+        return d["permissionDecision"] == "deny" and mot in d["permissionDecisionReason"]
+
+    def passe2(entree: dict, agent: str) -> bool:
+        code, sortie = crochet2("ecriture", entree, agent)
+        return code == 0 and sortie.strip() == ""
+
+    ecrit_dev = {"tool_name": "Write", "tool_input": {"file_path": str(racine / "Dev" / "a.py"), "content": "x"}}
+    ecrit_rel = {"tool_name": "Edit", "tool_input": {"file_path": "Dev/a.py", "old_string": "x", "new_string": "y"}, "cwd": tmp}
+    ecrit_revue = {"tool_name": "Write", "tool_input": {"file_path": str(racine / "100-equipe" / "040-Revues" / "r.md"), "content": "x"}}
+    ecrit_outil = {"tool_name": "Edit", "tool_input": {"file_path": str(outil / "veille_inbox.py"), "old_string": "a", "new_string": "b"}}
+    ecrit_hors = {"tool_name": "Write", "tool_input": {"file_path": str(Path(tempfile.gettempdir()) / "sonde" / "a.py"), "content": "x"}}
+    patch_dev = {"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Update File: Dev/a.py\n@@\n-x\n+y\n*** End Patch\n"}, "cwd": tmp}
+    note(refus2(ecrit_dev, "Sol", "lecture seule sur le code"), "auditeur : écriture dans Dev/ refusée (AGENTS.md § 4)")
+    note(refus2(ecrit_rel, "sol", "Fichier visé : Dev/a.py"), "auditeur : chemin relatif et casse du nom ignorée, refus qui nomme le fichier")
+    note(refus2(ecrit_outil, "Sol", "auditeur"), "auditeur : écriture dans outil-veille-inbox/ refusée")
+    note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "100-equipe" / "Outil-Veille-Inbox" / "x.py"),
+                                                      "content": "x"}}, "Sol", "auditeur"),
+         "auditeur : casse du chemin ignorée (disque insensible à la casse)")
+    note(refus2(patch_dev, "Sol", "auditeur"), "auditeur : correctif apply_patch sur Dev/ refusé")
+    note(passe2(ecrit_revue, "Sol"), "auditeur : écriture de sa revue dans 040-Revues/ permise")
+    note(passe2(ecrit_hors, "Sol"), "auditeur : copie jetable hors du projet permise (sonde de régression)")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "echo x > Dev/a.py"}, "cwd": tmp}, "Sol"),
+         "auditeur : commande shell non analysée (garde-fou de bonne foi, dit dans AGENTS.md)")
+    note(passe2(ecrit_dev, "Fable"), "garde de rôle : le développeur écrit dans Dev/")
+    sans_cle = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
+    sans_cle["auditeur"] = "{{AUDITEUR}}"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+    note(passe2(ecrit_dev, "Sol"), "garde de rôle : clé « auditeur » non renseignée, aucun effet")
+    sans_cle["auditeur"] = "Sol"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+
+    # Arrêt d'urgence : STOP.md à la racine du projet.
+    note(refus2({"tool_name": "Write", "tool_input": {"file_path": str(racine / "STOP.md"), "content": "x"}}, "Opus", "frein d'urgence"),
+         "arrêt : un agent ne crée pas STOP.md")
+    for cmd in ("touch STOP.md", "echo stop > ./STOP.md", "New-Item STOP.md", "find . -name STOP.md -delete",
+                "python3 -c \"open('STOP.md','w')\""):
+        note(refus2({"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}, "Opus", "frein d'urgence"),
+             f"arrêt : commande qui écrit STOP.md refusée ({cmd})")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat STOP.md; echo x > Dev/NOSTOP.md"}, "cwd": tmp}, "Opus"),
+         "arrêt : lire STOP.md et écrire un autre fichier passent")
+    note(passe2({"tool_name": "Bash", "tool_input": {"command": "cat x > /tmp/STOP.md"}, "cwd": tmp}, "Opus"),
+         "arrêt : un STOP.md hors du projet n'est pas le frein")
+    (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+    for nom, entree in (("Write", ecrit_dev), ("Bash", {"tool_name": "Bash", "tool_input": {"command": "ls"}}),
+                        ("apply_patch", patch_dev)):
+        note(refus2(entree, "Fable", "arrêt d'urgence"), f"arrêt : STOP.md présent, {nom} refusé")
+    note(refus2({"tool_name": "Bash", "tool_input": {"command": "rm STOP.md"}, "cwd": tmp}, "Opus", "frein d'urgence"),
+         "arrêt : un agent ne retire pas STOP.md")
+    code, sortie = crochet2("demarrage", {"session_id": "s0"}, "Fable")
+    note(code == 0 and sortie.startswith("ARRÊT D'URGENCE") and "# Veille INBOX : Fable" in sortie,
+         "arrêt : annoncé en tête du rapport de démarrage", sortie[:200])
+    code, sortie = crochet2("message", {}, "Fable")
+    note(code == 0 and sortie.startswith("ARRÊT D'URGENCE"), "arrêt : rappelé à chaque message, même sans nouveauté", sortie[:200])
+    (racine / "STOP.md").unlink()
+    note(passe2(ecrit_dev, "Fable"), "arrêt : STOP.md retiré, l'écriture repasse")
+
+    # Rappel de fin de tour : une fois par session, jamais de commit, jamais quand stop_hook_active.
+    code, _ = crochet2("demarrage", {"session_id": "s1"}, "Fable")
+    marque = outil / f".debut-session-{v.nom_fichier(v.nom_fichier('Fable'))}"
+    note(code == 0 and marque.is_file(), "fin : début de session noté au démarrage")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": True}, "Fable")
+    note(code == 0 and sortie == "", "fin : stop_hook_active vrai, l'agent finit sans rappel")
+    code, sortie = crochet2("fin", {"session_id": "autre", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : autre session que celle notée, pas de rappel")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    d = json.loads(sortie) if sortie.strip() else {}
+    note(code == 0 and d.get("decision") == "block" and "1 tâche(s) ouverte(s) pour Fable" in d.get("reason", "")
+         and "Ne commitez rien" in d["reason"] and set(d) == {"decision", "reason"},
+         "fin : tâche ouverte et aucune entrée signée, un rappel (format commun Claude Code / Codex)", sortie[:300])
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : rappel donné une seule fois par session")
+    crochet2("demarrage", {"session_id": "s1", "source": "compact"}, "Fable")
+    code, sortie = crochet2("fin", {"session_id": "s1", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : une compaction de la même session ne rouvre pas le rappel")
+    crochet2("demarrage", {"session_id": "s2"}, "Fable")
+    with inbox.open("a", encoding="utf-8") as f:
+        f.write(F("09:30", "Fable (développeur)", "Opus", "REPONSE", ident="a2", repond="#a1", statut="EN COURS"))
+    code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : une entrée signée pendant la session, pas de rappel")
+    crochet2("demarrage", {"session_id": "s3"}, "Nina")
+    code, sortie = crochet2("fin", {"session_id": "s3", "stop_hook_active": False}, "Nina")
+    note(code == 0 and sortie == "", "fin : aucune tâche ouverte, pas de rappel")
+    crochet2("demarrage", {"session_id": "s4"}, "Sol")
+    code, sortie = crochet2("fin", {"session_id": "s4"}, "Sol")
+    note(code == 0 and sortie == "", "fin : champ stop_hook_active absent, l'agent finit (dans le doute, laisser finir)")
+    marque.write_text("{pas du json", encoding="utf-8")
+    code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
+    note(code == 0 and sortie == "", "fin : marque illisible, l'agent finit sans rappel ni erreur")
+
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
-for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "Bash", "PowerShell")),
+for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")),
                         (".codex/hooks.json", ("Bash", "apply_patch"))):
     source = ICI.parent.parent / reglage
     if not source.exists():
@@ -1210,6 +1446,9 @@ for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit",
     ok = ok and "--evenement','ecriture'" in avant[0]["hooks"][0].get("commandWindows", "--evenement','ecriture'")
     ok = ok and all(re.search(avant[0]["matcher"], o) for o in outils) and not re.search(avant[0]["matcher"], "Read")
     note(ok, f"réglage {reglage} : PreToolUse branché sur {', '.join(outils)}, pas sur Read, bloquant en cas de panne")
+    fin = json.loads(source.read_text(encoding="utf-8"))["hooks"].get("Stop", [])
+    note(bool(fin) and re.search(r"--evenement['\s,]+'?fin\b", fin[0]["hooks"][0]["command"]) is not None and "commit" not in json.dumps(fin),
+         f"réglage {reglage} : Stop branché sur le rappel de fin, sans commit")
 
 print()
 print(f"{sum(resultats)}/{len(resultats)} cas réussis" + ("" if all(resultats) else " — DES ÉCHECS"))

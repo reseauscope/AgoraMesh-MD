@@ -53,6 +53,10 @@ Le résultat attendu est fixé ici par l'orchestrateur **avant l'exécution**. N
 |---|---|---|---|
 | C1 | <ce qui doit être vrai> | <commande exacte, depuis la racine du projet> | <sortie, code de retour, fichier produit> |
 
+Avant le dispatch, l'orchestrateur lance `python .agents/skills/dispatch/scripts/verifier_handoff.py <ce handoff>` : il refuse un champ resté à l'état de gabarit, un auditeur qui est l'exécutant, un régime D ou un critère sans résultat attendu.
+
+**Compte rendu attendu.** L'entrée `PRÊT POUR LA REVUE` de l'exécutant porte le compte rendu en cinq champs (Conclusion, Preuves, Actions effectuées, Confiance, Réserves) du skill `repondre-a-une-tache`.
+
 ## 6. Revue croisée à prévoir
 <Auditeur, points d'attention, date non fixée : « dès que [étape] est terminée ».>
 
