@@ -335,5 +335,38 @@ class RevueSansAncrage(unittest.TestCase):
                 self.assertIn(phrase, audit)
 
 
+class ReprisesClaudeShip(unittest.TestCase):
+    """Idées reprises de Claude Ship (service payant non utilisé) : profondeur de revue sans niveau rapide,
+    règle du commit de base, corrections annulables."""
+
+    def test_profondeur_de_revue(self):
+        un = texte(MODELE / "REVIEW.md").split("\n## 2.", 1)[0]
+        for phrase in ("**Profondeur de revue : standard ou approfondie, jamais rapide**", "Il n'y a pas de niveau rapide",
+                       "Dans le doute, approfondie", "**La règle qui juge est celle du commit de base**"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, un)
+        lignes = set(re.findall(r"^\| (A\d+) \|", texte(MODELE / "APPROBATIONS.md"), flags=re.M))
+        for n in ("A1", "A4", "A5", "A6", "A8"):
+            with self.subTest(ligne=n):
+                self.assertIn(n, lignes)
+                self.assertIn(n, un)
+        self.assertIn("- **Profondeur de revue :** <standard | approfondie",
+                      texte(MODELE / "100-equipe" / "030-Handoffs" / "_GABARIT-handoff.md"))
+
+    def test_commit_de_base(self):
+        self.assertIn("**La politique qui s'applique est celle du commit de base.**", texte(MODELE / "APPROBATIONS.md"))
+
+    def test_corrections_annulables(self):
+        quatre = texte(MODELE / "REVIEW.md").split("\n## 4.", 1)[1]
+        self.assertIn("**pour chaque constat corrigé**", quatre)
+        self.assertIn("comment l'annuler", quatre)
+        self.assertIn("comment l'annuler", texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
+        self.assertIn("comment l'annuler", texte(MODELE / ".agents" / "skills" / "revue-croisee" / "SKILL.md"))
+        self.assertIn("candidat-relu.tgz", quatre)
+        self.assertIn("ls-files -z --others", quatre)
+        self.assertIn("--null -T -", quatre)
+        self.assertIn("comment l'annuler", texte(MODELE / ".agents" / "skills" / "repondre-a-une-tache" / "SKILL.md"))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -60,6 +60,8 @@ Avant le dispatch, l'orchestrateur lance `python .agents/skills/dispatch/scripts
 ## 6. Revue croisée à prévoir
 <Auditeur, points d'attention, date non fixée : « dès que [étape] est terminée ».>
 
+- **Profondeur de revue :** <standard | approfondie, avec la raison si approfondie (`REVIEW.md` § 1 : lignes A1, A4, A5, A6, A8, outil de veille, sécurité, suppression, diffusion ; dans le doute, approfondie)>
+
 ## 7. Points ouverts pour l'auditeur
 <Doutes, hypothèses marquées [supposé].>
 
