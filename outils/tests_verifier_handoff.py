@@ -102,8 +102,6 @@ class ChampsObligatoires(unittest.TestCase):
         self.assertIn(avant, base)
         texte = base.replace(avant, "- **Coût autorisé :** 20 € d'API")
         self.assertTrue(any("090-Decisions/" in p for p in problemes(texte)))
-        texte = base.replace(avant, "- **Coût autorisé :** 20 € d'API, `090-Decisions/20261125-api.md`")
-        self.assertEqual(problemes(texte), [])
 
     def test_accolades_du_modele(self):
         texte = handoff_rempli().replace("- **Auditeur :** Sol", "- **Auditeur :** {{AUDITEUR}}")
@@ -179,6 +177,33 @@ class LigneDeCommande(unittest.TestCase):
         env = dict(os.environ, PYTHONIOENCODING="utf-8")
         return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True,
                               text=True, encoding="utf-8", env=env, timeout=60)
+
+    def test_decision_de_cout_du_projet(self):
+        with tempfile.TemporaryDirectory() as d:
+            equipe = Path(d) / "100-equipe"
+            handoff = equipe / "030-Handoffs" / "lot.md"
+            decision = equipe / "090-Decisions" / "api.md"
+            handoff.parent.mkdir(parents=True)
+            decision.parent.mkdir()
+            texte = handoff_rempli().replace("aucun appel facturé, aucune clé d'API *(règle permanente)*",
+                                             "20 € selon `090-Decisions/api.md`")
+            handoff.write_text(texte, encoding="utf-8")
+            self.assertEqual(self.lancer(str(handoff)).returncode, 1)
+            lignes = ["- **Service :** API Atlas", "- **Usage :** traduction du lot", "- **Plafond :** 20 €"]
+            for i, champ in enumerate(("service", "usage", "plafond")):
+                etiquette = lignes[i].partition(":**")[0] + ":**"
+                cas = ["", etiquette, etiquette + " <à remplir>"]
+                if champ == "plafond":
+                    cas.append(etiquette + " illimité")
+                for remplacement in cas:
+                    with self.subTest(champ=champ, remplacement=remplacement):
+                        decision.write_text("\n".join(lignes[:i] + [remplacement] + lignes[i + 1:]), encoding="utf-8")
+                        resultat = self.lancer(str(handoff))
+                        self.assertEqual(resultat.returncode, 1)
+                        self.assertIn(champ, resultat.stdout)
+            decision.write_text("\n".join(lignes), encoding="utf-8")
+            resultat = self.lancer(str(handoff))
+            self.assertEqual(resultat.returncode, 0, resultat.stdout)
 
     def test_codes_de_retour_et_aucune_ecriture(self):
         with tempfile.TemporaryDirectory() as d:
