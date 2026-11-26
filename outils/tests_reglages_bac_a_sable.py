@@ -13,6 +13,7 @@ permises, commandes exclues, modes affaiblis…) se règle sur le poste, dans
 
   python -B outils/tests_reglages_bac_a_sable.py
 """
+import importlib.util
 import json
 import re
 import sys
@@ -64,6 +65,43 @@ def ecarts_sandbox(reglages: dict) -> list:
 
 
 def ecarts_codex(texte: str) -> list:
+    """Avec tomllib (Python 3.11+), on lit les valeurs : un commentaire ne règle rien. Sans tomllib ou
+    sur un fichier illisible, on cherche dans le texte brut, commentaires compris (dans le doute, c'est non)."""
+    try:
+        import tomllib
+        reglages = tomllib.loads(texte)
+    except (ImportError, ValueError):
+        return ecarts_codex_texte(texte)
+    ecarts = []
+
+    def parcourir(valeur):
+        if isinstance(valeur, dict):
+            for k, v in valeur.items():
+                if k == "sandbox_mode" and v == "danger-full-access":
+                    ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
+                elif k == "network_access" and v is True:
+                    ecarts.append("network_access = true ouvre le réseau aux commandes")
+                elif re.search(r"dangerously[-_]bypass", k) and v:
+                    ecarts.append("option de contournement du bac à sable")
+                parcourir(v)
+        elif isinstance(valeur, list):
+            for v in valeur:
+                parcourir(v)
+        elif isinstance(valeur, str) and re.search(r"dangerously[-_]bypass", valeur):  # valeur décodée (\\u…)
+            ecarts.append("option de contournement du bac à sable")
+
+    parcourir(reglages)
+    if re.search(r"dangerously[-_]bypass", texte) and "option de contournement du bac à sable" not in ecarts:
+        # Aussi dans une valeur (notify, args d'un serveur MCP) ou un commentaire : dans le doute, c'est non.
+        ecarts.append("option de contournement du bac à sable")
+    return ecarts
+
+
+def ecarts_codex_texte(texte: str) -> list:
+    # Sans tomllib (Python < 3.11) : les échappements \uXXXX et \UXXXXXXXX sont décodés avant la recherche.
+    texte = re.sub(r"\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})",
+                   lambda m: chr(int(m.group(1) or m.group(2), 16)) if int(m.group(1) or m.group(2), 16) < 0x110000 else m.group(0),
+                   texte)
     ecarts = []
     if re.search(r'sandbox_mode\s*=\s*["\']danger-full-access["\']', texte):
         ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
@@ -130,6 +168,26 @@ class LeControleMord(unittest.TestCase):
                 self.assertNotEqual(ecarts_codex(texte), [])
         self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write"\n'), [])
         self.assertEqual(ecarts_codex("[sandbox_workspace_write]\nnetwork_access = false\n"), [])
+        # Un commentaire ne règle rien ; un « # » dans une chaîne ne cache rien.
+        pieges = ('sandbox_workspace_write = { writable_roots = ["""a " # """], network_access = true }\n',
+                  "sandbox_workspace_write = { writable_roots = ['''it's # '''], network_access = true }\n",
+                  'sandbox_workspace_write = { writable_roots = ["""a\n#"""], network_access = true }\n',
+                  'sandbox_workspace_write = { b = "x\\\\", c = "#", network_access = true }\n',
+                  "profiles = { p = { n = '''x'y # ''', sandbox_mode = \"danger-full-access\" } }\n")
+        for texte in pieges:
+            with self.subTest(texte=texte):
+                self.assertNotEqual(ecarts_codex(texte), [])
+                self.assertNotEqual(ecarts_codex_texte(texte), [])
+        if importlib.util.find_spec("tomllib") is not None and sys.modules.get("tomllib", True) is not None:
+            self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
+            self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
+        for texte in ('notify = ["codex", "--dangerously-bypass-approvals-and-sandbox"]\n',
+                      '[mcp_servers.x]\nargs = ["--dangerously-bypass-approvals-and-sandbox"]\n',
+                      'notify = ["codex", "--\\u0064angerously-bypass-approvals-and-sandbox"]\n'):
+            with self.subTest(texte=texte):
+                self.assertNotEqual(ecarts_codex(texte), [])
+        # Illisible : le texte brut est lu, commentaires compris.
+        self.assertNotEqual(ecarts_codex('= # sandbox_mode = "danger-full-access"\n'), [])
 
 
 if __name__ == "__main__":

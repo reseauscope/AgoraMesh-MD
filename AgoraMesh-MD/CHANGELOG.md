@@ -4,7 +4,10 @@ Toutes les évolutions du modèle, la plus récente en premier. Format inspiré 
 
 ## [0.3.0] : non livrée
 
-Version ouverte le 2026-11-26, après la livraison de la 0.2.0. Rien encore.
+Version ouverte le 2026-11-26, après la livraison de la 0.2.0.
+
+### Modifié
+- **Bac à sable, suite** (veille, plugin 0.4.19). Une écriture refusée au dernier moment (fichier de la veille devenu lien symbolique, dossier ou fichier spécial entre le contrôle et l'écriture) lève elle aussi l'alerte « fichier de la veille non écrit ». Le handoff gagne une ligne « Domaines réseau permis », à recopier dans `sandbox.network.allowedDomains` du poste de l'exécutant (`LISEZ-MOI.md`, § Confiner les agents). Dans le dépôt du modèle : l'essai sous sandbox-runtime vérifie `--etat` dans un dossier réellement en lecture seule, et le contrôle des réglages Codex lit les valeurs avec `tomllib` (Python 3.11+ ; sinon le texte brut, commentaires compris). Tests : `tests_veille.py` 823 cas.
 
 ## [0.2.0] : 2026-11-26
 

@@ -26,6 +26,7 @@
 - **Fin du lot :** <étape ou condition au-delà de laquelle l'exécutant s'arrête ; une date seulement si le chef de projet l'a posée>
 - **Coût autorisé :** aucun appel facturé, aucune clé d'API *(règle permanente)*
 - **Outils et réseau permis :** <liste, ex. terminal local, pas de navigateur, pas d'installation de paquet>
+- **Domaines réseau permis :** aucun | <liste, ex. github.com> *(si l'exécutant tourne sous bac à sable, la même liste va dans `sandbox.network.allowedDomains` de ses réglages du poste : `LISEZ-MOI.md`, § Confiner les agents)*
 
 ## 3. Contraintes applicables
 L'exécutant ne modifie pas ce handoff. Il vérifie chaque point lui-même, puis le confirme dans sa propre entrée INBOX de livraison : « Contraintes du handoff : toutes vérifiées », ou la liste de celles qui ne le sont pas.

@@ -2196,18 +2196,21 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
 
     sortie = composer()
     if ecrire:
-        echecs, motif = [], ""
+        echecs, motifs = [], []
         for fichier, contenu in ((fichier_rapport, sortie + "\n"),
                                  (pointeur, f"{len(octets)} {empreinte(octets)}\n") if maj else (None, "")):
             if fichier is None or fichier.name in refus:
                 continue
             try:
-                ecrire_sur(fichier, contenu)
+                if not ecrire_sur(fichier, contenu):  # changé entre deux contrôles : dépôt à vérifier
+                    echecs.append(fichier.name)
+                    motifs.append(f"{fichier.name} : devenu lien symbolique, dossier ou fichier spécial "
+                                  "pendant l'écriture, prévenir le chef de projet avant de continuer")
             except OSError as erreur:
                 echecs.append(fichier.name)
-                motif = motif or (f"{type(erreur).__name__}: {erreur.strerror or erreur}")[:120]
+                motifs.append(f"{fichier.name} : " + (f"{type(erreur).__name__}: {erreur.strerror or erreur}")[:120])
         if echecs:
-            alerte_ecriture(echecs, motif)
+            alerte_ecriture(echecs, " ; ".join(motifs))
             sortie = composer()
             if fichier_rapport.name not in echecs:
                 try:  # le rapport sur disque porte la même alerte que celui de l'agent
