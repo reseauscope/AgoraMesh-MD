@@ -1,6 +1,6 @@
 # AgoraMesh-MD
 
-Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôles séparés, boîte d'échanges partagée (`INBOX`), revue croisée et feu vert humain avant chaque commit. Tout passe par des fichiers **Markdown**, sans outil propriétaire ni service payant.
+Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôles séparés, boîte d'échanges partagée (`INBOX`), revue croisée et feu vert humain avant chaque commit. Tout passe par des fichiers **Markdown**, sans outil propriétaire ni service payant : le modèle et son outillage sont gratuits et sans dépendance. Les assistants que vous y branchez (Claude Code, Codex, Antigravity…) restent à votre charge, et toute dépense passe par une décision écrite du chef de projet.
 
 Vue d'ensemble, à ouvrir dans un navigateur : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html). Les deux suivent le même plan que ce fichier.
 
@@ -95,7 +95,7 @@ Claude Code :
 /plugin install agoramesh@agoramesh-md
 ```
 
-Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
+Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Les deux voies n'offrent pas la même garantie : le plugin exécute ses propres copies des scripts, celles que l'hôte a fait approuver, alors que les hooks du projet exécutent les scripts du dossier du projet, qu'un agent du projet peut modifier. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
 
 ## Relecteurs
 
@@ -108,6 +108,8 @@ Le dépôt a été relu, aux commits `4d9415e` et `54bbb97`, par cinq modèles d
 | `[Google]-[Gemini]-[4-Neon]` | Gemini 4 Neon (Google) | [revue](REVUES/revue-Google-Gemini-4-Neon.md) |
 | `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | DeepSeek V4.1 Flash (DeepSeek) | [revue](REVUES/revue-DeepSeek-DeepSeek-V4.1-Flash.md) |
 | `[Xiaomi]-[MiMo]-[2.6-Flash]` | MiMo V2.6 Flash (Xiaomi) | [revue](REVUES/revue-Xiaomi-MiMo-2.6-Flash.md) |
+
+Quatre relecteurs ont aussi écrit eux-mêmes une correction qu'ils avaient proposée, chacun dans sa pull request : GPT-6.2 Astra (#60, #64), Gemini 4 Neon (#61), DeepSeek V4.1 Flash (#62) et MiMo V2.6 Flash (#65). Mistral Medium a proposé la section « Démarrage rapide » (#68). Pour contribuer : [`CONTRIBUTING.md`](CONTRIBUTING.md) ; pour signaler une faille : [`SECURITY.md`](SECURITY.md).
 
 ## Licence
 
