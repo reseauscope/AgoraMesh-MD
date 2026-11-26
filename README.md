@@ -1,18 +1,19 @@
 # AgoraMesh-MD
 
-**AgoraMesh-MD** est un modèle léger pour **orchestrer plusieurs LLM en équipe** afin de mener à bien un projet.
+Modèle léger pour **orchestrer plusieurs LLM en équipe** sur un projet : rôles séparés, boîte d'échanges partagée (`INBOX`), revue croisée et feu vert humain avant chaque commit. Tout passe par des fichiers **Markdown**, sans outil propriétaire ni service payant.
 
-Il fonctionne aussi bien avec **plusieurs agents d'un même fournisseur** qu'avec **des fournisseurs différents** (**Anthropic / Claude**, **OpenAI / Codex**, **Google / Gemini**, etc.), chacun dans sa propre session. Toute la coordination passe par de simples fichiers **Markdown** et une boîte d'échanges partagée (`INBOX`), sans dépendre d'un outil propriétaire.
+Vue d'ensemble, à ouvrir dans un navigateur : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html). Les deux suivent le même plan que ce fichier.
 
-## Pourquoi ?
+## 1. Objectif : à quoi répond l'outil
 
-Un seul agent qui planifie, code et se relit seul finit souvent par manquer de recul.
+- Un agent qui planifie, code et se relit seul manque de recul.
+- Plusieurs agents sur un même dossier se marchent dessus : fichiers écrasés, tâches oubliées, questions perdues dans un chat.
+- **AgoraMesh-MD** sépare exécution, contrôle et décision, comme dans une équipe projet, et trace chaque échange et chaque décision par écrit.
+- Un ou plusieurs fournisseurs : **Anthropic / Claude**, **OpenAI / Codex**, **Google / Gemini**, chaque agent dans sa propre session.
 
-**AgoraMesh-MD** sépare les responsabilités, comme dans une vraie équipe projet, pour garder le contrôle, tracer les décisions et fiabiliser les livrables grâce à une revue croisée indépendante.
+## 2. Comment : une organisation
 
-## Exemple simple d'organigramme
-
-Vous (le **Chef de projet**) arbitrez les décisions ; les LLM exécutent, contrôlent et se passent le relais :
+Vous (le **Chef de projet**) arbitrez ; les LLM exécutent, contrôlent et se passent le relais :
 
 ```text
                     ┌─────────────────────────┐
@@ -40,23 +41,29 @@ Vous (le **Chef de projet**) arbitrez les décisions ; les LLM exécutent, contr
                     └─────────────────────────┘
 ```
 
-> **Mono-fournisseur ou multi-fournisseurs :** chaque rôle peut être assuré par le LLM de votre choix. En pratique, confier l'**audit** à un autre fournisseur que le **développement** renforce la qualité des revues.
+- Six rôles, **trois agents par défaut** : orchestrateur (aussi superviseur-planificateur), développeur, auditeur.
+- Un nom unique par agent, une session par agent. Personne ne valide son propre travail.
+- Confier l'**audit** à un autre fournisseur que le **développement** renforce la revue.
 
-## Comment ça marche en 4 étapes
+Rôles et droits : [`AGENTS.md`](AgoraMesh-MD/AGENTS.md) § 4 et § 5, organigramme détaillé : [`ORGANIGRAMME-AgoraMesh-MD.html`](ORGANIGRAMME-AgoraMesh-MD.html).
 
-1. **Cadrer** : le chef de projet fixe le besoin et valide les arbitrages clés.
-2. **Découper** : l'orchestrateur prépare des lots courts et passe le relais via l'`INBOX`.
-3. **Réaliser et relire** : le développeur implémente dans `Dev/` et demande la revue à l'auditeur, qui contrôle sans modifier le code.
-4. **Valider** : après le `GO` de l'auditeur et votre accord, l'orchestrateur commite et met à jour l'état du projet.
+## 3. Avec quoi : méthode et process
 
-## Pour démarrer
+1. **Cadrer** : le chef de projet fixe le besoin et tranche les points ouverts (`005-A-TRANCHER`).
+2. **Découper** : l'orchestrateur prépare des lots courts et un handoff avec ses critères d'acceptation, puis les confie dans l'`INBOX`.
+3. **Réaliser et relire** : le développeur code dans `Dev/` et demande la revue à l'auditeur, qui contrôle sans modifier le code (`REVIEW.md`).
+4. **Valider** : après le `GO` de l'auditeur et votre feu vert (`APPROBATIONS.md`), l'orchestrateur commite et met à jour l'état du projet.
 
-- **Guide d'installation et de démarrage** : [`LISEZ-MOI.md`](AgoraMesh-MD/LISEZ-MOI.md)
-- **Règles de travail et droits par rôle** : [`AGENTS.md`](AgoraMesh-MD/AGENTS.md)
-- **Version et historique** : [`VERSION`](AgoraMesh-MD/VERSION), [`CHANGELOG.md`](AgoraMesh-MD/CHANGELOG.md)
-- **Vue d'ensemble, à ouvrir dans un navigateur** : [présentation](AgoraMesh-MD.html), [organigramme](ORGANIGRAMME-AgoraMesh-MD.html)
+- **INBOX** (`100-equipe/010-INBOX.md`) : ajout seul, une entrée à champs par message ; tâche lue et attribuée = tâche traitée.
+- **Veille** (`100-equipe/outil-veille-inbox/`) : rappelle à chaque agent ses tâches ouvertes, par hooks dans Claude Code et Codex, par règle dans Antigravity.
+- **Garde-fous** : interdictions absolues en tête d'`AGENTS.md` (§ 12), arrêt d'urgence par `STOP.md`, aucun service payant sans décision écrite, régime D (irréversible) soumis au chef de projet.
+- **Skills** par rôle dans `.agents/skills/` : émargement, réponse à une tâche, dispatch, revue croisée, archivage, suivi d'avancement.
 
-Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
+## 4. Mise en place
+
+- **Guide d'installation et de démarrage** : [`LISEZ-MOI.md`](AgoraMesh-MD/LISEZ-MOI.md). Le modèle à copier dans un projet est le **contenu** du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) ; ce `README.md` décrit le dépôt et n'en fait pas partie.
+- **Règles de travail** : [`AGENTS.md`](AgoraMesh-MD/AGENTS.md) ; **version et historique** : [`VERSION`](AgoraMesh-MD/VERSION), [`CHANGELOG.md`](AgoraMesh-MD/CHANGELOG.md).
+- Prérequis : Python 3.9 ou plus, pour l'outil de veille de l'`INBOX`.
 
 Les cas de test de l'outil de veille (`tests_veille.py`) sont rejoués automatiquement par GitHub Actions sous Python 3.9 à 3.14, à chaque poussée sur `main`, à chaque pull request et chaque lundi matin (`.github/workflows/tests.yml`). Une passe hors réseau (`outils/tests_hors_reseau.py`) prouve que la veille et ses tests n'envoient rien hors du poste. Une passe sous le bac à sable d'Anthropic, sandbox-runtime, installé en CI seulement (`outils/essai_bac_a_sable.py`), le prouve aussi au niveau du système et vérifie que la veille n'écrit que dans son dossier. Dependabot propose chaque mois la mise à jour des actions épinglées.
 
@@ -79,8 +86,6 @@ Claude Code :
 ```
 
 Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
-
-Le modèle à copier dans un projet est le contenu du dossier [`AgoraMesh-MD/`](AgoraMesh-MD/) ; ce `README.md` décrit le dépôt et n'en fait pas partie.
 
 ## Licence
 
