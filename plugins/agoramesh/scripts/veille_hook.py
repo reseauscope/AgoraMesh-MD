@@ -728,10 +728,9 @@ def veille(args, donnees: dict) -> int:
     arret = ARRET_RAPPORT if (_racine() / STOP_NOM).exists() else ""
     if args.evenement == "demarrage":
         texte, _ = v.rapport(agent, ide=args.ide)
-        texte = _avec_relance(v, texte, agent)
-        deja_rappele(lecteur, texte)
+        deja_rappele(lecteur, texte)  # empreinte du rapport seul : la lecture de l'INBOX ne le redonne pas
         noter_debut_session(agent, lecteur, donnees)
-        print(arret + ENTETE + texte)
+        print(arret + ENTETE + _avec_relance(v, texte, agent))
     elif args.evenement == "message":
         texte, _ = v.rapport(agent, seulement_si_nouveau=True, ide=args.ide)
         if texte and not deja_rappele(lecteur, texte):
