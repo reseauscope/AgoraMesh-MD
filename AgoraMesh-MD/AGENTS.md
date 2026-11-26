@@ -1,6 +1,6 @@
 # AGENTS.md : {{NOM_PROJET}}
 
-> **Modèle neutre AgoraMesh-MD, version 0.2.0.** Les champs `{{...}}` sont à renseigner à la création du projet (voir `LISEZ-MOI.md`). Les sections marquées *(optionnel)* peuvent être retirées si elles ne concernent pas le projet.
+> **Modèle neutre AgoraMesh-MD, version 0.3.0.** Les champs `{{...}}` sont à renseigner à la création du projet (voir `LISEZ-MOI.md`). Les sections marquées *(optionnel)* peuvent être retirées si elles ne concernent pas le projet.
 
 ## 12. Interdictions absolues
 

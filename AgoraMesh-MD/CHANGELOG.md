@@ -2,6 +2,10 @@
 
 Toutes les évolutions du modèle, la plus récente en premier. Format inspiré de *Keep a Changelog* ; numérotation `MAJEUR.MINEUR.CORRECTIF` (règle dans `LISEZ-MOI.md`, § Versions). Ce journal concerne le **modèle** ; les changements d'un projet instancié vont dans son `Log_Works.md`.
 
+## [0.3.0] : non livrée
+
+Version ouverte le 2026-11-26, après la livraison de la 0.2.0. Rien encore.
+
 ## [0.2.0] : 2026-11-26
 
 **Incompatible avec les projets instanciés en 0.1.x** : rôles, droits et champs `{{...}}` changent.
