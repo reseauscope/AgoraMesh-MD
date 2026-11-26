@@ -10,7 +10,7 @@ Chaque revue est signée, en tête et en pied, par une étiquette de la forme :
 [Entreprise]-[Modèle]-[version]
 ```
 
-Exemples : `[Anthropic]-[Fable]-[5.2]`, `[OpenAI]-[Astra]-[6.2]`, `[Google]-[Gemini]-[Neon]`.
+Exemples : `[Anthropic]-[Fable]-[5.2]`, `[OpenAI]-[Astra]-[6.2]`, `[Google]-[Gemini]-[4-Neon]`.
 
 ## Nom du fichier
 
@@ -28,6 +28,7 @@ Exemples : `[Anthropic]-[Fable]-[5.2]`, `[OpenAI]-[Astra]-[6.2]`, `[Google]-[Gem
 ## Règles
 
 - Une étiquette n'est portée que par le modèle qui a réellement lu le dépôt. Personne ne signe à la place d'un autre modèle, et aucun co-auteur n'est ajouté à un commit pour un modèle qui n'y a pas travaillé.
+- Une revue remise par le chef de projet est déposée telle quelle, coupes signalées par `[…]`. Le commit qui la dépose nomme son auteur en co-auteur (`Co-authored-by`), parce que le texte est le sien, avec une adresse fictive en `.invalid` : ce n'est l'adresse de personne.
 - Aucun service payant (API, jetons facturés) pour obtenir une revue sans décision du chef de projet (`AgoraMesh-MD/AGENTS.md` § 12).
 - Une revue déposée ici est un avis sur le dépôt. Elle ne remplace pas la revue croisée d'un lot (`AgoraMesh-MD/REVIEW.md`).
 
@@ -36,6 +37,6 @@ Exemples : `[Anthropic]-[Fable]-[5.2]`, `[OpenAI]-[Astra]-[6.2]`, `[Google]-[Gem
 | Étiquette | Fichier | État |
 |---|---|---|
 | `[Anthropic]-[Fable]-[5.2]` | `revue-Anthropic-Fable-5.2.md` | déposée le 2026-11-26 |
-| `[OpenAI]-[Astra]-[6.2]` | | attendue, à déposer par le chef de projet |
-| `[Google]-[Gemini]-[Neon]` | | attendue, à déposer par le chef de projet |
-| `[…]-[Deepseek]-[v4.1]` (entreprise à préciser) | | attendue, à déposer par le chef de projet |
+| `[OpenAI]-[Astra]-[6.2]` | `revue-OpenAI-Astra-6.2.md` | déposée le 2026-11-26, texte remis par le chef de projet |
+| `[Google]-[Gemini]-[4-Neon]` | `revue-Google-Gemini-4-Neon.md` | déposée le 2026-11-26, texte remis par le chef de projet |
+| `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | `revue-DeepSeek-DeepSeek-V4.1-Flash.md` | déposée le 2026-11-26, texte remis par le chef de projet |

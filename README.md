@@ -87,6 +87,17 @@ Claude Code :
 
 Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. Détails, vérification, sécurité et limites : [`plugins/agoramesh/README.md`](plugins/agoramesh/README.md). Ses cas de test (`outils/tests_plugin.py`) sont rejoués par la même CI.
 
+## Relecteurs
+
+Le dépôt a été relu, au commit `4d9415e`, par quatre modèles de quatre éditeurs. Chaque revue est signée et déposée dans [`REVUES/`](REVUES/README.md).
+
+| Étiquette | Relecteur | Revue |
+|---|---|---|
+| `[Anthropic]-[Fable]-[5.2]` | Fable 5.2 (Anthropic) | [revue](REVUES/revue-Anthropic-Fable-5.2.md) |
+| `[OpenAI]-[Astra]-[6.2]` | GPT-6.2 Astra (OpenAI) | [revue](REVUES/revue-OpenAI-Astra-6.2.md) |
+| `[Google]-[Gemini]-[4-Neon]` | Gemini 4 Neon (Google) | [revue](REVUES/revue-Google-Gemini-4-Neon.md) |
+| `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | DeepSeek V4.1 Flash (DeepSeek) | [revue](REVUES/revue-DeepSeek-DeepSeek-V4.1-Flash.md) |
+
 ## Licence
 
 AgoraMesh-MD est distribué sous licence MIT : voir [`LICENSE`](LICENSE). Un projet créé à partir du modèle reste libre de choisir sa propre licence pour son code.
