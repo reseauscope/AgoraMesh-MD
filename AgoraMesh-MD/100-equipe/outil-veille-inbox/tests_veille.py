@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -1460,6 +1461,30 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     for cmd in ("cat Dev/a.py", "cp -r Dev /tmp/copie-jetable", "grep -rn x Dev > /tmp/resultat.txt", "python3 -B Dev/tests.py 2>&1",
                 "sed -n 1,5p Dev/a.py", "echo x > 100-equipe/040-Revues/notes.md", "diff Dev/a.py /tmp/a.py", "ls Dev | head"):
         note(passe2(shell2(cmd), "Sol"), f"auditeur : lecture, copie sortante et écriture hors zone permises ({cmd})")
+    # Formes moins directes de la même écriture : séparateurs, groupes, préfixes, enveloppes, cd dans la zone.
+    for cmd in ("echo x >& Dev/err.log", "echo ok & rm Dev/a.py", "(rm Dev/a.py)", "{ rm Dev/a.py; }",
+                "if true; then rm Dev/a.py; fi", "sudo -u x rm Dev/a.py", "env -i rm Dev/a.py", "nohup touch Dev/a.py",
+                "cp -t Dev /tmp/x.py", "Copy-Item -Destination Dev\\a.py C:\\x.py", "sh -c 'rm Dev/a.py'",
+                "bash -lc \"echo x > Dev/a.py\"", "cd Dev && echo x > a.py", "cd Dev; rm a.py", "git rm Dev/a.py",
+                "git checkout -- Dev/a.py", "echo \"a; b\" > Dev/a.py", "echo x >'Dev/a b.py'"):
+        note(refus2(shell2(cmd), "Sol", "auditeur"), f"auditeur : forme indirecte d'écriture en zone refusée ({cmd})")
+    # Ce que l'auditeur doit pouvoir faire : citer une commande fautive dans sa revue, lire, sonder une copie.
+    for cmd in ("cat >> 100-equipe/010-INBOX.md <<'FIN'\nConstat :\nrm Dev/a.py\necho x > Dev/a.py\nFIN",
+                "cat > 100-equipe/040-Revues/r.md <<FIN\ntouch Dev/b.py\n05-data -> Dev/05-data\nFIN\nls",
+                "echo \"x; rm Dev/a.py\" >> 100-equipe/040-Revues/r.md", "echo \"a -> Dev/a.py\" >> 100-equipe/040-Revues/r.md",
+                "grep -rn \"> Dev/\" .", "grep -n 'echo x > Dev/a.py' 100-equipe/040-Revues/r.md",
+                "git commit -m \"revue : rm Dev/a.py refusé; touch Dev/b.py aussi\"",
+                "cd /tmp/copie-jetable && rm Dev/a.py", "cd /tmp/copie-jetable && python3 -B Dev/t.py > Dev/sortie.txt",
+                "pushd /tmp/copie-jetable && touch Dev/x", "cd \"$COPIE\" && rm Dev/a.py",
+                "tee /tmp/journal.txt < Dev/a.py", "python3 -B Dev/tests.py >&2", "ls Dev 2>&1 >/dev/null",
+                "bash -c 'cat Dev/a.py'"):
+        note(passe2(shell2(cmd), "Sol"), f"auditeur : citation, lecture et sonde sur copie permises ({cmd[:60]!r})")
+    note(refus2(shell2("cat > Dev/a.py <<'FIN'\nx\nFIN"), "Sol", "auditeur"), "auditeur : here-document redirigé vers Dev/ refusé")
+    note(refus2(shell2("cd /tmp/copie-jetable && rm " + str(racine / "Dev" / "a.py")), "Sol", "auditeur"),
+         "auditeur : après un cd hors projet, un chemin absolu vers Dev/ reste refusé")
+    debut = time.monotonic()
+    note(passe2(shell2("echo " + "A" * 400_000), "Sol") and time.monotonic() - debut < 5,
+         "auditeur : un mot géant ne ralentit pas la garde")
     note(passe2(shell2("echo x > Dev/a.py"), "Fable"), "garde de rôle : la redirection du développeur vers Dev/ passe")
     note(passe2(ecrit_dev, "Fable"), "garde de rôle : le développeur écrit dans Dev/")
     sans_cle = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
