@@ -137,6 +137,14 @@ STOP_NOM = "STOP.md"
 ARRET = ("Refusé par la veille AgoraMesh : arrêt d'urgence demandé par le chef de projet (STOP.md à la racine "
          "du projet, AGENTS.md § 7). Aucune écriture ni commande tant que ce fichier existe ; la lecture reste "
          "permise. Dites au chef de projet où vous en êtes et attendez qu'il retire STOP.md lui-même.")
+ARRET_EXTERNE = (" Un outil externe (MCP) qui reçoit un chemin ou une commande ne peut pas être classé en lecture "
+                 "ou en écriture : tant que STOP.md existe, il est refusé lui aussi ; lisez avec les outils de "
+                 "l'éditeur. Un outil externe sans chemin ni commande (message au chef de projet) passe.")
+EXTERNE_INBOX = ("Un outil externe (MCP) vise 010-INBOX.md par un chemin ou une commande : la veille ne sait pas "
+                 "vérifier qu'il n'y fait qu'un ajout. Lisez et complétez l'INBOX avec les outils de fichiers de l'éditeur.")
+# Arguments par lesquels un outil externe reçoit d'ordinaire un chemin ou une commande (filtre sur le nom, pas un contrôle).
+CLES_EXTERNES = frozenset(("command", "cmd", "script", "code", "path", "paths", "file", "files", "file_path", "filepath",
+                           "filename", "source", "destination", "target", "uri", "directory", "dir"))
 ARRET_FICHIER = ("Refusé par la veille AgoraMesh : STOP.md est le frein d'urgence du chef de projet (AGENTS.md § 7). "
                  "Seul le chef de projet le crée et le retire, à la main ; un agent ne l'écrit, ne le déplace "
                  "ni ne le supprime jamais. Si un arrêt vous semble nécessaire, demandez-le dans le chat.")
@@ -253,10 +261,37 @@ def _apres_edition(avant: str, ancien, nouveau, tout: bool):
     return avant.replace(ancien, nouveau) if tout else avant.replace(ancien, nouveau, 1)
 
 
+def _externe(donnees: dict) -> bool:
+    """Vrai pour un outil d'un serveur MCP (nom « mcp__serveur__outil »), dont l'entrée n'a pas de forme connue."""
+    return str(donnees.get("tool_name") or "").startswith("mcp__")
+
+
+def _cibles_externes(entree, sous_cle: bool = False) -> list:
+    """Textes passés à un outil externe sous une clé de chemin ou de commande, à toute profondeur.
+    Une entrée qui n'est pas un objet est prise en entier (dans le doute, c'est non)."""
+    if isinstance(entree, str):
+        return [entree] if sous_cle else []
+    if isinstance(entree, list):
+        return [c for e in entree for c in _cibles_externes(e, sous_cle)]
+    if isinstance(entree, dict):
+        return [c for k, e in entree.items()
+                for c in _cibles_externes(e, sous_cle or str(k).lower() in CLES_EXTERNES)]
+    return []
+
+
+def _agit_sur_fichiers(donnees: dict) -> bool:
+    """Vrai pour un outil externe dont l'entrée porte un chemin ou une commande."""
+    entree = donnees.get("tool_input")
+    return _externe(donnees) and bool(_cibles_externes(entree, not isinstance(entree, dict)))
+
+
 def reecriture_inbox(donnees: dict) -> str:
     """Motif du refus si l'outil s'apprête à réécrire 010-INBOX.md, chaîne vide sinon."""
     outil = str(donnees.get("tool_name") or "")
     entree = donnees.get("tool_input") or {}
+    if _externe(donnees):  # dans le doute, c'est non : entrée de forme inconnue, ajout seul invérifiable
+        cibles = _cibles_externes(entree, not isinstance(entree, dict))
+        return EXTERNE_INBOX if any(INBOX_NOM in c.lower() for c in cibles) else ""
     if not isinstance(entree, dict):
         return ""
     if outil in ("Write", "Edit", "MultiEdit"):
@@ -552,6 +587,8 @@ def arret_de_secours(brut: str, exc: Exception) -> str:
             donnees = {}
         racine = _racine_de_secours(donnees if isinstance(donnees, dict) else {})
         if racine is not None and os.path.lexists(str(racine / STOP_NOM)):
+            if isinstance(donnees, dict) and _externe(donnees):
+                return refus_brut(ARRET + ARRET_EXTERNE) if _agit_sur_fichiers(donnees) else ""
             return refus_brut(ARRET)
     except Exception as exc2:
         return refus_brut(ARRET_INCERTAIN.format(motif=_motif_court(exc2)))
@@ -567,6 +604,8 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
     if any(r is not None and r.lower() == STOP_NOM.lower() for r in relatifs) or ECRIT_STOP.search(_commande(donnees)):
         return refus_brut(ARRET_FICHIER)
     if os.path.lexists(str(racine / STOP_NOM)):  # un lien cassé nommé STOP.md arrête aussi
+        if _externe(donnees):  # un message au chef de projet doit rester possible pendant l'arrêt
+            return refus_brut(ARRET + ARRET_EXTERNE) if _agit_sur_fichiers(donnees) else ""
         return refus_brut(ARRET)
     auditeur = v.auditeur_declare()
     if auditeur and agent and v._norme(agent) == v._norme(auditeur):
@@ -747,10 +786,9 @@ def veille(args, donnees: dict) -> int:
     arret = ARRET_RAPPORT if (_racine() / STOP_NOM).exists() else ""
     if args.evenement == "demarrage":
         texte, _ = v.rapport(agent, ide=args.ide)
-        texte = _avec_relance(v, texte, agent)
-        deja_rappele(lecteur, texte)
+        deja_rappele(lecteur, texte)  # empreinte du rapport seul : la lecture de l'INBOX ne le redonne pas
         noter_debut_session(agent, lecteur, donnees)
-        print(arret + ENTETE + texte)
+        print(arret + ENTETE + _avec_relance(v, texte, agent))
     elif args.evenement == "message":
         texte, _ = v.rapport(agent, seulement_si_nouveau=True, ide=args.ide)
         if texte and not deja_rappele(lecteur, texte):

@@ -17,6 +17,8 @@
 # seul ne peut pas être vérifié). Hors d'un projet AgoraMesh-MD (plugin), rien. Le code de sortie est toujours 0.
 # L'arrêt d'urgence, lui, ne dépend pas de Python : tant que STOP.md existe à la racine du projet, tout
 # outil d'écriture et toute commande sont refusés ici même (AGENTS.md § 7), et l'avis de panne le dit.
+# Les outils externes (MCP) passent par ici aussi : refusés comme les autres quand leur entrée porte un
+# chemin ou une commande, laissés sinon (un message au chef de projet doit rester possible).
 #
 # Copie octet pour octet dans plugins/agoramesh/scripts/ (outils/synchroniser_plugin.py).
 # Fins de ligne LF obligatoires : le dépôt garde ses octets (.gitattributes « -text »).
@@ -52,6 +54,20 @@ else
   racine=$ICI/../..
 fi
 
+# Outil externe (MCP) sans chemin ni commande dans son entrée : un message au chef de projet, par exemple.
+# Il passe toujours, même pendant l'arrêt (même liste de clés que CLES_EXTERNES de veille_hook.py).
+message_externe() {
+  case "$1" in
+    *'"mcp__'*) ;;
+    *) return 1 ;;
+  esac
+  case "$1" in
+    *'"command"'*|*'"cmd"'*|*'"script"'*|*'"code"'*|*'"path"'*|*'"paths"'*|*'"file"'*|*'"files"'*|*'"file_path"'*) return 1 ;;
+    *'"filepath"'*|*'"filename"'*|*'"source"'*|*'"destination"'*|*'"target"'*|*'"uri"'*|*'"directory"'*|*'"dir"'*) return 1 ;;
+  esac
+  return 0
+}
+
 MOTIF="Python 3.9 ou plus introuvable : ni python3, ni python, ni py"
 PANNE="VEILLE INBOX EN PANNE ($MOTIF). État : panne. Le rapport automatique n'a pas pu être établi : lisez 100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non (AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la veille, et signalez la panne au chef de projet. Mode dégradé tant que dure la panne : commencez chaque réponse par « [DÉGRADÉ : veille en panne] », ne faites que du régime L (AGENTS.md § 6), dites ce que vous n'avez pas pu vérifier ; au retour de la veille, relisez AGENTS.md et l'INBOX avant toute autre action."
 if [ -e "$racine/STOP.md" ] || [ -L "$racine/STOP.md" ]; then
@@ -61,7 +77,8 @@ if [ -e "$racine/STOP.md" ] || [ -L "$racine/STOP.md" ]; then
       printf '%s\n' "$ARRET"
       ;;
     ecriture)
-      cat >/dev/null
+      entree=$(cat | tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')
+      message_externe "$entree" && exit 0
       printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Refusé par la veille AgoraMesh : $ARRET\"}}"
       exit 0
       ;;
@@ -73,6 +90,7 @@ case "$evenement" in
     ;;
   lecture|ecriture)
     entree=$(cat | tr 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' 'abcdefghijklmnopqrstuvwxyz')
+    [ "$evenement" = ecriture ] && message_externe "$entree" && exit 0
     case "$evenement:$entree" in
       lecture:*010-inbox.md*|lecture:*agents.md*)
         printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"$PANNE\"}}"
