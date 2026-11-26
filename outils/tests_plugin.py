@@ -258,6 +258,20 @@ class Plugin(unittest.TestCase):
     def test_copies_identiques_au_modele(self):
         self.assertEqual(synchroniser_plugin.ecarts(), [])
 
+    def test_message_panne_identique_au_modele(self):
+        """Le lanceur du plugin reprend exactement le message PANNE de veille_hook.py (mode dégradé compris)."""
+        import importlib.util
+
+        def charger(nom: str, chemin: Path):
+            spec = importlib.util.spec_from_file_location(nom, chemin)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        modele = charger("_test_veille_hook", MODELE / "100-equipe" / "outil-veille-inbox" / "veille_hook.py")
+        lanceur = charger("_test_lancer_veille", PLUGIN / "scripts" / "lancer_veille.py")
+        self.assertEqual(lanceur.PANNE, modele.PANNE)
+
     def test_memes_evenements_que_l_installation_manuelle(self):
         plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
         manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"],
@@ -341,9 +355,13 @@ class Plugin(unittest.TestCase):
         (self.plugin / "scripts" / "veille_inbox.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
         sortie, _ = self.lancer(self.plugin_cmd("SessionStart"), q, {"cwd": str(q)})
         self.assertIn("VEILLE INBOX EN PANNE", sortie)
-        lecture = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "cat 100-equipe/010-INBOX.md"}}
-        sortie, _ = self.lancer(self.plugin_cmd("PostToolUse"), q, lecture)
-        self.assertIn("VEILLE INBOX EN PANNE", json.loads(sortie)["hookSpecificOutput"]["additionalContext"])
+        self.assertIn("[DÉGRADÉ : veille en panne]", sortie)
+        for fichier in ("100-equipe/010-INBOX.md", "AGENTS.md"):
+            lecture = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": f"cat {fichier}"}}
+            sortie, _ = self.lancer(self.plugin_cmd("PostToolUse"), q, lecture)
+            contexte = json.loads(sortie)["hookSpecificOutput"]["additionalContext"]
+            self.assertIn("VEILLE INBOX EN PANNE", contexte, fichier)
+            self.assertIn("[DÉGRADÉ : veille en panne]", contexte, fichier)
         (self.plugin / "scripts" / "veille_hook.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
         ecrase = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x > 100-equipe/010-INBOX.md"}}
         sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, ecrase)
