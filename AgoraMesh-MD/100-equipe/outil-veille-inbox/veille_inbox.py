@@ -288,6 +288,18 @@ def empreinte(octets: bytes) -> str:
     return hashlib.sha256(octets).hexdigest()
 
 
+AGENTS_OCTETS_MAX = 30_000  # au-delà, Codex tronque AGENTS.md sans le dire (32 Kio) : marge gardée
+
+
+def agents_md_trop_long() -> int:
+    """Taille d'AGENTS.md en octets s'il dépasse AGENTS_OCTETS_MAX, 0 sinon (ou s'il est illisible)."""
+    try:
+        taille = AGENTS.stat().st_size
+    except OSError:
+        return 0
+    return taille if taille > AGENTS_OCTETS_MAX else 0
+
+
 def modele_non_renseigne() -> bool:
     """Vrai si AGENTS.md porte encore le champ {{NOM_PROJET}} : le modèle n'a pas été installé (LISEZ-MOI.md).
     Repris du premier lancement d'anthropics/oncall-kit : on le dit, on ne lance rien."""
@@ -1406,37 +1418,58 @@ def secrets_dans(texte: str, generique: bool = True) -> list[tuple[int, str, str
 
 
 def controle_secrets(racine: Path) -> list[str]:
-    """Parcourt 100-equipe/ (sauf 100-Confidentiel/), Log_Works.md et le code de Dev/ : une ligne par
-    secret probable. Dans Dev/ : tout fichier texte, quel que soit son suffixe, préfixes connus seulement."""
+    """Une ligne par secret probable (voir controle_secrets_detail)."""
+    return controle_secrets_detail(racine)[0]
+
+
+def controle_secrets_detail(racine: Path) -> tuple[list[str], list[str], list[str]]:
+    """Parcourt 100-equipe/ (sauf 100-Confidentiel/), Log_Works.md et le code de Dev/. Renvoie (secrets
+    probables, fichiers illisibles, fichiers écartés). Dans Dev/ : tout fichier texte, quel que soit son
+    suffixe, préfixes connus seulement. Un fichier illisible n'a pas été contrôlé : il empêche la preuve.
+    Un fichier écarté (lien, binaire, plus d'un mégaoctet) l'est par règle : il est nommé, pas tu."""
     fichiers = [racine / "Log_Works.md"] + sorted((racine / "100-equipe").rglob("*"))
-    sortie = []
+    sortie, illisibles, ecartes = [], [], []
     for f in fichiers:
         rel = f.relative_to(racine) if f.is_absolute() else f
         if any(part in SECRETS_DOSSIERS_EXCLUS for part in rel.parts) or f.suffix.lower() not in SECRETS_SUFFIXES:
             continue
         if not _lisible(f):
+            if f.is_symlink() or f.is_file():
+                ecartes.append(f"{rel.as_posix()} (lien)")
             continue
         try:
             texte = f.read_bytes().decode("utf-8", errors="replace")
-        except OSError:
+        except OSError as exc:
+            illisibles.append(f"{rel.as_posix()} ({type(exc).__name__})")
             continue
         sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})" for n, masque, nature in secrets_dans(texte)]
     code = racine / SECRETS_CODE
+    if code.is_dir() and _est_lien(code):
+        ecartes.append(f"{SECRETS_CODE}/ (lien : dossier non parcouru)")
     for f in (sorted(code.rglob("*")) if code.is_dir() and not _est_lien(code) else []):
         rel = f.relative_to(racine)
-        if any(part in SECRETS_CODE_EXCLUS for part in rel.parts) or not _lisible(f):
+        if any(part in SECRETS_CODE_EXCLUS for part in rel.parts) or f.is_dir():
+            continue
+        if not _lisible(f):
+            ecartes.append(f"{rel.as_posix()} (lien)")
             continue
         try:
             if f.stat().st_size > SECRETS_CODE_OCTETS:
+                ecartes.append(f"{rel.as_posix()} (plus d'un mégaoctet)")
                 continue
             brut = f.read_bytes()
-        except OSError:
+        except OSError as exc:
+            illisibles.append(f"{rel.as_posix()} ({type(exc).__name__})")
             continue
-        if b"\0" in brut:
+        if brut[:2] in (b"\xff\xfe", b"\xfe\xff"):  # texte UTF-16 (redirection PowerShell) : lu, pas pris pour un binaire
+            texte = brut.decode("utf-16", errors="replace")
+        elif b"\0" in brut:
+            ecartes.append(f"{rel.as_posix()} (binaire)")
             continue
-        sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})"
-                   for n, masque, nature in secrets_dans(brut.decode("utf-8", errors="replace"), generique=False)]
-    return sortie
+        else:
+            texte = brut.decode("utf-8", errors="replace")
+        sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})" for n, masque, nature in secrets_dans(texte, generique=False)]
+    return sortie, illisibles, ecartes
 
 
 VERDICT_TITRE = re.compile(r"^##\s*5\.\s*Verdict\s*$", re.I)
@@ -1490,6 +1523,19 @@ def candidat(racine: Path, base: str) -> tuple[str, list[str]]:
     return h.hexdigest(), sorted(set(changes) | set(nouveaux))
 
 
+def ecart_index(racine: Path) -> tuple[bool, list[str]]:
+    """(un commit est-il en préparation ?, fichiers du candidat que l'index n'emporterait pas tels que relus).
+    Git commite l'index, pas le dossier de travail : dès qu'un fichier est indexé, tout fichier du candidat
+    modifié ou nouveau hors de l'index ferait un commit différent du candidat relu."""
+    spec = ["--", "."] + [f":(exclude){x}" for x in HORS_CANDIDAT]
+
+    def noms(*args: str) -> list[str]:
+        return [c for c in _git(racine, *args, *spec).decode("utf-8", "replace").split("\0") if c]
+    if not noms("diff", "--cached", "--name-only", "-z"):
+        return False, []
+    return True, sorted(set(noms("diff", "--name-only", "-z")) | set(noms("ls-files", "--others", "--exclude-standard", "-z")))
+
+
 def controle_commit(revue: Path, feu_vert: str, racine: Path) -> tuple[list[str], bool]:
     """Les quatre preuves d'APPROBATIONS.md A2 avant un commit, chacune « manquante » par défaut.
     Lecture seule : aucune écriture, aucun commit. Renvoie (lignes du rapport, tout trouvé)."""
@@ -1538,11 +1584,29 @@ def controle_commit(revue: Path, feu_vert: str, racine: Path) -> tuple[list[str]
                 else:
                     preuves["candidat"] = (f"manquante : le candidat a changé depuis la revue (empreinte de "
                                            f"--empreinte-candidat {base.group(1)} différente)")
+                if preuves["candidat"].startswith("trouvée"):
+                    prepare, hors_index = ecart_index(racine)
+                    if hors_index:
+                        preuves["candidat"] = ("manquante : l'index Git n'est pas le candidat relu ; fichier(s) modifié(s) ou "
+                                               "nouveau(x) hors de l'index : " + ", ".join(hors_index[:5])
+                                               + " (git add ces fichiers, ou vider l'index, puis relancer)")
+                    elif not prepare:
+                        preuves["candidat"] += (" ; rien n'est encore indexé : indexer tout le candidat, et lui seul, "
+                                                "puis relancer ce contrôle juste avant le commit")
+                    else:
+                        preuves["candidat"] += " ; l'index porte le candidat entier"
             except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
                 preuves["candidat"] = f"manquante : empreinte non recalculée ({citer(str(exc), 120)})"
-    secrets = controle_secrets(racine)
-    preuves["secrets"] = ("trouvée : --controle-secrets sans secret probable" if not secrets
-                          else f"manquante : {len(secrets)} secret(s) probable(s) (--controle-secrets)")
+    secrets, illisibles, ecartes = controle_secrets_detail(racine)
+    if secrets:
+        preuves["secrets"] = f"manquante : {len(secrets)} secret(s) probable(s) (--controle-secrets)"
+    elif illisibles:
+        preuves["secrets"] = (f"manquante : {len(illisibles)} fichier(s) illisible(s), donc non contrôlé(s) : "
+                              + ", ".join(illisibles[:5]))
+    else:
+        preuves["secrets"] = ("trouvée : --controle-secrets sans secret probable"
+                              + (f" ; {len(ecartes)} fichier(s) écarté(s) par règle et non lu(s) (liens, binaires, plus "
+                                 "d'un mégaoctet) : --controle-secrets les nomme" if ecartes else ""))
     pilote = orchestrateur_declare()
     if not feu_vert:
         preuves["feu vert"] = "manquante : identifiant de l'entrée qui consigne le feu vert non fourni (--feu-vert)"
@@ -1811,6 +1875,11 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
         lignes += ["", "**Modèle non renseigné** : `AGENTS.md` porte encore `{{NOM_PROJET}}`. Proposez au chef de "
                        "projet l'installation de `LISEZ-MOI.md` (champs, équipe, `agents-ide.json`) ; ne lancez rien "
                        "sans son accord, et ne renseignez aucun champ à sa place (AGENTS.md § 12)."]
+    trop = agents_md_trop_long()
+    if trop:
+        lignes += ["", f"**ALERTE : `AGENTS.md` pèse {trop} octets, plus que {AGENTS_OCTETS_MAX}.** Au-delà de 32 Kio, Codex "
+                       "le tronque sans le dire et la fin des règles n'est plus lue. Dites-le au chef de projet : le "
+                       "raccourcir se décide avec lui (AGENTS.md § 13), pas seul."]
     if agent and nom_reserve(agent):
         lignes += ["", f"**ALERTE : « {agent} » est un nom réservé (cc, Tous, équipe, all et leurs variantes).** Un agent qui "
                        "le porte ne reçoit pas ses tâches correctement : lui donner un autre nom (AGENTS.md § 4)."]
@@ -2035,6 +2104,10 @@ def main() -> int:
     ap.add_argument("--json", action="store_true", help="afficher les entrées de l'INBOX en JSON, sans avancer le pointeur")
     ap.add_argument("--controle-archivage", metavar="FICHIER", default="",
                     help="comparer l'INBOX à l'actif prévu après archivage (FICHIER) : code 0 si aucun état de tâche ne change")
+    ap.add_argument("--ajouts-depuis", metavar="INSTANTANE", default="",
+                    help="archivage : écrit sur la sortie, octet pour octet, ce qui a été ajouté à l'INBOX depuis "
+                         "l'instantané (à ajouter à l'actif prévu avant de remplacer l'INBOX) ; code 0 : rien de nouveau, "
+                         "1 : des ajouts, 2 : l'INBOX ne commence plus par l'instantané")
     ap.add_argument("--sauf", default="", metavar="NOMS",
                     help="avec --controle-archivage : destinataires qui ne répondent pas dans l'INBOX (le chef de projet), "
                          "séparés par des virgules ; le retrait d'une entrée qui leur est adressée n'est pas signalé pour eux")
@@ -2105,14 +2178,45 @@ def main() -> int:
               + "\n")
         print("\n".join(f"- {l}" for l in lignes))
         return 0 if propre else 1
-    if args.controle_secrets:
-        trouves = controle_secrets(ICI.parent.parent)
-        if not trouves:
-            print("Contrôle des secrets : aucun secret probable dans 100-equipe/ (hors 100-Confidentiel/), Log_Works.md ni Dev/.")
+    if args.ajouts_depuis:
+        try:
+            avant, actif = Path(args.ajouts_depuis).read_bytes(), INBOX.read_bytes()
+        except OSError as exc:
+            print(f"Fichier illisible : {exc}", file=sys.stderr)
+            return 2
+        if not actif.startswith(avant):
+            print("L'INBOX ne commence plus par cet instantané : elle a été réécrite, ou ce n'est pas le bon instantané. "
+                  "Ne remplacez rien ; reprenez le rituel à l'instantané (skill archivage-inbox).", file=sys.stderr)
+            return 2
+        ajout = actif[len(avant):]
+        if not ajout.strip():
+            print("Aucune entrée ajoutée à l'INBOX depuis l'instantané.", file=sys.stderr)
             return 0
-        print(f"Contrôle des secrets : {len(trouves)} secret(s) probable(s). Ne pas commiter en l'état ; prévenir le chef "
-              "de projet (AGENTS.md § 9). Valeurs masquées :\n")
-        print("\n".join(f"- {t}" for t in trouves))
+        sys.stdout.flush()
+        sys.stdout.buffer.write(ajout)
+        sys.stdout.buffer.flush()
+        print(f"{len(entrees(ajout.decode('utf-8', errors='replace')))} entrée(s) ajoutée(s) depuis l'instantané : à ajouter "
+              "telles quelles à la fin de l'actif prévu, puis relancer --controle-archivage.", file=sys.stderr)
+        return 1
+    if args.controle_secrets:
+        trouves, illisibles, ecartes = controle_secrets_detail(ICI.parent.parent)
+        suite = ""
+        if ecartes:
+            suite += (f"\n\nÉcartés par règle, non lus ({len(ecartes)}) :\n" + "\n".join(f"- {e}" for e in ecartes[:50])
+                      + (f"\n- … et {len(ecartes) - 50} autre(s)" if len(ecartes) > 50 else ""))
+        if illisibles:
+            suite += (f"\n\nIllisibles, donc NON CONTRÔLÉS ({len(illisibles)}) :\n" + "\n".join(f"- {e}" for e in illisibles[:50]))
+        if not trouves and not illisibles:
+            print("Contrôle des secrets : aucun secret probable dans 100-equipe/ (hors 100-Confidentiel/), Log_Works.md ni Dev/."
+                  + suite)
+            return 0
+        if trouves:
+            print(f"Contrôle des secrets : {len(trouves)} secret(s) probable(s). Ne pas commiter en l'état ; prévenir le chef "
+                  "de projet (AGENTS.md § 9). Valeurs masquées :\n")
+            print("\n".join(f"- {t}" for t in trouves) + suite)
+        else:
+            print("Contrôle des secrets : contrôle incomplet, des fichiers n'ont pas pu être lus. Dans le doute, c'est non : "
+                  "ne pas commiter en l'état." + suite)
         return 1
     if args.session and not args.trace:
         print("--session ne s'emploie qu'avec --trace.", file=sys.stderr)
