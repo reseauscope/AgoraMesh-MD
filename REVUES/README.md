@@ -40,3 +40,4 @@ Exemples : `[Anthropic]-[Fable]-[5.2]`, `[OpenAI]-[Astra]-[6.2]`, `[Google]-[Gem
 | `[OpenAI]-[Astra]-[6.2]` | `revue-OpenAI-Astra-6.2.md` | déposée le 2026-11-26, texte remis par le chef de projet |
 | `[Google]-[Gemini]-[4-Neon]` | `revue-Google-Gemini-4-Neon.md` | déposée le 2026-11-26, texte remis par le chef de projet |
 | `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | `revue-DeepSeek-DeepSeek-V4.1-Flash.md` | déposée le 2026-11-26, texte remis par le chef de projet |
+| `[Xiaomi]-[MiMo]-[2.6-Flash]` | `revue-Xiaomi-MiMo-2.6-Flash.md` | déposée le 2026-11-26, texte remis par le chef de projet ; lue au commit `54bbb97` |
