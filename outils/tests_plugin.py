@@ -340,7 +340,7 @@ class Plugin(unittest.TestCase):
         plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"]
         manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"],
                    lire_json(MODELE / ".claude" / "settings.json")["hooks"]["PreToolUse"][0]["matcher"]]
-        for outil in ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "apply_patch", "Read", "Grep", "read_file"):
+        for outil in ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "apply_patch", "Read", "Grep", "read_file", "mcp__serveur__outil", "xmcp__a"):
             attendu = any(re.search(f, outil) for f in manuels)
             self.assertEqual(bool(re.search(plugin, outil)), attendu, outil)
 
@@ -568,6 +568,20 @@ class Lanceur(unittest.TestCase):
                 self.plugin / "hooks" / "hooks.json")
 
     ECRASE = {"tool_name": "Write", "tool_input": {"file_path": "100-equipe/010-INBOX.md", "content": "x"}}
+
+    @unittest.skipIf(os.name == "nt", "commande « command » des réglages : shell POSIX")
+    def test_dossier_de_la_veille_absent_panne_visible(self):
+        """Réglages du projet présents mais dossier de l'outil absent ou incomplet : avis de panne au
+        démarrage et à chaque message, au lieu d'un silence ; les autres événements ne bloquent rien."""
+        shutil.rmtree(self.projet / "100-equipe" / "outil-veille-inbox")
+        path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+        for reglage in (MODELE / ".claude" / "settings.json", MODELE / ".codex" / "hooks.json"):
+            for evenement in ("SessionStart", "UserPromptSubmit"):
+                sortie = self.lancer(reglage, evenement, {}, path, self.projet / "Dev")
+                self.assertIn("VEILLE INBOX EN PANNE", sortie, (reglage, evenement))
+                self.assertIn("veille.sh introuvable", sortie, (reglage, evenement))
+            for evenement in ("PreToolUse", "PostToolUse", "Stop"):
+                self.assertEqual(self.lancer(reglage, evenement, {}, path, self.projet / "Dev"), "", (reglage, evenement))
 
     @unittest.skipIf(os.name == "nt", "PATH réduit par liens symboliques : poste POSIX (Mac avec python3 seul)")
     def test_python3_seul(self):
