@@ -1734,7 +1734,7 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
                 "cat > 100-equipe/040-Revues/r.md <<FIN\ntouch Dev/b.py\n05-data -> Dev/05-data\nFIN\nls",
                 "echo \"x; rm Dev/a.py\" >> 100-equipe/040-Revues/r.md", "echo \"a -> Dev/a.py\" >> 100-equipe/040-Revues/r.md",
                 "grep -rn \"> Dev/\" .", "grep -n 'echo x > Dev/a.py' 100-equipe/040-Revues/r.md",
-                "git commit -m \"revue : rm Dev/a.py refusé; touch Dev/b.py aussi\"",
+                "git log --grep \"revue : rm Dev/a.py refusé; touch Dev/b.py aussi\"",
                 "cd /tmp/copie-jetable && rm Dev/a.py", "cd /tmp/copie-jetable && python3 -B Dev/t.py > Dev/sortie.txt",
                 "pushd /tmp/copie-jetable && touch Dev/x", "cd \"$COPIE\" && rm Dev/a.py",
                 "tee /tmp/journal.txt < Dev/a.py", "python3 -B Dev/tests.py >&2", "ls Dev 2>&1 >/dev/null",
@@ -1753,6 +1753,28 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
     note(passe2(ecrit_dev, "Sol"), "garde de rôle : clé « auditeur » non renseignée, aucun effet")
     sans_cle["auditeur"] = "Sol"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+
+    # Commit et push : réservés à l'orchestrateur ; pour un autre agent, la commande demande l'accord (jamais un refus).
+    def accord2(cmd: str, agent: str, outil_nom: str = "Bash") -> bool:
+        code, sortie = crochet2("ecriture", {"tool_name": outil_nom, "tool_input": {"command": cmd}, "cwd": tmp}, agent)
+        if code != 0 or not sortie.strip():
+            return False
+        d = json.loads(sortie)["hookSpecificOutput"]
+        return d["permissionDecision"] == "ask" and "seul l'orchestrateur (Opus" in d["permissionDecisionReason"]
+
+    for cmd in ("git commit -m x", "git push", "git push origin main", "git -C Dev commit -am x", "git add -A && git commit -m x",
+                "GIT_AUTHOR_NAME=x git commit --amend", "git.exe push", "git commit -m \"revue : rm Dev/a.py refusé\""):
+        note(accord2(cmd, "Fable") and accord2(cmd, "Sol"), f"commit : « {cmd} » demande l'accord pour le développeur et l'auditeur")
+        note(passe2(shell2(cmd), "Opus"), f"commit : « {cmd} » passe pour l'orchestrateur")
+    note(accord2("git push", "Fable", "PowerShell"), "commit : même accord demandé par l'outil PowerShell")
+    for cmd in ("git status", "git log --oneline", "git commit-tree abc", "git diff HEAD~1", "legit commit",
+                "cat <<FIN >> 100-equipe/040-Revues/r.md\ngit commit -m x\nFIN", "git show pushed", "digit push"):
+        note(passe2(shell2(cmd), "Fable"), f"commit : {cmd[:40]!r} ne demande rien")
+    sans_cle["orchestrateur"] = "{{ORCHESTRATEUR}}"
+    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+    note(passe2(shell2("git commit -m x"), "Fable"), "commit : clé « orchestrateur » non renseignée, aucun effet")
+    sans_cle["orchestrateur"] = "Opus"
     (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
 
     # Arrêt d'urgence : STOP.md à la racine du projet.

@@ -157,6 +157,11 @@ ROLE = ("Refusé par la veille AgoraMesh : {agent} est l'auditeur (clé « audit
         "lecture seule sur le code et l'outillage (AGENTS.md § 4). {motif} Écrivez votre revue dans "
         "100-equipe/040-Revues/ et vos constats dans l'INBOX ; la sonde de régression se fait sur une copie "
         "jetable hors du dépôt (REVIEW.md § 3).")
+COMMIT = ("Veille AgoraMesh : seul l'orchestrateur ({orchestrateur}, clé « orchestrateur » d'agents-ide.json) commite "
+          "et pousse (AGENTS.md § 4 et § 11) ; cette session est celle de {agent}. La commande n'est pas refusée : "
+          "elle demande l'accord du chef de projet, qui seul peut l'autoriser ici.")
+# « git commit » ou « git push », avec des options entre les deux (git -C dossier commit) ; pas « git commit-tree ».
+GIT_COMMIT_PUSH = re.compile(r"(?<![\w.-])git(?:\.exe)?\b[^|;&\n]*?\s(?:commit|push)(?![\w-])", re.I)
 ZONES_AUDITEUR = ("Dev", "100-equipe/outil-veille-inbox")  # chemins relatifs à la racine du projet
 ARRET_INCERTAIN = ("Refusé par la veille AgoraMesh : le contrôle de l'arrêt d'urgence (STOP.md, AGENTS.md § 7) n'a pas "
                    "pu se faire ({motif}). Dans le doute, c'est non : aucune écriture ni commande tant que le "
@@ -619,6 +624,12 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
         r = ecriture_shell_en_zone(_commande(donnees), donnees, racine) if not fichiers else ""
         if r:
             return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé par la commande : {r}."))
+    orchestrateur = v.orchestrateur_declare()
+    if (orchestrateur and agent and v._norme(agent) != v._norme(orchestrateur) and not _externe(donnees)
+            and GIT_COMMIT_PUSH.search(_sans_heredocs(_commande(donnees)))):
+        return json.dumps({"hookSpecificOutput": {
+            "hookEventName": "PreToolUse", "permissionDecision": "ask",
+            "permissionDecisionReason": COMMIT.format(orchestrateur=orchestrateur, agent=agent)}}, ensure_ascii=False)
     return ""
 
 
