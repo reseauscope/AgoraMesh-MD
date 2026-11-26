@@ -1452,6 +1452,11 @@ duree_f = _t.monotonic() - _d
 lignes_f = [l for l in resume_f.splitlines() if l.startswith("- ")]
 note(duree_f < 5 and len(lignes_f) <= v.RESUME_LIGNES + 2 and "non examinés" in resume_f and re.search(r"- … et \d+ autres", resume_f),
      "résumé de relance : coût et longueur bornés pour 3000 noms", f"{duree_f:.2f} s, {len(lignes_f)} lignes " + resume_f[-500:])
+_d = _t.monotonic()
+relance_f = v.relance(foule, (), maintenant=fixe)
+duree_rf = _t.monotonic() - _d
+note(duree_rf < 5 and relance_f.count("\n## m") == 3000,
+     "--relance : 3000 destinataires dans une entrée, temps linéaire et liste complète", f"{duree_rf:.2f} s")
 # Au-delà de 40 noms, les membres déclarés sont examinés d'abord
 nombreux = "".join(F("09:00", "Fable (orchestrateur)", f"a{i:02d}", f"T{i}", ident=f"q7{i}") for i in range(45)) \
     + F("09:00", "Fable (orchestrateur)", "Zed", "TZ", ident="q8")

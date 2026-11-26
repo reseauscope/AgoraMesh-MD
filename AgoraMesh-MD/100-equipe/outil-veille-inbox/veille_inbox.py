@@ -175,6 +175,7 @@ import argparse
 import hashlib
 import json
 import math
+import functools
 import os
 import re
 import subprocess
@@ -595,8 +596,20 @@ def _norme(nom: str) -> str:
 
 def _noms(champ: str) -> list[str]:
     """Noms d'un champ « destinataires », séparés par virgule ou point-virgule."""
+    return list(_noms_lus(champ))
+
+
+@functools.lru_cache(maxsize=4096)
+def _noms_lus(champ: str) -> tuple[str, ...]:
+    """_noms, mémorisé : le même champ est relu pour chaque membre (--relance, rapport). Sans
+    mémoire, une entrée aux milliers de destinataires coûte un temps quadratique."""
     champ = re.sub(r"\([^)]*\)", " ", champ)
-    return [n for n in (_norme(p) for p in re.split(r"[,;]", champ)) if n]
+    return tuple(n for n in (_norme(p) for p in re.split(r"[,;]", champ)) if n)
+
+
+@functools.lru_cache(maxsize=4096)
+def _noms_ensemble(champ: str) -> frozenset:
+    return frozenset(_noms_lus(champ))
 
 
 def _collective(e: dict) -> bool:
@@ -607,8 +620,8 @@ def _collective(e: dict) -> bool:
 def _nomme(champ: str, agent: str) -> bool:
     """Vrai si le champ nomme exactement l'agent, ou toute l'équipe. « Sol » n'est pas
     « Sol Nord », « all » ne désigne pas « Gallo », « Opus et Sol » ne nomme ni Opus ni Sol."""
-    a = _norme(agent)
-    return any(n == a or n in TOUS for n in _noms(champ))
+    noms = _noms_ensemble(champ)
+    return _norme(agent) in noms or not noms.isdisjoint(TOUS)
 
 
 def _ambigu(champ: str, agent: str) -> bool:
@@ -1065,15 +1078,22 @@ def _blocs_relance(texte: str, membres: tuple[str, ...], maintenant: datetime, s
     if ignores:
         noms = noms[:limite]
     blocs, suspendues = [], []
+    titres: dict[int, str] = {}        # une entrée adressée à plusieurs membres n'est citée qu'une fois
+    pilote = orchestrateur_declare() if pilote is None else pilote
+
+    def titre(k: int) -> str:
+        if k not in titres:
+            titres[k] = _affiche(liste[k])
+        return titres[k]
+
     for nom in noms:
         mes, _, dernier_ecrit = _calcul(liste, nom, pilote)
         lignes = []
         for m in mes:
             if m["close"] or m["retiree"]:
                 continue
-            e = liste[m["i"]]
             if m["suspendue"]:
-                suspendues.append(f"- {nom} : {_affiche(e)}")
+                suspendues.append(f"- {nom} : {titre(m['i'])}")
                 continue
             instant = _instant(liste[m["dernier"]]["titre"])
             age = maintenant - instant if isinstance(instant, datetime) else None
@@ -1082,7 +1102,7 @@ def _blocs_relance(texte: str, membres: tuple[str, ...], maintenant: datetime, s
             texte_age = _duree(age) if age is not None else "date illisible"
             dormante = " · DORMANTE" if age is not None and age >= seuil else ""
             lignes.append((not bloque, -(age.total_seconds() if age is not None else 0),
-                           (f"- [{etat}] {texte_age}{dormante} · {_affiche(e)}", bloque, bool(dormante))))
+                           (f"- [{etat}] {texte_age}{dormante} · {titre(m['i'])}", bloque, bool(dormante))))
         if lignes:
             lignes.sort(key=lambda t: (t[0], t[1]))
             blocs.append((lignes[0][0], lignes[0][1], nom, [t[2] for t in lignes]))
