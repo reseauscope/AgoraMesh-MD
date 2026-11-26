@@ -86,6 +86,8 @@ def ecarts_codex(texte: str) -> list:
         elif isinstance(valeur, list):
             for v in valeur:
                 parcourir(v)
+        elif isinstance(valeur, str) and re.search(r"dangerously[-_]bypass", valeur):  # valeur décodée (\\u…)
+            ecarts.append("option de contournement du bac à sable")
 
     parcourir(reglages)
     if re.search(r"dangerously[-_]bypass", texte) and "option de contournement du bac à sable" not in ecarts:
@@ -175,7 +177,8 @@ class LeControleMord(unittest.TestCase):
             self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
             self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
         for texte in ('notify = ["codex", "--dangerously-bypass-approvals-and-sandbox"]\n',
-                      '[mcp_servers.x]\nargs = ["--dangerously-bypass-approvals-and-sandbox"]\n'):
+                      '[mcp_servers.x]\nargs = ["--dangerously-bypass-approvals-and-sandbox"]\n',
+                      'notify = ["codex", "--\\u0064angerously-bypass-approvals-and-sandbox"]\n'):
             with self.subTest(texte=texte):
                 self.assertNotEqual(ecarts_codex(texte), [])
         # Illisible : le texte brut est lu, commentaires compris.
