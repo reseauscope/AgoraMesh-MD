@@ -6,7 +6,7 @@
 - **Date :** 2026-11-26 10:51 +0000, lue sur l'horloge.
 - **Candidat lu :** branche `main`, commit `4d9415ec48cc418b98b53d22d1c460202d854454`.
 - **Demandée par :** Jean, chef de projet.
-- **Nature :** lecture indépendante du dépôt, en lecture seule. Au sens du modèle lui-même (`AgoraMesh-MD/AGENTS.md` § 4), c'est un **avis**, pas une revue croisée d'un lot : il n'y a ni handoff ni critères d'acceptation, et le relecteur est du même éditeur que l'auteur principal du dépôt, dont il peut partager les angles morts.
+- **Nature :** lecture indépendante du dépôt, en lecture seule. Au sens du modèle lui-même (`AgoraMesh-MD/AGENTS.md` § 4 et § 6), c'est un **avis**, pas une revue croisée d'un lot : il n'y a ni handoff ni critères d'acceptation, et le relecteur est du même éditeur que l'auteur principal du dépôt, dont il peut partager les angles morts.
 
 > **Partie non déposée.** Sur décision du chef de projet (2026-11-26), la partie « défauts, incohérences, risques et recommandations » de cette revue n'est pas publiée dans le dépôt. Elle lui a été remise à part. Ce fichier atteste la lecture, dit ce qui a été lu et rejoué, et donne les forces constatées. L'absence de défaut dans ce fichier ne veut donc pas dire qu'aucun n'a été relevé.
 
