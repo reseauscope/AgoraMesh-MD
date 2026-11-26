@@ -8,4 +8,4 @@ Une ligne par changement, en mots courts. **Ajout seul, en fin de tableau** ; on
 
 | Date | Agent | Type | Zone | Changement | Trace | État |
 |---|---|---|---|---|---|---|
-| {{DATE_CREATION}} | {{ORCHESTRATEUR}} | ORGA | `AGENTS.md`, charte | Modèle AgoraMesh-MD 0.2.0 instancié | hors lot · décision 001 | fait |
+| {{DATE_CREATION}} | {{ORCHESTRATEUR}} | ORGA | `AGENTS.md`, charte | Modèle AgoraMesh-MD 0.3.0 instancié | hors lot · décision 001 | fait |

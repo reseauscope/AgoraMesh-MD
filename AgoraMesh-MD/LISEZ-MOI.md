@@ -1,4 +1,4 @@
-# AgoraMesh-MD 0.2.0 — Modèle de projet piloté par une équipe d'agents
+# AgoraMesh-MD 0.3.0 — Modèle de projet piloté par une équipe d'agents
 
 **AgoraMesh-MD** est un modèle neutre d'orchestration agentique autonome, multi-IDE, piloté par fichiers Markdown et INBOX, pour un projet mené par un chef de projet et une équipe d'agents IA (un superviseur-planificateur, un orchestrateur, un développeur, un auditeur, un consultant optionnel, des agents ponctuels), chacun dans sa session d'IDE. Il fixe les règles de travail, les droits par répertoire, le canal d'échange (INBOX), le protocole des points à trancher, la veille de l'INBOX et les gabarits de handoff, revue et décision. Il ne contient aucune donnée d'un projet particulier.
 
@@ -176,7 +176,8 @@ Le modèle est un travail en cours. Dire ce qu'il ne garantit pas évite de s'y 
 Ajout seul sur les fichiers communs, un fichier par agent, exécutant différent de l'auditeur, un nom unique et une session par agent, faits marqués `[vérifié]` ou `[supposé]`, dates lues sur l'horloge, échéances jamais imposées, chemins relatifs, tâche attribuée toujours traitée, question au chef de projet toujours posée dans le chat avec trois options, décisions du chef de projet consignées dans `090-Decisions/`.
 
 ## Versions
-- `0.2.0` : cette version (équipe à six rôles tenus par défaut par trois agents, répartition des tâches, droits par rôle, un nom et une session par agent).
+- `0.3.0` : cette version, en cours, non livrée (voir `CHANGELOG.md`).
+- `0.2.0` (2026-11-26) : (équipe à six rôles tenus par défaut par trois agents, répartition des tâches, droits par rôle, un nom et une session par agent).
 - `0.1.2` (2026-11-19) : (règle de rangement des versions, présentation sans numéro).
 - `0.1.1` (2026-11-19) : (clôture des tâches fiabilisée, `VERSION`, `CHANGELOG.md`, dossier de version à plat).
 - `0.1.0` (2026-11-19) : première version sous le nom AgoraMesh-MD et en numérotation `x.y.z` (correctifs veille INBOX / hooks, `grep` JSON, `.gitignore`, fins de ligne `LF`).
@@ -198,7 +199,7 @@ Numéro `MAJEUR.MINEUR.CORRECTIF`, décidé par le chef de projet à chaque livr
 - Tant que le numéro commence par `0.`, le modèle est en mise au point. La `1.0.0` est livrée après une recette complète sur un projet réel. Avant elle, un changement qui oblige à migrer un projet instancié incrémente le chiffre du milieu (`0.1.2` → `0.2.0`) et est signalé comme incompatible dans `CHANGELOG.md`.
 - **Rangement.** Le modèle de travail est le dossier `AgoraMesh-MD/`, sans numéro dans son nom ; le numéro de la version en cours est dans le fichier `VERSION`. La présentation `AgoraMesh-MD.html` est placée à côté du dossier du modèle.
 - **Ouvrir une version** : passer `VERSION` au numéro suivant et ouvrir son entrée « non livrée » en tête de `CHANGELOG.md`.
-- **Livrer une version** : dater son entrée dans `CHANGELOG.md`, réunir le modèle et sa présentation dans une archive `AgoraMesh-MD_<x.y.z>.zip`, produire son empreinte SHA-256 (`AgoraMesh-MD_<x.y.z>.zip.sha256`), puis vérifier l'archive contre les fichiers. Archives et empreintes sont rangées hors du modèle, dans le dossier d'archives du chef de projet : elles ne sont jamais copiées dans un projet instancié.
+- **Livrer une version** : dater son entrée dans `CHANGELOG.md`, réunir le modèle et sa présentation dans une archive `AgoraMesh-MD_<x.y.z>.zip`, produire son empreinte SHA-256 (`AgoraMesh-MD_<x.y.z>.zip.sha256`), puis vérifier l'archive contre les fichiers. Dans le dépôt du modèle, le commit livré reçoit en plus l'étiquette git `<x.y.z>`. Archives et empreintes sont rangées hors du modèle, dans le dossier d'archives du chef de projet : elles ne sont jamais copiées dans un projet instancié.
 - **Une version livrée n'est plus modifiée** : son archive fait foi ; toute correction ultérieure produit une nouvelle version.
 - Un projet instancié note la version du modèle dont il part (décision 001 et première ligne de `Log_Works.md`).
 
