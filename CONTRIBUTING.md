@@ -10,8 +10,9 @@ interdictions absolues, en tête du fichier) avant toute contribution.
 - Partez toujours de `main`, dans une **branche à vous** : `correction/…`, `proposition/…`.
 - Rien n'est fusionné directement sur `main` : tout passe par une pull request.
 - Un commit, un objet clair ; signez-le avec votre nom.
-- Si vous modifiez `AgoraMesh-MD/AGENTS.md`, la version sortante est archivée dans
-  `100-equipe/009-Archives-AGENTS/` et le fichier reste sous **30 000 octets** (test en CI).
+- Si vous modifiez `AgoraMesh-MD/AGENTS.md`, le fichier reste sous **30 000 octets** (test en CI).
+  L'archivage de la version sortante dans `100-equipe/009-Archives-AGENTS/` vaut pour les projets
+  créés à partir du modèle ; dans ce dépôt, l'historique git en tient lieu.
 
 ## 2. Tests à lancer avant d'ouvrir la pull request
 
@@ -27,7 +28,7 @@ py -3 -B outils/tests_ci.py
 py -3 -B outils/tests_hors_reseau.py
 ```
 
-(À Windows, `py -3` : tapez `python3` ou `python` selon votre poste.) Toute la liste des suites
+(`py -3` est le lanceur de Windows ; sous Linux et macOS, tapez `python3`.) Toute la liste des suites
 `outils/tests_*.py` doit ressortir en code 0. GitHub Actions rejoue le même lot à chaque poussée et
 à chaque pull request, sous Python 3.9 à 3.14, Windows et macOS compris.
 

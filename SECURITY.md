@@ -8,7 +8,7 @@ Signalez toute faille **en privé**, par les GitHub Security Advisories du dép�
 depuis <https://github.com/reseauscope/AgoraMesh-MD/security/advisories>.
 
 N'ouvrez **pas** une issue publique pour une faille : elle doit rester privée jusqu'à correction.
-Ce dépôt ne publie aucune adresse de contact : tout le signallement passe par ce formulaire GitHub.
+Ce dépôt ne publie aucune adresse de contact : tout le signalement passe par ce formulaire GitHub.
 
 Merci d'y joindre, si vous les avez :
 
