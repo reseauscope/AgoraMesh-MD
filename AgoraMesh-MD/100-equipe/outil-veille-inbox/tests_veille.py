@@ -1035,6 +1035,16 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
                 f"cat {cible} >&2", f"cat {cible} 2>&1"):
         note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
     note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
+    # Analyse linéaire : une commande contenant 10 000 « > » ne doit pas provoquer de déni de service du hook.
+    import time as _time
+    import veille_hook as _vh
+    cmd_longue = ">a" * 10_000 + f" {cible}"
+    t0 = _time.monotonic()
+    res_longue = _vh.reecriture_inbox({"tool_name": "Bash", "tool_input": {"command": cmd_longue}})
+    duree = _time.monotonic() - t0
+    note(res_longue == "" and duree < 1.0,
+         "shell : commande de 10 000 « > » analysée en moins d'une seconde (linéaire)",
+         f"duree={duree:.3f}s res={res_longue!r}")
 
     # Correctifs apply_patch (Codex) : aucune ligne retirée, ni suppression, ni recréation.
     def correctif(*lignes: str) -> dict:

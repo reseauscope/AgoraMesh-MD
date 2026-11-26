@@ -53,14 +53,72 @@ ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|
 # descripteur : « 1> », « 2> », « &> » et « >& fichier » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
-_CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
-REECRITURE_SHELL = re.compile(
-    r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|>&(?!\s*(?:\d+|-)(?:[\s;|&]|$))\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
-    + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
-    + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
-    + r"|\btee\b(?![^|;&\n]*\s(?:-a|--append)\b)" + _CIBLE_INBOX, re.I)
+# Analyse en temps linéaire (sans retour sur trace quadratique sur les suites de « > »).
+_SED_PERL = re.compile(r"\b(?:sed|perl)\b", re.I)
+_OPTION_INPLACE = re.compile(r"\s(?:-[A-Za-z]*i|--in-place)", re.I)
+_EFFACE_SHELL = re.compile(r"\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b", re.I)
+_OUT_FILE = re.compile(r"\bOut-File\b", re.I)
+_TEE_CMD = re.compile(r"\btee\b", re.I)
+_TEE_APPEND = re.compile(r"\s(?:-a|--append)\b", re.I)
+_SEP_SEGMENT = re.compile(r"[|;&\n]")
+
+
+def _reecriture_shell(commande: str) -> bool:
+    """Vrai si `commande` réécrit, vide ou supprime 010-INBOX.md, en temps linéaire O(len(commande))."""
+    n, i = len(commande), 0
+    while i < n:
+        i = commande.find(">", i)
+        if i < 0:
+            break
+        if i + 1 < n and commande[i + 1] == ">":
+            while i < n and commande[i] == ">":
+                i += 1
+            continue
+        i += 1
+        est_et = False
+        if i < n and commande[i] == "|":
+            i += 1
+        elif i < n and commande[i] == "&":
+            est_et = True
+            i += 1
+        while i < n and commande[i] in " \t\r\n":
+            i += 1
+        if i >= n:
+            break
+        if commande[i] in "\"'":
+            guillemet = commande[i]
+            j = i + 1
+            while j < n and commande[j] != guillemet and commande[j] not in "|;&\n<>":
+                j += 1
+            cible = commande[i + 1:j]
+            i = j + (1 if j < n and commande[j] == guillemet else 0)
+        else:
+            j = i
+            while j < n and not commande[j].isspace() and commande[j] not in "|;&\"'<>()":
+                j += 1
+            cible = commande[i:j]
+            i = j
+        if est_et and (cible.isdigit() or cible == "-"):
+            continue
+        if INBOX_NOM in cible.lower():
+            return True
+    for seg in _SEP_SEGMENT.split(commande):
+        pos = seg.lower().rfind(INBOX_NOM)
+        if pos < 0:
+            continue
+        avant = seg[:pos]
+        if _EFFACE_SHELL.search(avant):
+            return True
+        m = _SED_PERL.search(avant)
+        if m and _OPTION_INPLACE.search(avant[m.end():]):
+            return True
+        m = _OUT_FILE.search(avant)
+        if m and "-append" not in seg[m.end():].lower():
+            return True
+        m = _TEE_CMD.search(avant)
+        if m and not _TEE_APPEND.search(seg[m.end():]):
+            return True
+    return False
 INBOX_NOM = "010-inbox.md"
 PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
@@ -241,7 +299,7 @@ def reecriture_inbox(donnees: dict) -> str:
             if fichier_courant and ligne.startswith("-"):
                 motif = "Le correctif retire des lignes existantes."
         return motif
-    if REECRITURE_SHELL.search(commande):
+    if _reecriture_shell(commande):
         return "La commande réécrit, vide ou supprime le fichier."
     return ""
 
