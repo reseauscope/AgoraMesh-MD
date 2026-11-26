@@ -547,6 +547,30 @@ class Lanceur(unittest.TestCase):
         self.assertEqual((self.projet / "100-equipe" / "010-INBOX.md").read_bytes(), inbox_avant)
 
     @unittest.skipIf(os.name == "nt", "PATH réduit par liens symboliques : poste POSIX")
+    def test_sans_python_arret_d_urgence_tenu(self):
+        """STOP.md à la racine : sans Python, le lanceur refuse lui-même tout outil d'écriture et toute
+        commande, et le dit au démarrage. Le frein d'urgence ne dépend pas de l'interpréteur."""
+        path = self.bin_reduit("aucun")
+        commande = {"tool_name": "Bash", "tool_input": {"command": "rm -rf Dev"}, "cwd": str(self.projet)}
+        autre = {"tool_name": "Write", "tool_input": {"file_path": "notes.md", "content": "x"}}
+        for reglage in self.reglages():
+            self.assertEqual(self.lancer(reglage, "PreToolUse", commande, path, self.projet), "", reglage)
+        (self.projet / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+        for reglage in self.reglages():
+            for entree in (commande, autre):
+                refus = json.loads(self.lancer(reglage, "PreToolUse", entree, path, self.projet / "Dev"))["hookSpecificOutput"]
+                self.assertEqual((refus["hookEventName"], refus["permissionDecision"]), ("PreToolUse", "deny"), reglage)
+                self.assertIn("STOP.md", refus["permissionDecisionReason"], reglage)
+            sortie = self.lancer(reglage, "SessionStart", {"cwd": str(self.projet)}, path, self.projet)
+            self.assertIn("ARRÊT D'URGENCE", sortie, reglage)
+            self.assertIn("VEILLE INBOX EN PANNE", sortie, reglage)
+            lecture = {"tool_name": "Read", "tool_input": {"file_path": "README.md"}}
+            self.assertEqual(self.lancer(reglage, "PostToolUse", lecture, path, self.projet), "", reglage)
+        (self.projet / "STOP.md").unlink()
+        for reglage in self.reglages():
+            self.assertEqual(self.lancer(reglage, "PreToolUse", commande, path, self.projet), "", reglage)
+
+    @unittest.skipIf(os.name == "nt", "PATH réduit par liens symboliques : poste POSIX")
     def test_sans_python_silence_hors_projet(self):
         path = self.bin_reduit("aucun")
         vide = self.tmp / "ailleurs"

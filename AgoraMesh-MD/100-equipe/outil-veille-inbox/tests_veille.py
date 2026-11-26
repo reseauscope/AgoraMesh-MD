@@ -981,11 +981,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     cible = "100-equipe/010-INBOX.md"
     for cmd in (f"echo x > {cible}", f"sed -i 's/a/b/' {cible}", f"sed --in-place -e 's/a/b/' {cible}", f"perl -pi -e 's/a/b/' {cible}",
                 f"rm {cible}", f"Remove-Item {cible}", f"Set-Content -Path {cible} -Value x", f"'x' | Out-File {cible}",
-                f"echo x | tee {cible}", f"truncate -s 0 {cible}", f"python x.py>{cible}"):
+                f"echo x | tee {cible}", f"truncate -s 0 {cible}", f"python x.py>{cible}",
+                # Un numéro de descripteur, « &> » ou « >| » devant la cible vident le fichier comme « > ».
+                f"echo x 1> {cible}", f"echo x >| {cible}", f"echo x &> {cible}", f"python x.py 2> {cible}"):
         note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » refusé")
     for cmd in (f"echo x >> {cible}", f"cat {cible}", f"grep -n Opus {cible} 2>&1", f"Add-Content {cible} 'x'",
                 f"'x' | Out-File {cible} -Append", f"echo x | tee -a {cible}", f"cp actif-prevu.md {cible}",
-                f"Move-Item actif.md {cible}", f"sed -n 1,5p {cible}", f"cat {cible} > copie.md", "echo x > autre.md"):
+                f"Move-Item actif.md {cible}", f"sed -n 1,5p {cible}", f"cat {cible} > copie.md", "echo x > autre.md",
+                f"echo x 1>> {cible}", f"echo x &>> {cible}", f"cat {cible} 2> erreurs.txt", f"cat {cible} >| copie.md"):
         note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
     note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
 
@@ -1040,6 +1043,30 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
                        text=True, encoding="utf-8", env=env_garde, cwd=tmp)
     note(p.returncode == 0 and "aucun secret" in p.stdout, "commande --controle-secrets : rien à signaler, code 0", p.stdout[:300])
+    # Le code de Dev/ part au commit : il est parcouru aussi, quel que soit le suffixe, préfixes connus seulement.
+    dev_s = Path(tmp) / "Dev"
+    (dev_s / "node_modules" / "paquet").mkdir(parents=True, exist_ok=True)
+    (dev_s / "src").mkdir(exist_ok=True)
+    (dev_s / "node_modules" / "paquet" / "index.js").write_text(f"const k = '{CLE_FACTICE}';\n", encoding="utf-8")
+    (dev_s / "src" / "empreintes.py").write_text("NOM = 'aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG'\n", encoding="utf-8")
+    (dev_s / "src" / "image.bin").write_bytes(b"\0" + CLE_FACTICE.encode("ascii"))
+    # Un nom en kebab-case qui contient « sk- » (task-, risk-, mask-) n'est pas une clé
+    (dev_s / "src" / "style.css").write_text(".task-item-description-text {}\n/* --mask-sensitive-output-values */\n", encoding="utf-8")
+
+    def secrets_cli():
+        r = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
+                           text=True, encoding="utf-8", env=env_garde, cwd=tmp)
+        return r.returncode, r.stdout
+    code, sortie = secrets_cli()
+    note(code == 0 and "ni Dev/" in sortie,
+         "commande --controle-secrets : dans Dev/, paquets installés, fichier binaire, chaîne sans préfixe connu et nom contenant « sk- » ignorés", sortie[:400])
+    (dev_s / "src" / "config.py").write_text(f"# réglages\nCLE = '{CLE_FACTICE}'\n", encoding="utf-8")
+    code, sortie = secrets_cli()
+    note(code == 1 and "Dev/src/config.py:2 :" in sortie and "node_modules" not in sortie and "image.bin" not in sortie
+         and "empreintes.py" not in sortie and "style.css" not in sortie and CLE_FACTICE not in sortie,
+         "commande --controle-secrets : clé dans le code de Dev/ signalée, valeur masquée, code 1", sortie[:400])
+    shutil.rmtree(dev_s / "src")
+    shutil.rmtree(dev_s / "node_modules")
     # Marqueurs A-TRANCHER(n) : « inconnu est une réponse » (REVIEW.md § 3), cherchable et suivi jusqu'à la réponse
     def marqueurs_cli() -> tuple[int, str]:
         p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--marqueurs"], capture_output=True,

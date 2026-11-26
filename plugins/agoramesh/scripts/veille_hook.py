@@ -47,12 +47,13 @@ sys.path.insert(0, str(ICI))
 sys.dont_write_bytecode = True  # pas de __pycache__ dans outil-veille-inbox/ à l'import de veille_inbox
 CIBLES = re.compile(r"010-INBOX\.md|(?<![\w-])AGENTS\.md", re.I)
 ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|sed\s+-i)[^|;&]*?(010-INBOX|AGENTS)\.md", re.I)
-# Réécritures de l'INBOX par une commande shell : redirection simple, édition sur place,
+# Réécritures de l'INBOX par une commande shell : redirection simple (précédée ou non d'un numéro de
+# descripteur : « 1> », « 2> » et « &> » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
 _CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
 REECRITURE_SHELL = re.compile(
-    r"(?<![>0-9&])>(?![>&])\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
+    r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
     r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
     + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
     + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX

@@ -67,6 +67,9 @@ MUTATIONS = (
     ("M8", "un marqueur A-TRANCHER(n) dont la question est tranchée passe pour en attente",
      '    if statut.startswith("EN ATTENTE"):\n        return None\n',
      '    if True:\n        return None\n'),
+    ("M9", "le code de Dev/ n'est plus parcouru par le contrôle des secrets",
+     "    for f in (sorted(code.rglob(\"*\")) if code.is_dir() and not _est_lien(code) else []):\n",
+     "    for f in ():\n"),
 )
 
 

@@ -1346,7 +1346,7 @@ def marqueurs(racine: Path) -> tuple[list[str], bool]:
 # Repris de l'algorithme « secret_keys » d'openai-guardrails-python, en bibliothèque standard :
 # préfixes connus d'abord, puis, pour les autres mots longs, diversité de caractères et entropie.
 SECRETS_CONNUS = (
-    ("clé OpenAI ou Anthropic", r"sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}"),
+    ("clé OpenAI ou Anthropic", r"(?<![A-Za-z0-9_-])sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}"),
     ("jeton GitHub", r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,}"),
     ("jeton GitLab", r"glpat-[A-Za-z0-9_-]{20,}"),
     ("clé AWS", r"(?:AKIA|ASIA)[0-9A-Z]{16}"),
@@ -1361,6 +1361,11 @@ EXTENSIONS_FICHIER = re.compile(r"\.[A-Za-z][A-Za-z0-9]{1,7}$")  # nom de fichie
 SEUIL_ENTROPIE = 4.0  # seuil « balanced » de guardrails pour les mots de 20 caractères et plus
 SECRETS_DOSSIERS_EXCLUS = ("100-Confidentiel",)  # le seul endroit où un secret a le droit d'être (§ 9)
 SECRETS_SUFFIXES = (".md", ".txt", ".json", ".csv", ".yml", ".yaml", ".toml", ".ini", ".env")
+# Le code de Dev/ part au commit : il est parcouru aussi, pour les seuls secrets à préfixe connu (dans du
+# code, une chaîne longue et variée est le plus souvent un identifiant ou une empreinte, pas une clé).
+SECRETS_CODE = "Dev"
+SECRETS_CODE_EXCLUS = ("node_modules", ".venv", "venv", ".git", "__pycache__")
+SECRETS_CODE_OCTETS = 1_000_000  # au-delà, ou avec un octet nul : fichier binaire ou généré, non lu
 
 
 def _entropie(mot: str) -> float:
@@ -1380,8 +1385,9 @@ def _secret_generique(mot: str) -> bool:
     return classes == 3 and _entropie(mot) >= SEUIL_ENTROPIE
 
 
-def secrets_dans(texte: str) -> list[tuple[int, str, str]]:
-    """Secrets probables dans un texte : (numéro de ligne, valeur masquée, nature). Sans modèle."""
+def secrets_dans(texte: str, generique: bool = True) -> list[tuple[int, str, str]]:
+    """Secrets probables dans un texte : (numéro de ligne, valeur masquée, nature). Sans modèle.
+    generique faux : préfixes connus seulement, sans la recherche de chaînes aléatoires."""
     trouves: list[tuple[int, str, str]] = []
     for n, ligne in enumerate(texte.split("\n"), 1):
         pris: list[tuple[int, int]] = []
@@ -1389,6 +1395,8 @@ def secrets_dans(texte: str) -> list[tuple[int, str, str]]:
             nature = SECRETS_CONNUS[int(m.lastgroup[1:])][0]
             trouves.append((n, masquer(m.group(0)), nature))
             pris.append(m.span())
+        if not generique:
+            continue
         for m in MOT_CANDIDAT.finditer(ligne):
             if any(a < m.end() and m.start() < b for a, b in pris):
                 continue
@@ -1398,7 +1406,8 @@ def secrets_dans(texte: str) -> list[tuple[int, str, str]]:
 
 
 def controle_secrets(racine: Path) -> list[str]:
-    """Parcourt 100-equipe/ (sauf 100-Confidentiel/) et Log_Works.md : une ligne par secret probable."""
+    """Parcourt 100-equipe/ (sauf 100-Confidentiel/), Log_Works.md et le code de Dev/ : une ligne par
+    secret probable. Dans Dev/ : tout fichier texte, quel que soit son suffixe, préfixes connus seulement."""
     fichiers = [racine / "Log_Works.md"] + sorted((racine / "100-equipe").rglob("*"))
     sortie = []
     for f in fichiers:
@@ -1412,6 +1421,21 @@ def controle_secrets(racine: Path) -> list[str]:
         except OSError:
             continue
         sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})" for n, masque, nature in secrets_dans(texte)]
+    code = racine / SECRETS_CODE
+    for f in (sorted(code.rglob("*")) if code.is_dir() and not _est_lien(code) else []):
+        rel = f.relative_to(racine)
+        if any(part in SECRETS_CODE_EXCLUS for part in rel.parts) or not _lisible(f):
+            continue
+        try:
+            if f.stat().st_size > SECRETS_CODE_OCTETS:
+                continue
+            brut = f.read_bytes()
+        except OSError:
+            continue
+        if b"\0" in brut:
+            continue
+        sortie += [f"{rel.as_posix()}:{n} : {masque} ({nature})"
+                   for n, masque, nature in secrets_dans(brut.decode("utf-8", errors="replace"), generique=False)]
     return sortie
 
 
@@ -2025,7 +2049,7 @@ def main() -> int:
     ap.add_argument("--empreinte-candidat", metavar="BASE", default="",
                     help="empreinte SHA-256 du candidat depuis le commit BASE (git diff et fichiers non suivis, hors INBOX, revues, Log_Works.md)")
     ap.add_argument("--controle-secrets", action="store_true",
-                    help="chercher les secrets probables dans 100-equipe/ (sauf 100-Confidentiel/) et Log_Works.md, "
+                    help="chercher les secrets probables dans 100-equipe/ (sauf 100-Confidentiel/), Log_Works.md et Dev/, "
                          "valeurs masquées ; code 1 s'il y en a, à joindre à la demande de feu vert de commit")
     ap.add_argument("--marqueurs", action="store_true",
                     help="lister les marqueurs A-TRANCHER(n) laissés dans Dev/, les handoffs, chantiers, consignes et briefs, avec le statut de la question n "
@@ -2084,7 +2108,7 @@ def main() -> int:
     if args.controle_secrets:
         trouves = controle_secrets(ICI.parent.parent)
         if not trouves:
-            print("Contrôle des secrets : aucun secret probable dans 100-equipe/ (hors 100-Confidentiel/) ni Log_Works.md.")
+            print("Contrôle des secrets : aucun secret probable dans 100-equipe/ (hors 100-Confidentiel/), Log_Works.md ni Dev/.")
             return 0
         print(f"Contrôle des secrets : {len(trouves)} secret(s) probable(s). Ne pas commiter en l'état ; prévenir le chef "
               "de projet (AGENTS.md § 9). Valeurs masquées :\n")
