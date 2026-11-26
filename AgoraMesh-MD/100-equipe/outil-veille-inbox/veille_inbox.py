@@ -1346,7 +1346,7 @@ def marqueurs(racine: Path) -> tuple[list[str], bool]:
 # Repris de l'algorithme « secret_keys » d'openai-guardrails-python, en bibliothèque standard :
 # préfixes connus d'abord, puis, pour les autres mots longs, diversité de caractères et entropie.
 SECRETS_CONNUS = (
-    ("clé OpenAI ou Anthropic", r"sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}"),
+    ("clé OpenAI ou Anthropic", r"(?<![A-Za-z0-9_-])sk-(?:ant-|proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}"),
     ("jeton GitHub", r"(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{22,}"),
     ("jeton GitLab", r"glpat-[A-Za-z0-9_-]{20,}"),
     ("clé AWS", r"(?:AKIA|ASIA)[0-9A-Z]{16}"),

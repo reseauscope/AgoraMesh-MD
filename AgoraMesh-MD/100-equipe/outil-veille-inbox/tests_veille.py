@@ -1050,6 +1050,8 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     (dev_s / "node_modules" / "paquet" / "index.js").write_text(f"const k = '{CLE_FACTICE}';\n", encoding="utf-8")
     (dev_s / "src" / "empreintes.py").write_text("NOM = 'aB3dE5gH7jK9mN1pQ3sT5vX7zA9cD1fG'\n", encoding="utf-8")
     (dev_s / "src" / "image.bin").write_bytes(b"\0" + CLE_FACTICE.encode("ascii"))
+    # Un nom en kebab-case qui contient « sk- » (task-, risk-, mask-) n'est pas une clé
+    (dev_s / "src" / "style.css").write_text(".task-item-description-text {}\n/* --mask-sensitive-output-values */\n", encoding="utf-8")
 
     def secrets_cli():
         r = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
@@ -1057,11 +1059,11 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
         return r.returncode, r.stdout
     code, sortie = secrets_cli()
     note(code == 0 and "ni Dev/" in sortie,
-         "commande --controle-secrets : dans Dev/, paquets installés, fichier binaire et chaîne sans préfixe connu ignorés", sortie[:400])
+         "commande --controle-secrets : dans Dev/, paquets installés, fichier binaire, chaîne sans préfixe connu et nom contenant « sk- » ignorés", sortie[:400])
     (dev_s / "src" / "config.py").write_text(f"# réglages\nCLE = '{CLE_FACTICE}'\n", encoding="utf-8")
     code, sortie = secrets_cli()
     note(code == 1 and "Dev/src/config.py:2 :" in sortie and "node_modules" not in sortie and "image.bin" not in sortie
-         and "empreintes.py" not in sortie and CLE_FACTICE not in sortie,
+         and "empreintes.py" not in sortie and "style.css" not in sortie and CLE_FACTICE not in sortie,
          "commande --controle-secrets : clé dans le code de Dev/ signalée, valeur masquée, code 1", sortie[:400])
     shutil.rmtree(dev_s / "src")
     shutil.rmtree(dev_s / "node_modules")
