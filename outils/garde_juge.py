@@ -83,14 +83,21 @@ def examiner(base: str, tete: str) -> tuple[list[str], list[str], list[str], boo
     fusion : la commande locale ne voit pas en baisse un fichier que main a enrichi depuis."""
     depart = git("merge-base", base, tete).strip()
     avant, apres = comptes(depart), comptes(tete)
+    renommes_hors: dict[str, str] = {}
     for ligne in git("diff", "--name-status", "-M", depart, tete).splitlines():
         champs = ligne.split("\t")
         if champs[0].startswith("R") and len(champs) == 3 and champs[1] in avant:
-            avant[champs[2]] = avant.pop(champs[1])  # renommé : comparé sous son nouveau nom
+            if est_fichier_de_tests(champs[2]):
+                avant[champs[2]] = avant.pop(champs[1])  # renommé : comparé sous son nouveau nom
+            else:
+                renommes_hors[champs[1]] = champs[2]
     baisses, hausses = [], []
     for f in sorted(set(avant) | set(apres)):
         a, b = avant.get(f, 0), apres.get(f)
-        if b is None:
+        if b is None and f in renommes_hors:
+            baisses.append(f"{f} : renommé en {renommes_hors[f]}, hors du motif tests_*.py ou test_*.py : "
+                           f"plus compté comme fichier de tests ({a} assertions)")
+        elif b is None:
             baisses.append(f"{f} : supprimé ({a} assertions)")
         elif b < a:
             baisses.append(f"{f} : {a} -> {b} assertions")
@@ -124,7 +131,7 @@ def main(argv: list[str]) -> int:
               "message de commit : « Tests retirés : <quels tests, pourquoi> ».")
         return 1
     print(f"\nGarde du juge : {'aucun test retiré' if not baisses else 'retrait motivé, à relire'} "
-          f"({a.base}..{a.tete}).")
+          f"(depuis le départ de la branche, base de fusion de {a.base} et {a.tete}).")
     return 0
 
 

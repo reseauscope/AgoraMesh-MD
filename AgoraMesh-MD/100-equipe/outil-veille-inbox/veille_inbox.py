@@ -1268,6 +1268,58 @@ def points_en_attente() -> list[str]:
     return points
 
 
+# « Inconnu est une réponse » (REVIEW.md § 3) : ce qu'un agent ne peut pas trancher, il le pose en question
+# numérotée dans 005-A-TRANCHER et laisse à l'endroit concerné un marqueur A-TRANCHER(n), cherchable.
+MARQUEUR = re.compile(r"A-TRANCHER\((\d+)\)")
+MARQUEURS_DOSSIERS_EXCLUS = ("099-INBOX-snapshots", "009-Archives-AGENTS", "100-Confidentiel", "outil-veille-inbox")
+# Fichiers en ajout seul : un marqueur cité n'y est pas un marqueur à retirer.
+MARQUEURS_FICHIERS_EXCLUS = ("Log_Works.md", "010-INBOX.md")
+MARQUEURS_SUFFIXES = (".md", ".txt", ".json", ".csv", ".yml", ".yaml", ".toml", ".ini",
+                      ".py", ".js", ".ts", ".html", ".css", ".sh", ".ps1", ".sql")
+
+
+def statuts_a_trancher() -> dict[int, str]:
+    """Statut de chaque question numérotée de 005-A-TRANCHER : « EN ATTENTE », « RÉSOLU »… (dernier statut écrit)."""
+    if not _lisible(A_TRANCHER):
+        return {}
+    texte = re.sub(r"```.*?```", "", A_TRANCHER.read_text(encoding="utf-8", errors="replace"), flags=re.S)
+    statuts: dict[int, str] = {}
+    for bloc in re.split(r"^### ", texte, flags=re.M)[1:]:
+        numero = re.match(r"(\d+)\.", bloc)
+        valeurs = re.findall(r"\*\*Statut :\*\*\s*([^\n]*)", bloc)
+        if numero:
+            statuts[int(numero.group(1))] = valeurs[-1].strip() if valeurs else "sans statut"
+    return statuts
+
+
+def marqueurs(racine: Path) -> tuple[list[str], bool]:
+    """Marqueurs A-TRANCHER(n) de Dev/, 100-equipe/ et des fichiers de la racine, avec le statut de la question n.
+    (lignes, propre) : propre si chaque marqueur renvoie à une question encore en attente."""
+    fichiers = sorted(racine.glob("*")) + sorted((racine / "Dev").rglob("*")) + sorted((racine / "100-equipe").rglob("*"))
+    statuts = statuts_a_trancher()
+    lignes, propre = [], True
+    for f in fichiers:
+        rel = f.relative_to(racine)
+        if (f == A_TRANCHER or f.name in MARQUEURS_FICHIERS_EXCLUS or f.name.startswith("_GABARIT") or f.suffix.lower() not in MARQUEURS_SUFFIXES
+                or any(part in MARQUEURS_DOSSIERS_EXCLUS for part in rel.parts) or not _lisible(f)):
+            continue
+        try:
+            texte = f.read_bytes().decode("utf-8", errors="replace")
+        except OSError:
+            continue
+        for n, ligne in enumerate(texte.split("\n"), 1):
+            for m in MARQUEUR.finditer(ligne):
+                statut = statuts.get(int(m.group(1)))
+                if statut is None:
+                    etat, propre = "question introuvable dans 005-A-TRANCHER", False
+                elif statut.upper().startswith("EN ATTENTE"):
+                    etat = "EN ATTENTE"
+                else:
+                    etat, propre = f"{statut.split(':')[0].strip()} : tranchée, appliquer la réponse et retirer le marqueur", False
+                lignes.append(f"{rel.as_posix()}:{n} : {m.group(0)} -> {etat}")
+    return lignes, propre
+
+
 # ---------------------------------------------------------------- Garde-fous sans modèle (AGENTS.md § 9 et § 12)
 # Repris de l'algorithme « secret_keys » d'openai-guardrails-python, en bibliothèque standard :
 # préfixes connus d'abord, puis, pour les autres mots longs, diversité de caractères et entropie.
@@ -1953,6 +2005,9 @@ def main() -> int:
     ap.add_argument("--controle-secrets", action="store_true",
                     help="chercher les secrets probables dans 100-equipe/ (sauf 100-Confidentiel/) et Log_Works.md, "
                          "valeurs masquées ; code 1 s'il y en a, à joindre à la demande de feu vert de commit")
+    ap.add_argument("--marqueurs", action="store_true",
+                    help="lister les marqueurs A-TRANCHER(n) laissés dans le projet, avec le statut de la question n "
+                         "de 005-A-TRANCHER ; code 1 si l'une est tranchée ou introuvable (marqueur à retirer ou à corriger)")
     ap.add_argument("--relance", action="store_true",
                     help="liste de relance du chef de projet : tâches non closes de chaque membre, bloquées puis "
                          "les plus anciennes, avec leur ancienneté ; lecture seule, pointeur inchangé")
@@ -1994,6 +2049,15 @@ def main() -> int:
         lignes, tout = controle_commit(revue, args.feu_vert, ICI.parent.parent)
         print("\n".join(lignes))
         return 0 if tout else 1
+    if args.marqueurs:
+        lignes, propre = marqueurs(ICI.parent.parent)
+        if not lignes:
+            print("Marqueurs : aucun A-TRANCHER(n) dans le projet.")
+            return 0
+        print(f"Marqueurs : {len(lignes)} A-TRANCHER(n)" + ("" if propre else " ; à reprendre : ceux qui ne sont pas EN ATTENTE")
+              + "\n")
+        print("\n".join(f"- {l}" for l in lignes))
+        return 0 if propre else 1
     if args.controle_secrets:
         trouves = controle_secrets(ICI.parent.parent)
         if not trouves:
