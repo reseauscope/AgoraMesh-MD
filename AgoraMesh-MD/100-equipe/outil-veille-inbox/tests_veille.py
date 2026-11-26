@@ -983,12 +983,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
                 f"rm {cible}", f"Remove-Item {cible}", f"Set-Content -Path {cible} -Value x", f"'x' | Out-File {cible}",
                 f"echo x | tee {cible}", f"truncate -s 0 {cible}", f"python x.py>{cible}",
                 # Un numéro de descripteur, « &> » ou « >| » devant la cible vident le fichier comme « > ».
-                f"echo x 1> {cible}", f"echo x >| {cible}", f"echo x &> {cible}", f"python x.py 2> {cible}"):
+                f"echo x 1> {cible}", f"echo x >| {cible}", f"echo x &> {cible}", f"python x.py 2> {cible}",
+                f"echo x >& {cible}"):
         note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » refusé")
     for cmd in (f"echo x >> {cible}", f"cat {cible}", f"grep -n Opus {cible} 2>&1", f"Add-Content {cible} 'x'",
                 f"'x' | Out-File {cible} -Append", f"echo x | tee -a {cible}", f"cp actif-prevu.md {cible}",
                 f"Move-Item actif.md {cible}", f"sed -n 1,5p {cible}", f"cat {cible} > copie.md", "echo x > autre.md",
-                f"echo x 1>> {cible}", f"echo x &>> {cible}", f"cat {cible} 2> erreurs.txt", f"cat {cible} >| copie.md"):
+                f"echo x 1>> {cible}", f"echo x &>> {cible}", f"cat {cible} 2> erreurs.txt", f"cat {cible} >| copie.md",
+                f"cat {cible} >&2", f"cat {cible} 2>&1"):
         note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
     note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
 
@@ -1446,8 +1448,19 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(refus2(patch_dev, "Sol", "auditeur"), "auditeur : correctif apply_patch sur Dev/ refusé")
     note(passe2(ecrit_revue, "Sol"), "auditeur : écriture de sa revue dans 040-Revues/ permise")
     note(passe2(ecrit_hors, "Sol"), "auditeur : copie jetable hors du projet permise (sonde de régression)")
-    note(passe2({"tool_name": "Bash", "tool_input": {"command": "echo x > Dev/a.py"}, "cwd": tmp}, "Sol"),
-         "auditeur : commande shell non analysée (garde-fou de bonne foi, dit dans AGENTS.md)")
+    def shell2(cmd: str) -> dict:
+        return {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}
+    note(refus2(shell2("echo x > Dev/a.py"), "Sol", "Fichier visé par la commande : Dev/a.py"),
+         "auditeur : redirection shell vers Dev/ refusée, refus qui nomme le fichier")
+    for cmd in ("echo x >> ./Dev/a.py", "ls 2> 'Dev/erreurs.txt'", "rm -rf Dev/src", "touch Dev/a.py", "mv Dev/a.py /tmp/a.py",
+                "cp /tmp/a.py Dev/a.py", "sed -i s/a/b/ Dev/a.py", "ls && tee Dev/a.py", "dd if=/dev/zero of=Dev/a.bin",
+                "Set-Content Dev\\a.py x", "Remove-Item -Recurse Dev\\src", "FOO=1 rm 100-equipe/outil-veille-inbox/veille_inbox.py",
+                f"echo x > {racine / 'Dev' / 'a.py'}"):
+        note(refus2(shell2(cmd), "Sol", "auditeur"), f"auditeur : commande qui écrit dans une zone réservée refusée ({cmd.replace(tmp, '<projet>')})")
+    for cmd in ("cat Dev/a.py", "cp -r Dev /tmp/copie-jetable", "grep -rn x Dev > /tmp/resultat.txt", "python3 -B Dev/tests.py 2>&1",
+                "sed -n 1,5p Dev/a.py", "echo x > 100-equipe/040-Revues/notes.md", "diff Dev/a.py /tmp/a.py", "ls Dev | head"):
+        note(passe2(shell2(cmd), "Sol"), f"auditeur : lecture, copie sortante et écriture hors zone permises ({cmd})")
+    note(passe2(shell2("echo x > Dev/a.py"), "Fable"), "garde de rôle : la redirection du développeur vers Dev/ passe")
     note(passe2(ecrit_dev, "Fable"), "garde de rôle : le développeur écrit dans Dev/")
     sans_cle = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
     sans_cle["auditeur"] = "{{AUDITEUR}}"
@@ -1480,6 +1493,15 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(code == 0 and sortie.startswith("ARRÊT D'URGENCE"), "arrêt : rappelé à chaque message, même sans nouveauté", sortie[:200])
     (racine / "STOP.md").unlink()
     note(passe2(ecrit_dev, "Fable"), "arrêt : STOP.md retiré, l'écriture repasse")
+    # L'arrêt d'urgence ne dépend pas de veille_inbox.py : outil cassé, STOP.md reste tenu.
+    sain = (outil / "veille_inbox.py").read_text(encoding="utf-8")
+    (outil / "veille_inbox.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
+    note(passe2(ecrit_dev, "Fable"), "arrêt : veille cassée sans STOP.md, une écriture hors INBOX passe (garde-fou)")
+    (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+    for nom, entree in (("Write", ecrit_dev), ("Bash", {"tool_name": "Bash", "tool_input": {"command": "ls"}})):
+        note(refus2(entree, "Fable", "arrêt d'urgence"), f"arrêt : veille cassée, STOP.md présent, {nom} refusé quand même")
+    (racine / "STOP.md").unlink()
+    (outil / "veille_inbox.py").write_text(sain, encoding="utf-8")
 
     # Rappel de fin de tour : une fois par session, jamais de commit, jamais quand stop_hook_active.
     code, _ = crochet2("demarrage", {"session_id": "s1"}, "Fable")

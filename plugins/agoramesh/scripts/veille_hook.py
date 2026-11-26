@@ -38,6 +38,7 @@ Agent : --agent, sinon variable AGENT_NOM, sinon agents-ide.json (clé = --ide).
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -48,12 +49,13 @@ sys.dont_write_bytecode = True  # pas de __pycache__ dans outil-veille-inbox/ à
 CIBLES = re.compile(r"010-INBOX\.md|(?<![\w-])AGENTS\.md", re.I)
 ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|sed\s+-i)[^|;&]*?(010-INBOX|AGENTS)\.md", re.I)
 # Réécritures de l'INBOX par une commande shell : redirection simple (précédée ou non d'un numéro de
-# descripteur : « 1> », « 2> » et « &> » vident le fichier comme « > », « >| » aussi), édition sur place,
+# descripteur : « 1> », « 2> », « &> » et « >& fichier » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
 _CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
 REECRITURE_SHELL = re.compile(
     r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
+    r"|>&(?!\s*(?:\d+|-)(?:[\s;|&]|$))\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
     r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
     + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
     + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
@@ -87,6 +89,18 @@ ROLE = ("Refusé par la veille AgoraMesh : {agent} est l'auditeur (clé « audit
         "100-equipe/040-Revues/ et vos constats dans l'INBOX ; la sonde de régression se fait sur une copie "
         "jetable hors du dépôt (REVIEW.md § 3).")
 ZONES_AUDITEUR = ("Dev", "100-equipe/outil-veille-inbox")  # chemins relatifs à la racine du projet
+ARRET_INCERTAIN = ("Refusé par la veille AgoraMesh : le contrôle de l'arrêt d'urgence (STOP.md, AGENTS.md § 7) n'a pas "
+                   "pu se faire ({motif}). Dans le doute, c'est non : aucune écriture ni commande tant que le "
+                   "chef de projet n'a pas confirmé qu'aucun arrêt n'est demandé.")
+# Garde de l'auditeur dans une commande shell (contrôle de bonne foi, pas une barrière) : redirection vers
+# une zone protégée, ou commande d'écriture qui y nomme un fichier. Une copie qui SORT de la zone passe
+# (cp -r Dev /tmp/copie : c'est la sonde de régression) ; un script qui écrit lui-même n'est pas vu.
+_SEGMENTS = re.compile(r"\|\||&&|[;|\n]")
+_REDIRECTION = re.compile(r"(?:\d|&)?>>?\|?\s*(\"[^\"\n]+\"|'[^'\n]+'|[^\s|;&<>\"']+)")
+_ECRIT_TOUT_ARG = {"rm", "rmdir", "del", "erase", "unlink", "touch", "mkdir", "truncate", "tee", "chmod", "chown",
+                   "mv", "move", "ren", "rename", "set-content", "add-content", "out-file", "clear-content",
+                   "remove-item", "new-item", "move-item", "rename-item"}
+_ECRIT_DERNIER_ARG = {"cp", "copy", "install", "ln", "copy-item"}
 FIN = ("Rappel de fin de tour, une seule fois dans cette session (veille AgoraMesh, consigne 002 § 1.6) : "
        "{n} tâche(s) ouverte(s) pour {agent} dans l'INBOX, et aucune entrée signée de vous depuis le début de la "
        "session. Si vous arrêtez de travailler sur ces tâches, ajoutez maintenant une entrée FAIT, EN COURS ou "
@@ -267,6 +281,83 @@ def _commande(donnees: dict) -> str:
     return commande if isinstance(commande, str) else ""
 
 
+def _dans_zone(mot: str, donnees: dict, racine) -> str:
+    """Chemin relatif si « mot » désigne un fichier d'une zone réservée (lecture seule pour l'auditeur), sinon ''."""
+    mot = mot.strip("\"'")
+    if not mot or mot.startswith("-"):
+        return ""
+    try:
+        r = _relatif(mot, donnees, racine)
+    except (OSError, RuntimeError):
+        return ""
+    if r is not None and any(r.lower() == z.lower() or r.lower().startswith(z.lower() + "/") for z in ZONES_AUDITEUR):
+        return r
+    return ""
+
+
+def ecriture_shell_en_zone(commande: str, donnees: dict, racine) -> str:
+    """Premier fichier d'une zone réservée que la commande shell va écrire, ou ''."""
+    import shlex
+    for segment in _SEGMENTS.split(commande.replace(">|", ">")):
+        for cible in _REDIRECTION.findall(segment):
+            r = _dans_zone(cible, donnees, racine)
+            if r:
+                return r
+        try:
+            mots = shlex.split(_REDIRECTION.sub(" ", segment).replace("\\", "/"))
+        except ValueError:
+            mots = _REDIRECTION.sub(" ", segment).replace("\\", "/").split()
+        while mots and (mots[0] in ("sudo", "command", "env") or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", mots[0])):
+            mots = mots[1:]
+        if not mots:
+            continue
+        nom = mots[0].rsplit("/", 1)[-1].lower()
+        args = [m for m in mots[1:] if not m.startswith("-")]
+        vises = []
+        if nom in _ECRIT_TOUT_ARG:
+            vises = args
+        elif nom in _ECRIT_DERNIER_ARG:
+            vises = args[-1:]
+        elif nom in ("sed", "perl") and any(re.fullmatch(r"-[A-Za-z]*i.*|--in-place.*", m) for m in mots[1:]):
+            vises = args
+        elif nom == "dd":
+            vises = [m[3:] for m in mots[1:] if m.startswith("of=")]
+        for m in vises:
+            r = _dans_zone(m, donnees, racine)
+            if r:
+                return r
+    return ""
+
+
+def _racine_de_secours(donnees: dict):
+    """Racine du projet sans veille_inbox.py : le dossier de ce script s'il est dans le projet, sinon le
+    premier parent du dossier de la session qui contient 100-equipe/. None hors d'un projet."""
+    if (ICI.parent / "010-INBOX.md").exists():
+        return ICI.parent.parent
+    base = donnees.get("cwd") if isinstance(donnees, dict) else None
+    depart = Path(base) if isinstance(base, str) and base else Path.cwd()
+    for d in (depart, *depart.parents):
+        if (d / "100-equipe" / "010-INBOX.md").exists():
+            return d
+    return None
+
+
+def arret_de_secours(brut: str, exc: Exception) -> str:
+    """L'arrêt d'urgence ne dépend pas de veille_inbox.py : quand le contrôle complet a planté, STOP.md est
+    cherché avec la seule bibliothèque standard. Si même cela échoue, dans le doute, c'est non."""
+    try:
+        try:
+            donnees = json.loads(brut) if brut.strip() else {}
+        except ValueError:
+            donnees = {}
+        racine = _racine_de_secours(donnees if isinstance(donnees, dict) else {})
+        if racine is not None and os.path.lexists(str(racine / STOP_NOM)):
+            return refus_brut(ARRET)
+    except Exception as exc2:
+        return refus_brut(ARRET_INCERTAIN.format(motif=_motif_court(exc2)))
+    return ""
+
+
 def arret_ou_role(donnees: dict, agent: str) -> str:
     """Sortie JSON de refus pour l'arrêt d'urgence ou la garde de rôle, chaîne vide sinon."""
     import veille_inbox as v
@@ -284,6 +375,9 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
                 continue  # hors du projet : copie jetable de la sonde de régression
             if any(r.lower() == z.lower() or r.lower().startswith(z.lower() + "/") for z in ZONES_AUDITEUR):
                 return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé : {r}."))
+        r = ecriture_shell_en_zone(_commande(donnees), donnees, racine) if not fichiers else ""
+        if r:
+            return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé par la commande : {r}."))
     return ""
 
 
@@ -295,7 +389,8 @@ def refus_brut(texte: str) -> str:
 def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
     """PreToolUse : sortie JSON de refus, ou chaîne vide pour laisser passer. Dans le doute, c'est non :
     une panne du contrôle sur un outil qui nomme 010-INBOX.md donne un refus motivé. L'arrêt d'urgence
-    et la garde de rôle passent d'abord ; leur panne laisse passer (garde-fou, pas barrière)."""
+    et la garde de rôle passent d'abord. Si ce contrôle plante, l'arrêt d'urgence est tenu quand même
+    (arret_de_secours, sans veille_inbox.py) ; seule la garde de rôle est alors perdue."""
     try:
         donnees = json.loads(brut) if brut.strip() else {}
         if isinstance(donnees, dict):
@@ -303,8 +398,10 @@ def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
             sortie = arret_ou_role(donnees, agent or v.agent_de_l_ide(ide))
             if sortie:
                 return sortie
-    except Exception:
-        pass
+    except Exception as exc:
+        sortie = arret_de_secours(brut, exc)
+        if sortie:
+            return sortie
     try:
         donnees = json.loads(brut) if brut.strip() else {}
         motif = reecriture_inbox(donnees) if isinstance(donnees, dict) else ""

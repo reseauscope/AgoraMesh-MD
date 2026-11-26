@@ -214,7 +214,12 @@ class ChargementParClaudeCode(unittest.TestCase):
         for joker in ("git push -f*", "git push * +*", "git -C * reset --hard*"):
             with self.subTest(joker=joker):
                 self.assertIn(f"Bash({joker})", regles)
-        self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
+        # Même filet pour l'outil PowerShell (Windows) : suppression récursive ou forcée, disque, git destructeur.
+        for joker in ("Remove-Item -Recurse*", "Remove-Item * -Recurse*", "Remove-Item -Force*", "rm -r*", "rmdir /s*",
+                      "Format-Volume*", "Clear-Disk*", "git reset --hard*", "git clean*", "git push --force*", "git push -f*"):
+            with self.subTest(powershell=joker):
+                self.assertIn(f"PowerShell({joker})", regles)
+        self.assertTrue(all(isinstance(r, str) and r.startswith(("Bash(", "PowerShell(")) and r.endswith(")") for r in regles))
 
 
 class LexiqueDuProjet(unittest.TestCase):
