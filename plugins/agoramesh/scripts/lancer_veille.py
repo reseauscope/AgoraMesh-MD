@@ -104,6 +104,20 @@ def main(argv) -> int:
     return h.main()
 
 
+def arret_demande(brut: str) -> bool:
+    """STOP.md existe-t-il à la racine du projet ? Cherché sans la veille ; dans le doute, oui."""
+    try:
+        try:
+            donnees = json.loads(brut) if brut.strip() else {}
+        except ValueError:
+            donnees = {}
+        cwd = donnees.get("cwd") if isinstance(donnees, dict) else None
+        projet = trouver_projet((Path(cwd) if isinstance(cwd, str) and cwd else Path(os.getcwd())).resolve())
+        return projet is not None and os.path.lexists(str(projet / "STOP.md"))
+    except Exception:
+        return True
+
+
 def avis_panne(argv, motif: str) -> None:
     """Rend la panne visible, avec les mêmes textes que veille_hook.py (copie du modèle)."""
     try:
@@ -118,6 +132,12 @@ def avis_panne(argv, motif: str) -> None:
     elif evenement == "lecture" and ("010-inbox.md" in brut.lower() or "agents.md" in brut.lower()):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
                                                  "additionalContext": PANNE.format(motif=motif)}}, ensure_ascii=False))
+    elif evenement == "ecriture" and arret_demande(brut):
+        raison = ("Refusé par la veille AgoraMesh : arrêt d'urgence demandé par le chef de projet (STOP.md à la racine "
+                  "du projet, AGENTS.md § 7). Aucune écriture ni commande tant que ce fichier existe ; la lecture reste "
+                  f"permise. La veille est par ailleurs en panne ({motif}) : signalez-le au chef de projet.")
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
+                                                 "permissionDecisionReason": raison}}, ensure_ascii=False))
     elif evenement == "ecriture" and "010-inbox.md" in brut.lower():
         raison = (f"Refusé par la veille AgoraMesh : le contrôle de 010-INBOX.md (ajout seul, AGENTS.md § 5 et § 7) "
                   f"est en panne ({motif}) ; par prudence, l'écriture est refusée.")

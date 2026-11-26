@@ -26,7 +26,8 @@ son contexte (« VEILLE INBOX EN PANNE ») au lieu d'un silence (AGENTS.md § 6)
                 modifie ni ne retire STOP.md, c'est le chef de projet qui le pose et l'enlève ;
               · garde de rôle : l'agent nommé par la clé « auditeur » d'agents-ide.json ne peut pas
                 écrire dans Dev/ ni dans outil-veille-inbox/ (lecture seule sur le code).
-              Les commandes shell ne sont pas analysées pour la garde de rôle : garde-fou de bonne foi.
+              Les commandes shell usuelles qui y écrivent sont refusées aussi ; un script qui écrit
+              lui-même n'est pas vu : garde-fou de bonne foi, pas une barrière.
 - fin       : quand l'agent termine son tour (Stop). Rappel unique par session, jamais de commit :
               si l'agent a des tâches ouvertes et n'a signé aucune entrée depuis le début de la session,
               demande un dernier tour pour l'entrée FAIT / EN COURS / BLOQUÉ et le Point de reprise
@@ -38,6 +39,7 @@ Agent : --agent, sinon variable AGENT_NOM, sinon agents-ide.json (clé = --ide).
 import argparse
 import hashlib
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -48,12 +50,13 @@ sys.dont_write_bytecode = True  # pas de __pycache__ dans outil-veille-inbox/ à
 CIBLES = re.compile(r"010-INBOX\.md|(?<![\w-])AGENTS\.md", re.I)
 ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|sed\s+-i)[^|;&]*?(010-INBOX|AGENTS)\.md", re.I)
 # Réécritures de l'INBOX par une commande shell : redirection simple (précédée ou non d'un numéro de
-# descripteur : « 1> », « 2> » et « &> » vident le fichier comme « > », « >| » aussi), édition sur place,
+# descripteur : « 1> », « 2> », « &> » et « >& fichier » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
 _CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
 REECRITURE_SHELL = re.compile(
     r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
+    r"|>&(?!\s*(?:\d+|-)(?:[\s;|&]|$))\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
     r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
     + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
     + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
@@ -87,6 +90,21 @@ ROLE = ("Refusé par la veille AgoraMesh : {agent} est l'auditeur (clé « audit
         "100-equipe/040-Revues/ et vos constats dans l'INBOX ; la sonde de régression se fait sur une copie "
         "jetable hors du dépôt (REVIEW.md § 3).")
 ZONES_AUDITEUR = ("Dev", "100-equipe/outil-veille-inbox")  # chemins relatifs à la racine du projet
+ARRET_INCERTAIN = ("Refusé par la veille AgoraMesh : le contrôle de l'arrêt d'urgence (STOP.md, AGENTS.md § 7) n'a pas "
+                   "pu se faire ({motif}). Dans le doute, c'est non : aucune écriture ni commande tant que le "
+                   "chef de projet n'a pas confirmé qu'aucun arrêt n'est demandé.")
+# Garde de l'auditeur dans une commande shell (contrôle de bonne foi, pas une barrière) : redirection vers
+# une zone protégée, ou commande d'écriture qui y nomme un fichier. Une copie qui SORT de la zone passe
+# (cp -r Dev /tmp/copie : c'est la sonde de régression) ; un script qui écrit lui-même n'est pas vu.
+_HEREDOC = re.compile(r"<<-?[ \t]*(?:\"([^\"\n]+)\"|'([^'\n]+)'|\\?([A-Za-z_][A-Za-z0-9_]*))")
+_PREFIXES = {"sudo", "command", "env", "time", "nohup", "exec", "xargs", "then", "do", "else", "elif", "if", "while",
+             "{", "}", "!", "fi", "done"}
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "cmd", "cmd.exe", "powershell", "powershell.exe", "pwsh", "pwsh.exe"}
+_CHANGE_DOSSIER = {"cd", "chdir", "pushd", "set-location", "sl"}
+_ECRIT_TOUT_ARG = {"rm", "rmdir", "del", "erase", "unlink", "touch", "mkdir", "truncate", "tee", "chmod", "chown",
+                   "mv", "move", "ren", "rename", "set-content", "add-content", "out-file", "clear-content",
+                   "remove-item", "new-item", "move-item", "rename-item"}
+_ECRIT_DERNIER_ARG = {"cp", "copy", "install", "ln", "copy-item"}
 FIN = ("Rappel de fin de tour, une seule fois dans cette session (veille AgoraMesh, consigne 002 § 1.6) : "
        "{n} tâche(s) ouverte(s) pour {agent} dans l'INBOX, et aucune entrée signée de vous depuis le début de la "
        "session. Si vous arrêtez de travailler sur ces tâches, ajoutez maintenant une entrée FAIT, EN COURS ou "
@@ -267,6 +285,221 @@ def _commande(donnees: dict) -> str:
     return commande if isinstance(commande, str) else ""
 
 
+def _dans_zone(mot: str, donnees: dict, racine) -> str:
+    """Chemin relatif si « mot » désigne un fichier d'une zone réservée (lecture seule pour l'auditeur), sinon ''."""
+    mot = mot.strip("\"'")
+    if not mot or mot.startswith("-"):
+        return ""
+    try:
+        r = _relatif(mot, donnees, racine)
+    except (OSError, RuntimeError):
+        return ""
+    if r is not None and any(r.lower() == z.lower() or r.lower().startswith(z.lower() + "/") for z in ZONES_AUDITEUR):
+        return r
+    return ""
+
+
+def _sans_heredocs(commande: str) -> str:
+    """La commande sans le corps de ses « here-documents » : ce texte est une donnée, pas des commandes."""
+    lignes, sortie, fin = commande.split("\n"), [], []
+    for ligne in lignes:
+        if fin:
+            if ligne.strip() == fin[0]:
+                fin.pop(0)
+            continue
+        sortie.append(ligne)
+        fin = [m.group(1) or m.group(2) or m.group(3) for m in _HEREDOC.finditer(ligne)]
+    return "\n".join(sortie)
+
+
+def _segments_shell(commande: str):
+    """Découpe une commande shell en segments (mots, cibles de redirection), en respectant les guillemets :
+    un séparateur ou un « > » entre guillemets est du texte. Une seule passe, sans expression régulière."""
+    segments, mots, cibles = [], [], []
+    mot, a_mot, attente, i, n = [], False, "", 0, len(commande)
+
+    def clore_mot():
+        nonlocal mot, a_mot, attente
+        if a_mot:
+            valeur = "".join(mot)
+            if attente == ">":
+                cibles.append(valeur)
+            elif attente != "<":
+                mots.append(valeur)
+            attente = ""
+        mot, a_mot = [], False
+
+    def clore_segment():
+        nonlocal mots, cibles, attente
+        clore_mot()
+        if mots or cibles:
+            segments.append((mots, cibles))
+        mots, cibles, attente = [], [], ""
+
+    while i < n:
+        c = commande[i]
+        if c in "\"'":
+            j = commande.find(c, i + 1)
+            j = n if j < 0 else j
+            mot.append(commande[i + 1:j])
+            a_mot, i = True, j + 1
+        elif c == "\\" and i + 1 < n and commande[i + 1] == "\n":
+            i += 2
+        elif c == "\\" and i + 1 < n and commande[i + 1] in "\"' ;&|<>()":
+            mot.append(commande[i + 1])
+            a_mot, i = True, i + 2
+        elif c in " \t\r":
+            clore_mot()
+            i += 1
+        elif c in ";\n|()":
+            clore_segment()
+            i += 1
+        elif c == "&":
+            if commande[i + 1:i + 2] == ">":  # &> fichier, &>> fichier
+                clore_mot()
+                i += 2 + (commande[i + 2:i + 3] == ">")
+                attente = ">"
+            else:
+                clore_segment()
+                i += 1
+        elif c == ">":
+            if a_mot and not "".join(mot).isdigit():
+                clore_mot()
+            mot, a_mot = [], False  # un chiffre collé devant est un descripteur (2>)
+            i += 1
+            if commande[i:i + 1] in (">", "|"):
+                i += 1
+            if commande[i:i + 1] == "&":  # >&2 et >&- copient un descripteur ; >& fichier écrit le fichier
+                j = i + 1
+                while j < n and commande[j] in " \t":
+                    j += 1
+                k = j
+                while k < n and commande[k] not in " \t\r\n;&|<>()":
+                    k += 1
+                if commande[j:k].isdigit() or commande[j:k] == "-":
+                    i = k
+                    continue
+                i += 1
+            attente = ">"
+        elif c == "<":
+            if a_mot and not "".join(mot).isdigit():
+                clore_mot()
+            mot, a_mot = [], False
+            while i < n and commande[i] == "<":
+                i += 1
+            attente = "<"
+        else:
+            mot.append("/" if c == "\\" else c)
+            a_mot, i = True, i + 1
+    clore_segment()
+    return segments
+
+
+def ecriture_shell_en_zone(commande: str, donnees: dict, racine, _profondeur: int = 0) -> str:
+    """Premier fichier d'une zone réservée que la commande shell va écrire, ou ''. Le corps des here-documents
+    et le texte entre guillemets ne sont pas des commandes ; un « cd » déplace le dossier des chemins relatifs,
+    et après un « cd » illisible (variable, « - ») seuls les chemins absolus sont jugés."""
+    dossier = donnees.get("cwd") if isinstance(donnees.get("cwd"), str) else ""
+    connu = True
+
+    def zone(mot: str) -> str:
+        mot = mot.replace("\\", "/")
+        if not connu and not (mot.startswith("/") or re.match(r"[A-Za-z]:/", mot)):
+            return ""
+        return _dans_zone(mot, {**donnees, "cwd": dossier}, racine)
+
+    for mots, cibles in _segments_shell(_sans_heredocs(commande)):
+        for cible in cibles:
+            r = zone(cible)
+            if r:
+                return r
+        while mots:
+            tete = mots[0].rsplit("/", 1)[-1].lower()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", mots[0]):
+                mots = mots[1:]
+            elif tete in _PREFIXES:
+                mots = mots[1:]
+                while mots and mots[0].startswith("-"):  # options du préfixe ; -u et -g prennent une valeur
+                    mots = mots[2:] if mots[0] in ("-u", "-g") else mots[1:]
+            else:
+                break
+        if not mots:
+            continue
+        nom = mots[0].rsplit("/", 1)[-1].lower()
+        args = [m for m in mots[1:] if not m.startswith("-")]
+        if nom in _CHANGE_DOSSIER:
+            cible = next((m for m in args if m.lower() != "/d"), "")
+            if not cible or "$" in cible or "%" in cible or "`" in cible or cible.startswith("~"):
+                connu = False
+            else:
+                try:
+                    dossier = str(_chemin(cible, {"cwd": dossier}))
+                except (OSError, ValueError):
+                    connu = False
+            continue
+        if nom in _SHELLS and _profondeur < 2:
+            for k, m in enumerate(mots[1:-1], 1):
+                if m.lower() in ("/c", "/k", "-command") or re.fullmatch(r"-[a-z]*c", m):
+                    r = ecriture_shell_en_zone(" ".join(mots[k + 1:]) if nom.startswith("cmd") else mots[k + 1],
+                                               {**donnees, "cwd": dossier}, racine, _profondeur + 1) if connu else ""
+                    if r:
+                        return r
+                    break
+            continue
+        vises = []
+        if nom in _ECRIT_TOUT_ARG:
+            vises = args
+        elif nom in _ECRIT_DERNIER_ARG:
+            vises = args[-1:]
+            for k, m in enumerate(mots[1:-1], 1):
+                if m in ("-t", "--target-directory") or m.lower() == "-destination":
+                    vises = [mots[k + 1]]
+            vises += [m.split("=", 1)[1] for m in mots[1:] if m.startswith("--target-directory=")]
+        elif nom in ("sed", "perl") and any(re.fullmatch(r"-[A-Za-z]*i.*|--in-place.*", m) for m in mots[1:]):
+            vises = args
+        elif nom == "dd":
+            vises = [m[3:] for m in mots[1:] if m.startswith("of=")]
+        elif nom == "git" and args:
+            if args[0] in ("rm", "mv", "restore", "clean"):
+                vises = args[1:]
+            elif args[0] == "checkout" and "--" in mots:
+                vises = mots[mots.index("--") + 1:]
+        for m in vises:
+            r = zone(m)
+            if r:
+                return r
+    return ""
+
+
+def _racine_de_secours(donnees: dict):
+    """Racine du projet sans veille_inbox.py : le dossier de ce script s'il est dans le projet, sinon le
+    premier parent du dossier de la session qui contient 100-equipe/. None hors d'un projet."""
+    if (ICI.parent / "010-INBOX.md").exists():
+        return ICI.parent.parent
+    base = donnees.get("cwd") if isinstance(donnees, dict) else None
+    depart = Path(base) if isinstance(base, str) and base else Path.cwd()
+    for d in (depart, *depart.parents):
+        if (d / "100-equipe" / "010-INBOX.md").exists():
+            return d
+    return None
+
+
+def arret_de_secours(brut: str, exc: Exception) -> str:
+    """L'arrêt d'urgence ne dépend pas de veille_inbox.py : quand le contrôle complet a planté, STOP.md est
+    cherché avec la seule bibliothèque standard. Si même cela échoue, dans le doute, c'est non."""
+    try:
+        try:
+            donnees = json.loads(brut) if brut.strip() else {}
+        except ValueError:
+            donnees = {}
+        racine = _racine_de_secours(donnees if isinstance(donnees, dict) else {})
+        if racine is not None and os.path.lexists(str(racine / STOP_NOM)):
+            return refus_brut(ARRET)
+    except Exception as exc2:
+        return refus_brut(ARRET_INCERTAIN.format(motif=_motif_court(exc2)))
+    return ""
+
+
 def arret_ou_role(donnees: dict, agent: str) -> str:
     """Sortie JSON de refus pour l'arrêt d'urgence ou la garde de rôle, chaîne vide sinon."""
     import veille_inbox as v
@@ -275,7 +508,7 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
     relatifs = [_relatif(f, donnees, racine) for f in fichiers]
     if any(r is not None and r.lower() == STOP_NOM.lower() for r in relatifs) or ECRIT_STOP.search(_commande(donnees)):
         return refus_brut(ARRET_FICHIER)
-    if (racine / STOP_NOM).exists():
+    if os.path.lexists(str(racine / STOP_NOM)):  # un lien cassé nommé STOP.md arrête aussi
         return refus_brut(ARRET)
     auditeur = v.auditeur_declare()
     if auditeur and agent and v._norme(agent) == v._norme(auditeur):
@@ -284,6 +517,9 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
                 continue  # hors du projet : copie jetable de la sonde de régression
             if any(r.lower() == z.lower() or r.lower().startswith(z.lower() + "/") for z in ZONES_AUDITEUR):
                 return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé : {r}."))
+        r = ecriture_shell_en_zone(_commande(donnees), donnees, racine) if not fichiers else ""
+        if r:
+            return refus_brut(ROLE.format(agent=auditeur, motif=f"Fichier visé par la commande : {r}."))
     return ""
 
 
@@ -295,7 +531,8 @@ def refus_brut(texte: str) -> str:
 def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
     """PreToolUse : sortie JSON de refus, ou chaîne vide pour laisser passer. Dans le doute, c'est non :
     une panne du contrôle sur un outil qui nomme 010-INBOX.md donne un refus motivé. L'arrêt d'urgence
-    et la garde de rôle passent d'abord ; leur panne laisse passer (garde-fou, pas barrière)."""
+    et la garde de rôle passent d'abord. Si ce contrôle plante, l'arrêt d'urgence est tenu quand même
+    (arret_de_secours, sans veille_inbox.py) ; seule la garde de rôle est alors perdue."""
     try:
         donnees = json.loads(brut) if brut.strip() else {}
         if isinstance(donnees, dict):
@@ -303,8 +540,10 @@ def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
             sortie = arret_ou_role(donnees, agent or v.agent_de_l_ide(ide))
             if sortie:
                 return sortie
-    except Exception:
-        pass
+    except (Exception, SystemExit) as exc:  # SystemExit : un veille_inbox.py qui sort dès l'import
+        sortie = arret_de_secours(brut, exc)
+        if sortie:
+            return sortie
     try:
         donnees = json.loads(brut) if brut.strip() else {}
         motif = reecriture_inbox(donnees) if isinstance(donnees, dict) else ""

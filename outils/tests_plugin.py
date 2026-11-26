@@ -64,13 +64,11 @@ def bash() -> str:
 def commande(fichier: Path, evenement: str, hote: str = "codex"):
     """La commande du hook, prête pour subprocess.run, lancée comme l'hôte la lance :
     - Claude Code ignore « commandWindows » et passe « command » à bash (Git Bash sous Windows) ;
-    - Codex passe « commandWindows » à cmd sous Windows (« python » remplacé par l'interpréteur
-      des tests), et « command » au shell ailleurs."""
+    - Codex passe « commandWindows » à cmd sous Windows, et « command » au shell ailleurs. La commande
+      est lancée telle quelle : c'est elle qui cherche py, python puis python3."""
     handler = lire_json(fichier)["hooks"][evenement][0]["hooks"][0]
     if hote == "codex" and os.name == "nt":
-        texte = handler.get("commandWindows", handler["command"])
-        assert texte.startswith("python "), texte
-        return f'"{sys.executable}" ' + texte[len("python "):]
+        return handler.get("commandWindows", handler["command"])
     return [bash(), "-c", handler["command"]]
 
 
@@ -272,6 +270,57 @@ class Plugin(unittest.TestCase):
         lanceur = charger("_test_lancer_veille", PLUGIN / "scripts" / "lancer_veille.py")
         self.assertEqual(lanceur.PANNE, modele.PANNE)
 
+    def test_windows_cherche_py_python_python3(self):
+        """Les commandes Windows (plugin et .codex/hooks.json) essaient py, python puis python3, en mode isolé,
+        ne passent au suivant que si le précédent n'a pas pu se lancer (9009 : introuvable, faux python.exe du
+        Microsoft Store ; 101 à 107 : lanceur py sans Python), et finissent par un avis lisible, jamais par un silence."""
+        for fichier in (PLUGIN / "hooks" / "hooks.json", MODELE / ".codex" / "hooks.json"):
+            for evenement, handlers in lire_json(fichier)["hooks"].items():
+                texte = handlers[0]["hooks"][0]["commandWindows"]
+                with self.subTest(fichier=fichier.parent.name, evenement=evenement):
+                    morceaux = texte.split(" & if errorlevel 101 ")
+                    self.assertEqual([m.split(" -c ")[0] for m in morceaux[:3]], ["py -3 -I", "python -I", "python3 -I"])
+                    self.assertEqual(len({m.split(" -c ", 1)[1] for m in morceaux[:3]}), 1, "même programme pour les trois")
+                    self.assertEqual(len(morceaux), 4)
+                    self.assertTrue(morceaux[3].endswith("exit /b 0"), morceaux[3])
+                    self.assertTrue(texte.isascii(), "cmd : page de codes inconnue, texte ASCII seulement")
+                    if evenement in ("SessionStart", "UserPromptSubmit"):
+                        self.assertIn("echo VEILLE INBOX EN PANNE", morceaux[3])
+                    elif evenement == "PreToolUse":
+                        refus = json.loads(morceaux[3].split(" echo ", 1)[1].rsplit(") & exit", 1)[0])
+                        self.assertEqual(refus["hookSpecificOutput"]["permissionDecision"], "deny")
+                    self.assertNotIn(")", morceaux[3].split("(", 1)[-1].rsplit(") & exit", 1)[0] if "(" in morceaux[3] else "")
+
+    @unittest.skipUnless(os.name == "nt", "cmd : poste Windows")
+    def test_windows_sans_python_panne_visible(self):
+        """Aucun py, python ni python3 dans le PATH (ou le faux python.exe du Microsoft Store, même code 9009) :
+        l'avis de panne sort au démarrage et l'écriture est refusée avec un motif, au lieu d'un échec muet."""
+        q = self.projet("projet-windows")
+        vide = self.tmp / "path-vide"
+        vide.mkdir()
+        sortie, _ = self.lancer(self.plugin_cmd("SessionStart"), q, {"cwd": str(q)}, env_path=str(vide))
+        self.assertIn("VEILLE INBOX EN PANNE", sortie)
+        ecrit = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x"}}
+        sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, ecrit, env_path=str(vide))
+        d = json.loads(sortie)["hookSpecificOutput"]
+        self.assertEqual(d["permissionDecision"], "deny")
+        self.assertIn("Python introuvable", d["permissionDecisionReason"])
+        sortie, _ = self.lancer(self.plugin_cmd("Stop"), q, {"cwd": str(q)}, env_path=str(vide))
+        self.assertEqual(sortie.strip(), "")
+        sortie, _ = self.lancer(self.plugin_cmd("SessionStart"), self.tmp, {"cwd": str(self.tmp)}, env_path=str(vide))
+        self.assertEqual(sortie.strip(), "", "hors d'un projet : silence")
+
+    @unittest.skipUnless(os.name == "nt", "cmd : poste Windows")
+    def test_windows_python_seul_sans_py(self):
+        """Poste sans le lanceur py : la commande passe à python et la veille répond."""
+        import venv
+        env = self.tmp / "venv-sans-py"
+        venv.EnvBuilder(with_pip=False).create(env)
+        q = self.projet("projet-windows")
+        for cmd in (self.plugin_cmd("SessionStart"), self.manuel_cmd("SessionStart")):
+            sortie, _ = self.lancer(cmd, q, {"cwd": str(q)}, env_path=str(env / "Scripts"))
+            self.assertIn("# Veille INBOX", sortie)
+
     def test_memes_evenements_que_l_installation_manuelle(self):
         plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
         manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"],
@@ -369,6 +418,12 @@ class Plugin(unittest.TestCase):
         autre = {"cwd": str(q), "tool_name": "Bash", "tool_input": {"command": "echo x > notes.md"}}
         sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, autre)
         self.assertEqual(sortie, "")
+        # L'arrêt d'urgence reste tenu par le lanceur, même quand ni la veille ni le hook ne se chargent.
+        (q / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+        sortie, _ = self.lancer(self.plugin_cmd("PreToolUse"), q, autre)
+        refus = json.loads(sortie)["hookSpecificOutput"]
+        self.assertEqual(refus["permissionDecision"], "deny")
+        self.assertIn("STOP.md", refus["permissionDecisionReason"])
 
     def test_lecture_de_l_inbox(self):
         q = self.projet("q")
@@ -632,7 +687,7 @@ class Reglages(unittest.TestCase):
 
     def test_commande_par_le_lanceur(self):
         """« command » passe par veille.sh (Claude Code partout, Codex hors Windows) ;
-        « commandWindows » (Codex sous Windows) reste un appel direct à python."""
+        « commandWindows » (Codex sous Windows) reste un appel direct à python (py d'abord, pour le plugin)."""
         for reglage in REGLAGES:
             for evenement, groupes in lire_json(reglage)["hooks"].items():
                 handler = groupes[0]["hooks"][0]
@@ -640,7 +695,7 @@ class Reglages(unittest.TestCase):
                 self.assertIn("veille.sh", handler["command"])
                 self.assertNotIn("python", handler["command"])
                 if "commandWindows" in handler:
-                    self.assertTrue(handler["commandWindows"].startswith("python "), (reglage, evenement))
+                    self.assertTrue(handler["commandWindows"].startswith("py -3 -I -c "), (reglage, evenement))
 
     def test_version_minimale_de_claude_code(self):
         """onFailure des hooks de commande n'existe qu'à partir de Claude Code 2.1.295 : le plugin ne se charge pas avant."""

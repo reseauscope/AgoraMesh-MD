@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unicodedata
 from datetime import datetime
 from pathlib import Path
@@ -983,12 +984,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
                 f"rm {cible}", f"Remove-Item {cible}", f"Set-Content -Path {cible} -Value x", f"'x' | Out-File {cible}",
                 f"echo x | tee {cible}", f"truncate -s 0 {cible}", f"python x.py>{cible}",
                 # Un numéro de descripteur, « &> » ou « >| » devant la cible vident le fichier comme « > ».
-                f"echo x 1> {cible}", f"echo x >| {cible}", f"echo x &> {cible}", f"python x.py 2> {cible}"):
+                f"echo x 1> {cible}", f"echo x >| {cible}", f"echo x &> {cible}", f"python x.py 2> {cible}",
+                f"echo x >& {cible}"):
         note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » refusé")
     for cmd in (f"echo x >> {cible}", f"cat {cible}", f"grep -n Opus {cible} 2>&1", f"Add-Content {cible} 'x'",
                 f"'x' | Out-File {cible} -Append", f"echo x | tee -a {cible}", f"cp actif-prevu.md {cible}",
                 f"Move-Item actif.md {cible}", f"sed -n 1,5p {cible}", f"cat {cible} > copie.md", "echo x > autre.md",
-                f"echo x 1>> {cible}", f"echo x &>> {cible}", f"cat {cible} 2> erreurs.txt", f"cat {cible} >| copie.md"):
+                f"echo x 1>> {cible}", f"echo x &>> {cible}", f"cat {cible} 2> erreurs.txt", f"cat {cible} >| copie.md",
+                f"cat {cible} >&2", f"cat {cible} 2>&1"):
         note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
     note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
 
@@ -1446,8 +1449,43 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(refus2(patch_dev, "Sol", "auditeur"), "auditeur : correctif apply_patch sur Dev/ refusé")
     note(passe2(ecrit_revue, "Sol"), "auditeur : écriture de sa revue dans 040-Revues/ permise")
     note(passe2(ecrit_hors, "Sol"), "auditeur : copie jetable hors du projet permise (sonde de régression)")
-    note(passe2({"tool_name": "Bash", "tool_input": {"command": "echo x > Dev/a.py"}, "cwd": tmp}, "Sol"),
-         "auditeur : commande shell non analysée (garde-fou de bonne foi, dit dans AGENTS.md)")
+    def shell2(cmd: str) -> dict:
+        return {"tool_name": "Bash", "tool_input": {"command": cmd}, "cwd": tmp}
+    note(refus2(shell2("echo x > Dev/a.py"), "Sol", "Fichier visé par la commande : Dev/a.py"),
+         "auditeur : redirection shell vers Dev/ refusée, refus qui nomme le fichier")
+    for cmd in ("echo x >> ./Dev/a.py", "ls 2> 'Dev/erreurs.txt'", "rm -rf Dev/src", "touch Dev/a.py", "mv Dev/a.py /tmp/a.py",
+                "cp /tmp/a.py Dev/a.py", "sed -i s/a/b/ Dev/a.py", "ls && tee Dev/a.py", "dd if=/dev/zero of=Dev/a.bin",
+                "Set-Content Dev\\a.py x", "Remove-Item -Recurse Dev\\src", "FOO=1 rm 100-equipe/outil-veille-inbox/veille_inbox.py",
+                f"echo x > {racine / 'Dev' / 'a.py'}"):
+        note(refus2(shell2(cmd), "Sol", "auditeur"), f"auditeur : commande qui écrit dans une zone réservée refusée ({cmd.replace(tmp, '<projet>')})")
+    for cmd in ("cat Dev/a.py", "cp -r Dev /tmp/copie-jetable", "grep -rn x Dev > /tmp/resultat.txt", "python3 -B Dev/tests.py 2>&1",
+                "sed -n 1,5p Dev/a.py", "echo x > 100-equipe/040-Revues/notes.md", "diff Dev/a.py /tmp/a.py", "ls Dev | head"):
+        note(passe2(shell2(cmd), "Sol"), f"auditeur : lecture, copie sortante et écriture hors zone permises ({cmd})")
+    # Formes moins directes de la même écriture : séparateurs, groupes, préfixes, enveloppes, cd dans la zone.
+    for cmd in ("echo x >& Dev/err.log", "echo ok & rm Dev/a.py", "(rm Dev/a.py)", "{ rm Dev/a.py; }",
+                "if true; then rm Dev/a.py; fi", "sudo -u x rm Dev/a.py", "env -i rm Dev/a.py", "nohup touch Dev/a.py",
+                "cp -t Dev /tmp/x.py", "Copy-Item -Destination Dev\\a.py C:\\x.py", "sh -c 'rm Dev/a.py'",
+                "bash -lc \"echo x > Dev/a.py\"", "cd Dev && echo x > a.py", "cd Dev; rm a.py", "git rm Dev/a.py",
+                "git checkout -- Dev/a.py", "echo \"a; b\" > Dev/a.py", "echo x >'Dev/a b.py'"):
+        note(refus2(shell2(cmd), "Sol", "auditeur"), f"auditeur : forme indirecte d'écriture en zone refusée ({cmd})")
+    # Ce que l'auditeur doit pouvoir faire : citer une commande fautive dans sa revue, lire, sonder une copie.
+    for cmd in ("cat >> 100-equipe/010-INBOX.md <<'FIN'\nConstat :\nrm Dev/a.py\necho x > Dev/a.py\nFIN",
+                "cat > 100-equipe/040-Revues/r.md <<FIN\ntouch Dev/b.py\n05-data -> Dev/05-data\nFIN\nls",
+                "echo \"x; rm Dev/a.py\" >> 100-equipe/040-Revues/r.md", "echo \"a -> Dev/a.py\" >> 100-equipe/040-Revues/r.md",
+                "grep -rn \"> Dev/\" .", "grep -n 'echo x > Dev/a.py' 100-equipe/040-Revues/r.md",
+                "git commit -m \"revue : rm Dev/a.py refusé; touch Dev/b.py aussi\"",
+                "cd /tmp/copie-jetable && rm Dev/a.py", "cd /tmp/copie-jetable && python3 -B Dev/t.py > Dev/sortie.txt",
+                "pushd /tmp/copie-jetable && touch Dev/x", "cd \"$COPIE\" && rm Dev/a.py",
+                "tee /tmp/journal.txt < Dev/a.py", "python3 -B Dev/tests.py >&2", "ls Dev 2>&1 >/dev/null",
+                "bash -c 'cat Dev/a.py'"):
+        note(passe2(shell2(cmd), "Sol"), f"auditeur : citation, lecture et sonde sur copie permises ({cmd[:60]!r})")
+    note(refus2(shell2("cat > Dev/a.py <<'FIN'\nx\nFIN"), "Sol", "auditeur"), "auditeur : here-document redirigé vers Dev/ refusé")
+    note(refus2(shell2("cd /tmp/copie-jetable && rm " + str(racine / "Dev" / "a.py")), "Sol", "auditeur"),
+         "auditeur : après un cd hors projet, un chemin absolu vers Dev/ reste refusé")
+    debut = time.monotonic()
+    note(passe2(shell2("echo " + "A" * 400_000), "Sol") and time.monotonic() - debut < 5,
+         "auditeur : un mot géant ne ralentit pas la garde")
+    note(passe2(shell2("echo x > Dev/a.py"), "Fable"), "garde de rôle : la redirection du développeur vers Dev/ passe")
     note(passe2(ecrit_dev, "Fable"), "garde de rôle : le développeur écrit dans Dev/")
     sans_cle = json.loads((outil / "agents-ide.json").read_text(encoding="utf-8"))
     sans_cle["auditeur"] = "{{AUDITEUR}}"
@@ -1480,6 +1518,15 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     note(code == 0 and sortie.startswith("ARRÊT D'URGENCE"), "arrêt : rappelé à chaque message, même sans nouveauté", sortie[:200])
     (racine / "STOP.md").unlink()
     note(passe2(ecrit_dev, "Fable"), "arrêt : STOP.md retiré, l'écriture repasse")
+    # L'arrêt d'urgence ne dépend pas de veille_inbox.py : outil cassé, STOP.md reste tenu.
+    sain = (outil / "veille_inbox.py").read_text(encoding="utf-8")
+    (outil / "veille_inbox.py").write_text("raise ImportError('cassé')\n", encoding="utf-8")
+    note(passe2(ecrit_dev, "Fable"), "arrêt : veille cassée sans STOP.md, une écriture hors INBOX passe (garde-fou)")
+    (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+    for nom, entree in (("Write", ecrit_dev), ("Bash", {"tool_name": "Bash", "tool_input": {"command": "ls"}})):
+        note(refus2(entree, "Fable", "arrêt d'urgence"), f"arrêt : veille cassée, STOP.md présent, {nom} refusé quand même")
+    (racine / "STOP.md").unlink()
+    (outil / "veille_inbox.py").write_text(sain, encoding="utf-8")
 
     # Rappel de fin de tour : une fois par session, jamais de commit, jamais quand stop_hook_active.
     code, _ = crochet2("demarrage", {"session_id": "s1"}, "Fable")
