@@ -1048,15 +1048,10 @@ def _duree(delta: timedelta) -> str:
     return f"{heures // 24} j {heures % 24} h" if heures >= 24 else f"{heures} h"
 
 
-def relance(texte: str, membres: tuple[str, ...] = (), maintenant: datetime | None = None,
-            seuil_heures: int = RELANCE_HEURES, pilote: str | None = None) -> str:
-    """Liste de relance du chef de projet : pour chaque membre (ceux donnés, plus les noms
-    présents dans l'INBOX), ses tâches non closes et non suspendues, BLOQUÉ d'abord, puis
-    de la plus ancienne à la plus récente. L'ancienneté court depuis la dernière entrée liée
-    à la tâche (la tâche, la dernière réponse du membre qui la désigne, ou la reprise).
-    Au-delà du seuil, la tâche est « dormante ». Les membres sont triés de la même façon."""
-    maintenant = maintenant or datetime.now().astimezone()
-    seuil = timedelta(hours=seuil_heures)
+def _blocs_relance(texte: str, membres: tuple[str, ...], maintenant: datetime, seuil: timedelta,
+                   pilote: str | None) -> tuple[list[tuple], list[str]]:
+    """(blocs, suspendues) de la liste de relance. Un bloc : (sans tâche bloquée, -ancienneté,
+    nom, lignes) ; une ligne : (texte affiché, bloquée, dormante)."""
     liste = entrees(texte)
     noms = list(dict.fromkeys([n for n in membres if n.strip() and not nom_reserve(n)]))
     connus = {_norme(n) for n in noms}
@@ -1082,11 +1077,23 @@ def relance(texte: str, membres: tuple[str, ...] = (), maintenant: datetime | No
             texte_age = _duree(age) if age is not None else "date illisible"
             dormante = " · DORMANTE" if age is not None and age >= seuil else ""
             lignes.append((not bloque, -(age.total_seconds() if age is not None else 0),
-                           f"- [{etat}] {texte_age}{dormante} · {_affiche(e)}"))
+                           (f"- [{etat}] {texte_age}{dormante} · {_affiche(e)}", bloque, bool(dormante))))
         if lignes:
             lignes.sort(key=lambda t: (t[0], t[1]))
             blocs.append((lignes[0][0], lignes[0][1], nom, [t[2] for t in lignes]))
     blocs.sort(key=lambda b: (b[0], b[1]))
+    return blocs, suspendues
+
+
+def relance(texte: str, membres: tuple[str, ...] = (), maintenant: datetime | None = None,
+            seuil_heures: int = RELANCE_HEURES, pilote: str | None = None) -> str:
+    """Liste de relance du chef de projet : pour chaque membre (ceux donnés, plus les noms
+    présents dans l'INBOX), ses tâches non closes et non suspendues, BLOQUÉ d'abord, puis
+    de la plus ancienne à la plus récente. L'ancienneté court depuis la dernière entrée liée
+    à la tâche (la tâche, la dernière réponse du membre qui la désigne, ou la reprise).
+    Au-delà du seuil, la tâche est « dormante ». Les membres sont triés de la même façon."""
+    maintenant = maintenant or datetime.now().astimezone()
+    blocs, suspendues = _blocs_relance(texte, membres, maintenant, timedelta(hours=seuil_heures), pilote)
     horodatage = maintenant.strftime("%Y-%m-%d %H:%M %z")
     res = [f"# Relance de l'équipe : {horodatage}", "",
            f"Tâches non closes, par membre : bloquées d'abord, puis les plus anciennes. Ancienneté depuis la dernière "
@@ -1095,10 +1102,34 @@ def relance(texte: str, membres: tuple[str, ...] = (), maintenant: datetime | No
     if not blocs:
         res += ["Aucune tâche à relancer."]
     for _, _, nom, lignes in blocs:
-        res += [f"## {nom} : {len(lignes)}", ""] + lignes + [""]
+        res += [f"## {nom} : {len(lignes)}", ""] + [t[0] for t in lignes] + [""]
     if suspendues:
         res += [f"## Suspendues par l'orchestrateur : {len(suspendues)}", "", *suspendues, ""]
     return "\n".join(res).rstrip() + "\n"
+
+
+def resume_relance(texte: str, membres: tuple[str, ...] = (), agent: str = "",
+                   maintenant: datetime | None = None, seuil_heures: int = RELANCE_HEURES) -> str:
+    """Résumé de --relance pour le rapport de démarrage : les AUTRES membres qui ont des tâches non
+    closes, dans l'ordre de --relance, avec leur nombre de tâches bloquées et dormantes. Texte vide
+    s'il n'y a personne à relancer. Lecture seule : il désigne des sessions, il n'en lance aucune."""
+    maintenant = maintenant or datetime.now().astimezone()
+    blocs, _ = _blocs_relance(texte, membres, maintenant, timedelta(hours=seuil_heures), None)
+    moi = _norme(agent)
+    lignes = []
+    for _, _, nom, taches_m in blocs:
+        if moi and _norme(nom) == moi:
+            continue
+        bloquees, dormantes = sum(t[1] for t in taches_m), sum(t[2] for t in taches_m)
+        detail = [f"{n} {mot}" for n, mot in ((bloquees, "bloquée"), (dormantes, "dormante")) if n]
+        lignes.append(f"- {nom} : {len(taches_m)} non close{'s' if len(taches_m) > 1 else ''}"
+                      + (f" (dont {', '.join(detail)})" if detail else ""))
+    if not lignes:
+        return ""
+    return "\n".join([f"## Sessions à relancer : {len(lignes)}", "",
+                      "Pour le chef de projet, à lui transmettre tel quel dans votre premier message : ces membres ont "
+                      "des tâches non closes. Ouvrir leurs sessions l'une après l'autre, dans cet ordre ; détail : "
+                      "`veille_inbox.py --relance`. Rien n'est lancé automatiquement.", "", *lignes]) + "\n"
 
 
 def taches(texte: str, agent: str) -> tuple[list[str], list[str]]:
