@@ -340,7 +340,7 @@ class Plugin(unittest.TestCase):
         plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"]
         manuels = [lire_json(MODELE / ".codex" / "hooks.json")["hooks"]["PreToolUse"][0]["matcher"],
                    lire_json(MODELE / ".claude" / "settings.json")["hooks"]["PreToolUse"][0]["matcher"]]
-        for outil in ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "apply_patch", "Read", "Grep", "read_file"):
+        for outil in ("Bash", "PowerShell", "Write", "Edit", "MultiEdit", "apply_patch", "Read", "Grep", "read_file", "mcp__serveur__outil", "xmcp__a"):
             attendu = any(re.search(f, outil) for f in manuels)
             self.assertEqual(bool(re.search(plugin, outil)), attendu, outil)
 
@@ -569,6 +569,23 @@ class Lanceur(unittest.TestCase):
 
     ECRASE = {"tool_name": "Write", "tool_input": {"file_path": "100-equipe/010-INBOX.md", "content": "x"}}
 
+    @unittest.skipIf(os.name == "nt", "commande « command » des réglages : shell POSIX")
+    def test_dossier_de_la_veille_absent_panne_visible(self):
+        """Réglages du projet présents mais dossier de l'outil absent ou incomplet : avis de panne au
+        démarrage et à chaque message, au lieu d'un silence ; les autres événements ne bloquent rien."""
+        (self.projet / "100-equipe" / "outil-veille-inbox" / "veille.sh").unlink()  # dossier incomplet
+        path = os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", "")
+        self.assertIn("VEILLE INBOX EN PANNE", self.lancer(MODELE / ".claude" / "settings.json", "SessionStart", {}, path, self.projet))
+        shutil.rmtree(self.projet / "100-equipe" / "outil-veille-inbox")  # dossier absent
+        for reglage in (MODELE / ".claude" / "settings.json", MODELE / ".codex" / "hooks.json"):
+            for evenement in ("SessionStart", "UserPromptSubmit"):
+                sortie = self.lancer(reglage, evenement, {}, path, self.projet / "Dev")
+                self.assertIn("VEILLE INBOX EN PANNE", sortie, (reglage, evenement))
+                self.assertIn("veille.sh introuvable", sortie, (reglage, evenement))
+                self.assertIn("[DÉGRADÉ : veille en panne]", sortie, (reglage, evenement))
+            for evenement in ("PreToolUse", "PostToolUse", "Stop"):
+                self.assertEqual(self.lancer(reglage, evenement, {}, path, self.projet / "Dev"), "", (reglage, evenement))
+
     @unittest.skipIf(os.name == "nt", "PATH réduit par liens symboliques : poste POSIX (Mac avec python3 seul)")
     def test_python3_seul(self):
         """Mac récent : python3 sans python. Avant ce lanceur, les hooks sortaient en 127 et
@@ -655,6 +672,23 @@ class Lanceur(unittest.TestCase):
                 r = subprocess.run([bash(), "-c", handler["command"]], cwd=str(vide), env=env,
                                    input=json.dumps(stdin).encode("utf-8"), capture_output=True, timeout=60)
                 self.assertEqual((r.returncode, r.stdout, r.stderr), (0, b"", b""), (reglage, evenement))
+
+    @unittest.skipIf(os.name == "nt", "PATH réduit par liens symboliques : poste POSIX")
+    def test_sans_python_outils_externes(self):
+        """Sans Python : un outil MCP qui porte un chemin ou une commande suit la règle commune, un message passe."""
+        path = self.bin_reduit("aucun-mcp")
+        message = {"tool_name": "mcp__chat__post_message", "tool_input": {"text": "Voir 010-INBOX.md, \"path\" cité."},
+                   "cwd": str(self.projet)}
+        ecrit = {"tool_name": "mcp__disque__write_file", "tool_input": {"path": "100-equipe/010-INBOX.md"}}
+        lit = {"tool_name": "mcp__disque__read_file", "tool_input": {"path": "Dev/a.py"}}
+        for reglage in self.reglages():
+            self.assertEqual(self.lancer(reglage, "PreToolUse", message, path, self.projet), "", reglage)
+            self.assertIn('"deny"', self.lancer(reglage, "PreToolUse", ecrit, path, self.projet), reglage)
+            self.assertEqual(self.lancer(reglage, "PreToolUse", lit, path, self.projet), "", reglage)
+        (self.projet / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+        for reglage in self.reglages():
+            self.assertEqual(self.lancer(reglage, "PreToolUse", message, path, self.projet), "", reglage)
+            self.assertIn("ARRÊT D'URGENCE", self.lancer(reglage, "PreToolUse", lit, path, self.projet), reglage)
 
     def test_lanceur_en_lf_et_sans_dependance(self):
         texte = (MODELE / "100-equipe" / "outil-veille-inbox" / "veille.sh").read_bytes()
