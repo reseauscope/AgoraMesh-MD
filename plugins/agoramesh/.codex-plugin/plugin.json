@@ -1,7 +1,7 @@
 {
   "name": "agoramesh",
-  "version": "0.3.2",
-  "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Codex : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md (ajout seul) avant apply_patch, Bash ou PowerShell. Hors d'un projet AgoraMesh-MD, ne regarde que le dossier de la session et ses parents, et ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/. Aucun accès réseau. Évite de copier .codex/ dans le projet.",
+  "version": "0.4.3",
+  "description": "Veille automatique de l'INBOX d'AgoraMesh-MD dans Codex : au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md (ajout seul) avant apply_patch, Bash ou PowerShell. Refuse aussi toute écriture et commande tant que STOP.md (arrêt d'urgence du chef de projet) existe, et toute écriture de l'auditeur déclaré dans Dev/ ou l'outillage. En fin de tour, rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Hors d'un projet AgoraMesh-MD, ne regarde que le dossier de la session et ses parents, et ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/. Aucun accès réseau. Évite de copier .codex/ dans le projet.",
   "author": {
     "name": "reseauscope",
     "url": "https://github.com/reseauscope"
@@ -21,7 +21,7 @@
   "interface": {
     "displayName": "AgoraMesh-MD",
     "shortDescription": "Veille de l'INBOX d'une équipe de LLM",
-    "longDescription": "Pour les projets créés à partir du modèle AgoraMesh-MD : rappelle à l'agent Codex ses tâches ouvertes, les entrées nouvelles de l'INBOX et les points en attente du chef de projet, au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md, qui est en ajout seul. Aucun accès réseau. Python 3.9 ou plus, aucune dépendance. Hors d'un projet AgoraMesh-MD, le plugin ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/.",
+    "longDescription": "Pour les projets créés à partir du modèle AgoraMesh-MD : rappelle à l'agent Codex ses tâches ouvertes, les entrées nouvelles de l'INBOX et les points en attente du chef de projet, au démarrage, à chaque message et après la lecture de 010-INBOX.md ou AGENTS.md. Refuse toute réécriture de 010-INBOX.md, qui est en ajout seul. Refuse aussi toute écriture et commande tant que STOP.md (arrêt d'urgence du chef de projet) existe, et toute écriture de l'auditeur déclaré dans Dev/ ou l'outillage. En fin de tour, rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Aucun accès réseau. Python 3.9 ou plus, aucune dépendance. Hors d'un projet AgoraMesh-MD, le plugin ne fait rien. Dans un projet, n'écrit que ses pointeurs de lecture et ses rapports dans 100-equipe/outil-veille-inbox/.",
     "developerName": "reseauscope",
     "category": "Productivity",
     "capabilities": [

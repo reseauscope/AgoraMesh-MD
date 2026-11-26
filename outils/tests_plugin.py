@@ -197,6 +197,15 @@ class Plugin(unittest.TestCase):
                          "manifestes et .claude-plugin/marketplace.json, puis lancer "
                          "python outils/synchroniser_plugin.py --enregistrer-version")
 
+    def test_readme_annonce_la_version_des_manifestes(self):
+        """Le README du plugin annonce sa version : elle doit suivre celle des manifestes (écart 0.3.2 / 0.4.2
+        relevé le 2026-11-25), sinon il renseigne mal l'utilisateur sur ce qu'il installe."""
+        texte = (synchroniser_plugin.PLUGIN / "README.md").read_text(encoding="utf-8")
+        trouve = re.search(r"\*\*sa propre version\*\* \((\d+\.\d+\.\d+) depuis", texte)
+        self.assertIsNotNone(trouve, "README du plugin : phrase « **sa propre version** (X.Y.Z depuis … » introuvable")
+        self.assertEqual({trouve.group(1)}, synchroniser_plugin.versions_declarees(),
+                         "README du plugin : version annoncée différente de celle des manifestes")
+
     def test_enregistrer_version_refuse_une_version_inchangee(self):
         s = synchroniser_plugin
         racine = self.tmp / "depot"
@@ -233,7 +242,7 @@ class Plugin(unittest.TestCase):
     def test_descriptions_annoncent_ce_que_font_les_hooks(self):
         """Grille d'Anthropic : la description d'installation ne doit rien cacher de ce que font les hooks."""
         evenements = set(lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"])
-        self.assertEqual(evenements, {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse"})
+        self.assertEqual(evenements, {"SessionStart", "UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop"})
         textes = [lire_json(PLUGIN / ".claude-plugin" / "plugin.json")["description"],
                   lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["description"],
                   lire_json(PLUGIN / ".codex-plugin" / "plugin.json")["interface"]["longDescription"],
@@ -241,6 +250,8 @@ class Plugin(unittest.TestCase):
         for texte in textes:
             for mot in ("démarrage", "message", "lecture",  # SessionStart, UserPromptSubmit, PostToolUse
                         "réécriture de 010-INBOX.md",  # PreToolUse : refus
+                        "STOP.md", "auditeur",  # PreToolUse : arrêt d'urgence, garde de rôle
+                        "fin de tour", "sans jamais commiter",  # Stop
                         "Hors d'un projet AgoraMesh-MD", "Aucun accès réseau", "100-equipe/outil-veille-inbox/"):
                 self.assertIn(mot, texte)
 
@@ -273,7 +284,7 @@ class Plugin(unittest.TestCase):
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
         self.assertFalse({n for n in noms if n == "__pycache__" or n.endswith(".pyc") or n.startswith(".dernier")
-                          or n.startswith(".inbox-lastread") or n.startswith("derniere-detection")})
+                          or n.startswith(".inbox-lastread") or n.startswith(".debut-session") or n.startswith("derniere-detection")})
 
     # Comportement
 

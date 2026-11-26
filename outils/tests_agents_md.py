@@ -62,10 +62,88 @@ class RenvoisVersLesRegles(unittest.TestCase):
                 skill = texte(MODELE / ".agents" / "skills" / nom / "SKILL.md")
                 self.assertRegex(skill, r"\n## .*\(règle d'AGENTS\.md § ")
 
+    # Un renvoi mal numéroté lu en pleine action est pire qu'aucun renvoi (repris d'anthropics/oncall-kit,
+    # qui cite ses règles par numéro et par nom) : chaque « § n » cité doit mener à une section qui existe.
+    def _fichiers_cites(self):
+        for base in (MODELE, RACINE / "plugins", RACINE / "outils", RACINE / "README.md"):
+            chemins = [base] if base.is_file() else base.rglob("*")
+            for chemin in chemins:
+                if chemin.is_file() and chemin.suffix in (".md", ".py", ".json") and "__pycache__" not in chemin.parts:
+                    yield chemin
+
+    def test_renvois_numerotes_vers_agents_md(self):
+        titres = set(re.findall(r"^##+ (\d+(?: bis)?)\.", texte(AGENTS), flags=re.M))
+        for chemin in self._fichiers_cites():
+            corps = texte(chemin)
+            cites = set(re.findall(r"AGENTS\.md`? § (\d+(?: bis)?)(?![\d.]\d)", corps))
+            if chemin == AGENTS:  # dans AGENTS.md, un « § n » nu renvoie à AGENTS.md, sauf après « charte »
+                cites |= {m.group(1) for m in re.finditer(r"(?<!charte )§ (\d+(?: bis)?)(?![\d.]\d)", corps)}
+            for n in sorted(cites - titres):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), section=n):
+                    self.fail(f"renvoi à AGENTS.md § {n}, section absente")
+
+    def test_renvois_numerotes_vers_la_charte(self):
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        titres = set(re.findall(r"^##+ (\d+(?:\.\d+)?)\.? ", charte, flags=re.M))
+        for chemin in self._fichiers_cites():
+            for n in sorted(set(re.findall(r"charte`? § (\d+(?:\.\d+)?)", texte(chemin))) - titres):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), section=n):
+                    self.fail(f"renvoi à la charte § {n}, section absente")
+
+    def test_renvois_vers_les_lignes_d_approbations(self):
+        lignes = set(re.findall(r"^\| (A\d+) \|", texte(MODELE / "APPROBATIONS.md"), flags=re.M))
+        for chemin in self._fichiers_cites():
+            for n in sorted(set(re.findall(r"APPROBATIONS\.md`?,? (A\d+)\b", texte(chemin))) - lignes):
+                with self.subTest(fichier=str(chemin.relative_to(RACINE)), ligne=n):
+                    self.fail(f"renvoi à la ligne {n} d'APPROBATIONS.md, ligne absente")
+
     def test_en_tetes_des_fichiers_communs(self):
         for chemin in (MODELE / "Log_Works.md", MODELE / "100-equipe" / "005-A-TRANCHER-CHEF-DE-PROJET.md"):
             with self.subTest(fichier=chemin.name):
                 self.assertIn("règle d'AGENTS.md § ", texte(chemin))
+
+
+class RaisonsDesInterdictions(unittest.TestCase):
+    """Chaque interdiction absolue a sa raison dans la charte § 9.5 (repris d'anthropics/claude-constitution :
+    une règle expliquée s'applique mieux hors des cas prévus)."""
+
+    def test_une_raison_par_interdiction(self):
+        # le § 12, en tête, jusqu'à l'encadré du déclencheur de veille (les lignes « Créé », « Équipe »… suivent)
+        tete = texte(AGENTS).split("\n## ", 2)[1].split("\n> ", 1)[0]
+        interdictions = re.findall(r"^- (.+)$", tete, flags=re.M)
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        section = charte.split("\n### 9.5 ", 1)
+        self.assertEqual(len(section), 2, "charte § 9.5 absente")
+        section = section[1].split("\n### ", 1)[0].split("\n## ", 1)[0]
+        lignes = [l for l in re.findall(r"^\| (.+?) \| .+ \|$", section, flags=re.M)
+                  if l not in ("Interdiction",) and not l.startswith("---")]
+        self.assertEqual(
+            len(lignes), len(interdictions),
+            f"{len(interdictions)} interdictions au § 12, {len(lignes)} raisons dans la charte § 9.5 : "
+            "ajouter ou retirer la ligne correspondante, dans le même ordre.")
+        # Même ordre : le premier mot de chaque ligne (verbe, ou rôle) se retrouve dans l'interdiction de même
+        # rang. Contrôle grossier : deux interdictions qui commencent par le même mot peuvent s'échanger.
+        for rang, (ligne, interdiction) in enumerate(zip(lignes, interdictions), 1):
+            mot = re.match(r"[\w-]+", ligne).group(0).lower()
+            with self.subTest(rang=rang, raison=ligne):
+                self.assertIn(mot, interdiction.lower(),
+                              f"la raison n° {rang} ne suit pas l'interdiction de même rang : {interdiction}")
+
+    def test_decisions_avec_motif(self):
+        # Chaque décision dit pourquoi (repris d'anthropics/claude-constitution : expliquer la règle).
+        dossier = MODELE / "100-equipe" / "090-Decisions"
+        self.assertRegex(texte(dossier / "_GABARIT-decision.md"), r"(?m)^- \*\*Motif :\*\* ")
+        for chemin in sorted(dossier.glob("*-decision-*.md")):
+            with self.subTest(decision=chemin.name):
+                motif = re.search(r"(?m)^- \*\*Motif :\*\* *(.*)$", texte(chemin))
+                self.assertIsNotNone(motif, "ligne « - **Motif :** » absente")
+                valeur = motif.group(1).strip()
+                self.assertTrue(valeur and not valeur.startswith(("<", "*(")),
+                                "motif vide ou laissé au gabarit (écrire « non donné » à défaut)")
+
+    def test_renvoi_depuis_le_paragraphe_12(self):
+        tete = texte(AGENTS).split("\n## ", 2)[1]
+        self.assertIn("charte § 9.5", tete)
 
 
 class RevueEtApprobations(unittest.TestCase):
@@ -137,6 +215,124 @@ class ChargementParClaudeCode(unittest.TestCase):
             with self.subTest(joker=joker):
                 self.assertIn(f"Bash({joker})", regles)
         self.assertTrue(all(isinstance(r, str) and r.startswith("Bash(") and r.endswith(")") for r in regles))
+
+
+class LexiqueDuProjet(unittest.TestCase):
+    """Lexique du projet (repris du plugin productivity d'anthropics/knowledge-work-plugins) : un seul
+    fichier, trois tableaux, lu à l'accueil, sans rang de règle ni fiche de personne (charte § 4.14)."""
+
+    LEXIQUE = MODELE / "100-equipe" / "000-Cadrage" / "LEXIQUE.md"
+    TABLEAUX = (("## 1. Termes et sigles", ["Terme", "Sens dans ce projet", "Proposé par", "Validé"]),
+                ("## 2. Noms courts et surnoms", ["Nom court", "Désigne", "Rôle dans le projet", "Proposé par", "Validé"]),
+                ("## 3. Noms de code", ["Nom de code", "Ce qu'il désigne", "Dossier ou fichier", "Proposé par", "Validé"]))
+
+    @staticmethod
+    def section(texte_complet: str, titre: str) -> str:
+        morceaux = texte_complet.split(titre, 1)
+        return morceaux[1].split("\n## ", 1)[0].split("\n### ", 1)[0] if len(morceaux) == 2 else ""
+
+    def test_trois_tableaux_aux_colonnes_attendues(self):
+        lexique = texte(self.LEXIQUE)
+        for titre, colonnes in self.TABLEAUX:
+            with self.subTest(tableau=titre):
+                section = self.section(lexique, titre)
+                self.assertTrue(section, f"section absente : {titre}")
+                lignes = [l for l in section.splitlines() if l.startswith("|")]
+                self.assertTrue(lignes, f"aucun tableau sous {titre}")
+                entete = [c.strip() for c in lignes[0].strip("|").split("|")]
+                self.assertEqual(entete, colonnes)
+                for ligne in lignes:
+                    self.assertEqual(ligne.count("|"), len(colonnes) + 1, ligne)
+
+    def test_rien_de_personnel(self):
+        lexique = texte(self.LEXIQUE).lower()
+        for mot in ("courriel", "e-mail", "téléphone", "coordonnées |", "| coordonn", "adresse"):
+            with self.subTest(mot=mot):
+                lignes = [l for l in lexique.splitlines() if l.startswith("|") and mot in l]
+                self.assertFalse(lignes, f"colonne ou ligne personnelle dans le lexique : {lignes}")
+        self.assertIn("charte § 4.7", texte(self.LEXIQUE))
+
+    def test_rang_du_lexique(self):
+        lexique = texte(self.LEXIQUE)
+        for phrase in ("(charte § 2, rang 4)", "n'autorise rien", "charte § 4.14", "ne pas le deviner", "son rôle seul"):
+            with self.subTest(phrase=phrase):
+                self.assertIn(phrase, lexique)
+        self.assertFalse(self.LEXIQUE.name.startswith("_GABARIT-"))
+
+    def test_champs_connus_du_lisez_moi(self):
+        lisez = texte(MODELE / "LISEZ-MOI.md")
+        for champ in sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", texte(self.LEXIQUE)))):
+            with self.subTest(champ=champ):
+                self.assertIn(f"`{champ}`", lisez, "champ absent du tableau des champs du LISEZ-MOI")
+
+    def test_regle_dans_la_charte(self):
+        section = self.section(texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md"), "\n### 4.14 Lexique du projet")
+        self.assertTrue(section, "charte § 4.14 absente")
+        for regle in ("Décoder avant d'agir", "ne se devine pas", "régime L", "Proposer, pas inscrire",
+                      "superviseur-planificateur l'inscrit une fois le sens validé par le chef de projet",
+                      "ne vaut pas pour le lexique", "jamais effacée", "Un mot, pas une règle", "rang 4",
+                      "n'autorise rien", "est sans effet", "`INCID`", "Rien de personnel", "son rôle seul", "§ 4.7",
+                      "`100-equipe/000-Cadrage/LEXIQUE.md`"):
+            with self.subTest(regle=regle):
+                self.assertIn(regle, section)
+
+    def test_lu_a_l_accueil(self):
+        accueil = texte(MODELE / "100-equipe" / "050-Consignes" / "_GABARIT-consigne-001-accueil-agents.md")
+        self.assertIn("`100-equipe/000-Cadrage/LEXIQUE.md`", accueil)
+        self.assertIn("`100-equipe/000-Cadrage/LEXIQUE.md`", texte(MODELE / "LISEZ-MOI.md"))
+
+
+class RevueSansAncrage(unittest.TestCase):
+    """Repris d'anthropics/defending-code-reference-harness (skills triage, patch, dnr-hunt) : l'auditeur lit
+    le code avant le compte rendu, un avis de sous-agent part d'un contexte neuf, vérifier n'est pas classer,
+    un nombre cité vient d'une commande."""
+
+    def test_review_md(self):
+        review = texte(MODELE / "REVIEW.md")
+        self.assertNotIn("Lisez-les d'abord", review)
+        un, deux = review.split("\n## 2.", 1)[0], review.split("\n## 2.", 1)[1].split("\n## 3.", 1)[0]
+        for phrase in ("**Le code avant le compte rendu**", "avant d'ouvrir le bilan", "hérite de ses erreurs de lecture",
+                       "reste à prouver", "Lisez-les ensuite", "**Un avis de sous-agent part d'un contexte neuf.**",
+                       "jamais une copie de votre session", "Pas votre hypothèse ni le rapport de l'exécutant",
+                       "vous le rejouez vous-même"):
+            with self.subTest(section=1, phrase=phrase):
+                self.assertIn(phrase, un)
+        for phrase in ("**Vérifier et classer sont deux jugements**", "pas qu'il est grave",
+                       "pas de la certitude de l'auditeur", "ne joue que dans un sens", "toutes les conditions qu'il suppose"):
+            with self.subTest(section=2, phrase=phrase):
+                self.assertIn(phrase, deux)
+
+    def test_ordre_de_lecture_du_skill_et_du_journal(self):
+        skill = texte(MODELE / ".agents" / "skills" / "revue-croisee" / "SKILL.md")
+        etape2 = skill.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
+        self.assertLess(etape2.index("puis le diff"), etape2.index("**avant** le bilan"))
+        self.assertNotIn("journal", etape2.split("puis le diff", 1)[0], "le journal se lit après le diff")
+        self.assertIn("hériter de ses erreurs de lecture", etape2)
+        etape1 = skill.split("\n2. ", 1)[0]
+        self.assertIn("jamais en copie de votre session", etape1)
+        self.assertIn("pas votre conclusion", etape1)
+        journal = texte(MODELE / "100-equipe" / "030-Handoffs" / "_GABARIT-journal-de-chantier.md")
+        self.assertNotIn("avant de relire le code", journal)
+        bilan = journal.split("## 4. Bilan", 1)[1].split("\n- ", 1)[0]
+        self.assertNotRegex(bilan, r"en premier|d'abord|avant le diff")
+        self.assertIn("après s'être fait sa propre lecture du diff", journal)
+        self.assertIn("qui la plafonne sans jamais l'élever",
+                      texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
+
+    def test_charte(self):
+        charte = texte(MODELE / "100-equipe" / "000-CHARTE-EQUIPE.md")
+        fait = charte.split("### 4.1 Fait vérifié", 1)[1].split("\n### ", 1)[0]
+        for phrase in ("la sortie d'une commande lancée dans la session, citée avec elle",
+                       "dans un journal ou une entrée, il peut aussi être repris",
+                       "déjà notée `[vérifié]` au journal de chantier", "Dans une revue, l'auditeur rejoue",
+                       "y reste `[supposé]`", "ne s'estime jamais de mémoire", "dite comme telle"):
+            with self.subTest(paragraphe="4.1", phrase=phrase):
+                self.assertIn(phrase, fait)
+        audit = charte.split("### 4.9 Auto-audit", 1)[1].split("\n### ", 1)[0]
+        for phrase in ("Il ne valide jamais.", "part d'un contexte neuf", "pas d'une copie de la session",
+                       "plutôt que la conclusion à confirmer"):
+            with self.subTest(paragraphe="4.9", phrase=phrase):
+                self.assertIn(phrase, audit)
 
 
 if __name__ == "__main__":

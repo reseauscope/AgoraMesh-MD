@@ -38,7 +38,8 @@
             "type": "command",
             "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement demarrage",
             "timeout": 15,
-            "onFailure": "continue"
+            "onFailure": "continue",
+            "statusMessage": "Veille INBOX"
           }
         ]
       }
@@ -50,20 +51,22 @@
             "type": "command",
             "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement message",
             "timeout": 15,
-            "onFailure": "continue"
+            "onFailure": "continue",
+            "statusMessage": "Veille INBOX"
           }
         ]
       }
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Write|Edit|MultiEdit|Bash|PowerShell)$",
+        "matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell)$",
         "hooks": [
           {
             "type": "command",
             "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement ecriture",
             "timeout": 15,
-            "onFailure": "block"
+            "onFailure": "block",
+            "statusMessage": "Veille INBOX"
           }
         ]
       }
@@ -76,7 +79,21 @@
             "type": "command",
             "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement lecture",
             "timeout": 15,
-            "onFailure": "continue"
+            "onFailure": "continue",
+            "statusMessage": "Veille INBOX"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'd=$(cd \"${CLAUDE_PROJECT_DIR:-.}\" 2>/dev/null && pwd) || exit 0; while [ ! -f \"$d/100-equipe/outil-veille-inbox/veille.sh\" ]; do n=$(dirname \"$d\"); [ \"$n\" = \"$d\" ] && exit 0; d=$n; done; exec sh \"$d/100-equipe/outil-veille-inbox/veille.sh\" \"$@\"' veille --ide claude --evenement fin",
+            "timeout": 15,
+            "onFailure": "continue",
+            "statusMessage": "Veille INBOX"
           }
         ]
       }

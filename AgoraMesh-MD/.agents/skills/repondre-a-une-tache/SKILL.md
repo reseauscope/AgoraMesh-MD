@@ -1,6 +1,8 @@
 ---
 name: repondre-a-une-tache
-description: Écrire une entrée dans l'INBOX d'AgoraMesh-MD, en particulier pour répondre à une tâche attribuée (FAIT, EN COURS, BLOQUÉ, REFUS, PRÊT POUR LA REVUE). À utiliser par tout agent avant chaque ajout dans 100-equipe/010-INBOX.md.
+description: Écrire une entrée dans l'INBOX d'AgoraMesh-MD, en particulier pour répondre à une tâche attribuée (FAIT, EN COURS, BLOQUÉ, REFUS, PRÊT POUR LA REVUE). À utiliser par tout agent avant chaque ajout dans 100-equipe/010-INBOX.md. Ne réécrit jamais une entrée existante ; pour confier un lot, skill dispatch.
+license: MIT, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
+compatibility: Python 3.9 ou plus (veille_inbox.py)
 ---
 
 # Répondre à une tâche dans l'INBOX
@@ -27,6 +29,8 @@ Règle : `AGENTS.md` § 7. L'INBOX se complète par ajout seul, en fin de fichie
 6. Relancer la veille : la tâche ne doit plus figurer parmi vos tâches ouvertes (ou figurer « en cours » si le statut n'est pas final). Si l'entrée est signalée hors format ou « à vérifier », écrire une nouvelle entrée correcte, sans modifier la première.
 
 Ne pas faire : modifier une entrée existante, déclarer FAIT ce que vous n'avez pas exécuté, répondre par le silence (un refus se motive avec `REFUS`), écrire une date sans lire l'horloge, mettre un secret dans l'INBOX.
+
+Désaccord ou réserves sur une tâche : les dire dans l'entrée, de préférence avant de commencer, et rendre un `REFUS` motivé plutôt qu'un travail moindre ; ce qui n'a pas été fait ou vérifié s'écrit dans l'entrée (charte § 9.5, « Objection loyale »).
 
 ## Format d'une entrée (règle d'AGENTS.md § 7)
 
