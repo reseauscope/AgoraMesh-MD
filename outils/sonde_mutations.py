@@ -70,6 +70,12 @@ MUTATIONS = (
     ("M9", "le code de Dev/ n'est plus parcouru par le contrôle des secrets",
      "    for f in (sorted(code.rglob(\"*\")) if code.is_dir() and not _est_lien(code) else []):\n",
      "    for f in ():\n"),
+    ("M10", "un index Git qui ne porte pas le candidat relu passe pour prêt au commit",
+     "                    if hors_index:\n",
+     "                    if False:\n"),
+    ("M11", "un fichier illisible n'empêche plus la preuve « secrets »",
+     "    elif illisibles:\n        preuves[\"secrets\"]",
+     "    elif False:\n        preuves[\"secrets\"]"),
 )
 
 

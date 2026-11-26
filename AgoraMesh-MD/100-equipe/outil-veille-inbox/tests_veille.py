@@ -675,6 +675,32 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
                      + actuel.split("## 2026-11-19 09:00 +0100 - Jean (chef) -> A B", 1)[1], encoding="utf-8")
     code, sortie = lancer([veille, "--controle-archivage", str(prevu)])
     note(code == 1 and "retirée alors qu'elle est « à traiter »" in sortie, "commande --controle-archivage : tâche ouverte retirée, code 1", sortie[:400])
+    # Archivage : une entrée arrivée après l'instantané (le feu vert lui-même) ne doit pas être perdue au remplacement.
+    instantane = Path(tmp) / "instantane.md"
+    instantane.write_bytes(inbox.read_bytes())
+    code, sortie = lancer([veille, "--ajouts-depuis", str(instantane)])
+    note(code == 0 and sortie == "", "commande --ajouts-depuis : rien de nouveau depuis l'instantané, code 0, sortie vide", sortie[:200])
+    arrivee = J("FEU VERT", "p12", "Zed", heure="09:40")
+    with inbox.open("ab") as fh:
+        fh.write(arrivee.encode("utf-8"))
+    code, sortie = lancer([veille, "--ajouts-depuis", str(instantane)])
+    note(code == 1 and sortie == arrivee, "commande --ajouts-depuis : l'entrée arrivée après l'instantané est rendue telle quelle, code 1", sortie[:300])
+    instantane.write_text("# autre fichier\n", encoding="utf-8")
+    code, sortie = lancer([veille, "--ajouts-depuis", str(instantane)])
+    note(code == 2 and sortie == "", "commande --ajouts-depuis : l'INBOX ne commence plus par l'instantané, code 2, rien n'est rendu")
+    # AGENTS.md au-delà de 30 000 octets : Codex le tronquerait sans le dire, la veille le signale dans le projet lui-même.
+    agents_md = Path(tmp) / "AGENTS.md"
+    _avant = agents_md.read_bytes() if agents_md.exists() else None
+    agents_md.write_bytes(b"x" * 30_001)
+    code, sortie = lancer([veille, "--agent", "Zed", "--sans-maj"])
+    note(code == 0 and "**ALERTE : `AGENTS.md` pèse 30001 octets" in sortie, "commande : AGENTS.md trop long signalé dans le rapport", sortie[:400])
+    agents_md.write_bytes(b"x" * 30_000)
+    code, sortie = lancer([veille, "--agent", "Zed", "--sans-maj"])
+    note(code == 0 and "AGENTS.md` pèse" not in sortie, "commande : AGENTS.md à 30 000 octets juste, pas d'alerte")
+    if _avant is None:
+        agents_md.unlink()
+    else:
+        agents_md.write_bytes(_avant)
     # Entrée « Tous » et équipe déclarée dans agents-ide.json : Sol n'a rien écrit, sa tâche compte
     inbox.write_text("# INBOX\n\n" + tous, encoding="utf-8")
     prevu.write_text("# INBOX\n\n", encoding="utf-8")
@@ -1065,9 +1091,32 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
          "commande --controle-secrets : dans Dev/, paquets installés, fichier binaire, chaîne sans préfixe connu et nom contenant « sk- » ignorés", sortie[:400])
     (dev_s / "src" / "config.py").write_text(f"# réglages\nCLE = '{CLE_FACTICE}'\n", encoding="utf-8")
     code, sortie = secrets_cli()
-    note(code == 1 and "Dev/src/config.py:2 :" in sortie and "node_modules" not in sortie and "image.bin" not in sortie
+    note(code == 1 and "Dev/src/config.py:2 :" in sortie and "node_modules" not in sortie and "image.bin:" not in sortie
          and "empreintes.py" not in sortie and "style.css" not in sortie and CLE_FACTICE not in sortie,
          "commande --controle-secrets : clé dans le code de Dev/ signalée, valeur masquée, code 1", sortie[:400])
+    note("Écartés par règle, non lus (1)" in sortie and "- Dev/src/image.bin (binaire)" in sortie,
+         "commande --controle-secrets : un fichier écarté par règle est nommé, pas tu", sortie[:500])
+    (dev_s / "src" / "config.py").unlink()
+    (dev_s / "src" / "sortie-powershell.txt").write_bytes(f"CLE = '{CLE_FACTICE}'\n".encode("utf-16"))
+    code, sortie = secrets_cli()
+    note(code == 1 and "Dev/src/sortie-powershell.txt:1 :" in sortie and CLE_FACTICE not in sortie,
+         "commande --controle-secrets : fichier texte UTF-16 (redirection PowerShell) lu, pas pris pour un binaire", sortie[:400])
+    (dev_s / "src" / "sortie-powershell.txt").unlink()
+    # Un fichier illisible n'a pas été contrôlé : il est nommé et empêche la preuve (dans le doute, c'est non).
+    (dev_s / "src" / "verrou.py").write_text("x = 1\n", encoding="utf-8")
+    _ici, _lire = v.ICI, Path.read_bytes
+
+    def _lire_refuse(self):
+        if self.name == "verrou.py":
+            raise PermissionError("refusé")
+        return _lire(self)
+    v.ICI, Path.read_bytes = outil, _lire_refuse
+    try:
+        _secrets, _illisibles, _ecartes = v.controle_secrets_detail(Path(tmp))
+    finally:
+        v.ICI, Path.read_bytes = _ici, _lire
+    note(not _secrets and _illisibles == ["Dev/src/verrou.py (PermissionError)"] and _ecartes == ["Dev/src/image.bin (binaire)"],
+         "contrôle des secrets : fichier illisible nommé à part, distinct des fichiers écartés", str((_secrets, _illisibles, _ecartes)))
     shutil.rmtree(dev_s / "src")
     shutil.rmtree(dev_s / "node_modules")
     # Marqueurs A-TRANCHER(n) : « inconnu est une réponse » (REVIEW.md § 3), cherchable et suivi jusqu'à la réponse
@@ -1361,6 +1410,24 @@ if shutil.which("git"):
         code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
         note(code == 0 and "prêt" in sortie and sortie.count(" : trouvée") == 4,
              "commit : quatre preuves trouvées, code 0 (entrées INBOX ajoutées après la revue hors empreinte)", sortie[:600])
+        note("rien n'est encore indexé" in sortie, "commit : rien d'indexé, le contrôle demande de relancer après git add", sortie[:600])
+        # Git commite l'index, pas le dossier de travail : un index qui porte une autre version n'est pas le candidat relu.
+        (racine / "Dev" / "a.py").write_text("x = 3\n", encoding="utf-8")
+        subprocess.run(git + ["add", "Dev/a.py"], check=True)
+        (racine / "Dev" / "a.py").write_text("x = 2\n", encoding="utf-8")
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 1 and "l'index Git n'est pas le candidat relu" in sortie and "Dev/a.py" in sortie,
+             "commit : fichier indexé dans une autre version que celle relue, preuve manquante", sortie[:600])
+        subprocess.run(git + ["add", "Dev/a.py"], check=True)
+        code, sortie = controle(revue("GO"), "--feu-vert", "#fv1")
+        note(code == 0 and "l'index porte le candidat entier" in sortie, "commit : index égal au candidat relu, prêt", sortie[:600])
+        (racine / "Dev" / "c.py").write_text("z = 1\n", encoding="utf-8")
+        e2 = empreinte_cli()
+        code, sortie = controle(revue("GO", f"empreinte : `{e2}`"), "--feu-vert", "#fv1")
+        note(code == 1 and "hors de l'index : Dev/c.py" in sortie,
+             "commit : fichier nouveau du candidat oublié à l'indexation, preuve manquante", sortie[:600])
+        (racine / "Dev" / "c.py").unlink()
+        subprocess.run(git + ["reset", "-q"], check=True)
         code, sortie = controle(revue("**GO.**"), "--feu-vert", "fv1")
         note(code == 0, "commit : verdict en gras avec point, identifiant sans « # »", sortie[:400])
         code, sortie = controle(revue("GO"))
@@ -1394,6 +1461,22 @@ if shutil.which("git"):
         (racine / "Dev" / "nouveau.txt").unlink()
         code, sortie = controle(racine / "absente.md", "--feu-vert", "#fv1")
         note(code == 1 and "revue illisible" in sortie and "candidat : manquante" in sortie, "commit : revue absente, tout reste manquant")
+        # Un fichier que le contrôle des secrets n'a pas pu lire n'a pas été contrôlé : la preuve manque.
+        (outil.parent / "verrou.md").write_text("rien\n", encoding="utf-8")
+        _etat = (v.ICI, v.INBOX, v.AGENTS_IDE, Path.read_bytes)
+
+        def _lire_refuse2(self):
+            if self.name == "verrou.md":
+                raise PermissionError("refusé")
+            return _etat[3](self)
+        v.ICI, v.INBOX, v.AGENTS_IDE, Path.read_bytes = outil, inbox, outil / "agents-ide.json", _lire_refuse2
+        try:
+            _lignes, _pret = v.controle_commit(revue("GO"), "#fv1", racine)
+        finally:
+            v.ICI, v.INBOX, v.AGENTS_IDE, Path.read_bytes = _etat
+        note(not _pret and any(l.startswith("- secrets : manquante : 1 fichier(s) illisible(s)") and "verrou.md" in l for l in _lignes),
+             "commit : fichier illisible pour le contrôle des secrets, preuve manquante", "\n".join(_lignes)[:500])
+        (outil.parent / "verrou.md").unlink()
         r = revue("GO")
         (outil.parent / "note.md").write_text("cle = sk-ant-api03-" + "A1b2C3d4E5f6G7h8" * 4 + "\n", encoding="utf-8")
         code, sortie = controle(r, "--feu-vert", "#fv1")
