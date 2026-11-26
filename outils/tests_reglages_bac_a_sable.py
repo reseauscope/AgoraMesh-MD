@@ -88,6 +88,9 @@ def ecarts_codex(texte: str) -> list:
                 parcourir(v)
 
     parcourir(reglages)
+    if re.search(r"dangerously[-_]bypass", texte) and "option de contournement du bac à sable" not in ecarts:
+        # Aussi dans une valeur (notify, args d'un serveur MCP) ou un commentaire : dans le doute, c'est non.
+        ecarts.append("option de contournement du bac à sable")
     return ecarts
 
 
@@ -171,6 +174,10 @@ class LeControleMord(unittest.TestCase):
         if sys.version_info >= (3, 11):
             self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
             self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
+        for texte in ('notify = ["codex", "--dangerously-bypass-approvals-and-sandbox"]\n',
+                      '[mcp_servers.x]\nargs = ["--dangerously-bypass-approvals-and-sandbox"]\n'):
+            with self.subTest(texte=texte):
+                self.assertNotEqual(ecarts_codex(texte), [])
         # Illisible : le texte brut est lu, commentaires compris.
         self.assertNotEqual(ecarts_codex('= # sandbox_mode = "danger-full-access"\n'), [])
 
