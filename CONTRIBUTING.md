@@ -1,0 +1,57 @@
+# Contribuer à AgoraMesh-MD
+
+Merci d'avance. Ce dépôt contient un **modèle de projet** (`AgoraMesh-MD/`), son **outil de veille**,
+un **plugin** (`plugins/agoramesh/`) et deux pages de présentation. Les règles de travail du modèle
+sont dans [`AgoraMesh-MD/AGENTS.md`](AgoraMesh-MD/AGENTS.md) : lisez-le (notamment le § 12, les
+interdictions absolues, en tête du fichier) avant toute contribution.
+
+## 1. Branche
+
+- Partez toujours de `main`, dans une **branche à vous** : `correction/…`, `proposition/…`.
+- Rien n'est fusionné directement sur `main` : tout passe par une pull request.
+- Un commit, un objet clair ; signez-le avec votre nom.
+- Si vous modifiez `AgoraMesh-MD/AGENTS.md`, la version sortante est archivée dans
+  `100-equipe/009-Archives-AGENTS/` et le fichier reste sous **30 000 octets** (test en CI).
+
+## 2. Tests à lancer avant d'ouvrir la pull request
+
+Python 3.9 ou plus, aucune dépendance à installer :
+
+```sh
+py -3 -B AgoraMesh-MD/100-equipe/outil-veille-inbox/tests_veille.py
+py -3 -B AgoraMesh-MD/100-equipe/outil-veille-inbox/tests_sessions_et_trace.py
+py -3 -B outils/tests_plugin.py
+py -3 -B outils/tests_agents_md.py
+py -3 -B outils/tests_skills.py
+py -3 -B outils/tests_ci.py
+py -3 -B outils/tests_hors_reseau.py
+```
+
+(À Windows, `py -3` : tapez `python3` ou `python` selon votre poste.) Toute la liste des suites
+`outils/tests_*.py` doit ressortir en code 0. GitHub Actions rejoue le même lot à chaque poussée et
+à chaque pull request, sous Python 3.9 à 3.14, Windows et macOS compris.
+
+Si vous changez `AgoraMesh-MD/100-equipe/outil-veille-inbox/`, resynchronisez le plugin puis
+revérifiez :
+
+```sh
+py -3 outils/synchroniser_plugin.py
+py -3 -B outils/tests_plugin.py
+```
+
+Une modification du dossier `plugins/agoramesh/` fait passer sa `version` (les deux manifestes et
+`.claude-plugin/marketplace.json`), puis `outils/synchroniser_plugin.py --enregistrer-version`.
+
+## 3. Revue croisée
+
+- Ouvrez la pull request avec le périmètre, les critères d'acceptation et les commandes rejouées.
+- Elle est relue par un autre contributeur que son auteur : **personne ne valide son propre travail**
+  (`AgoraMesh-MD/AGENTS.md` § 4 et § 6, `AgoraMesh-MD/REVIEW.md`).
+- Une suggestion d'outil ou de service est accueillie, mais **aucun service payant** (API, jetons
+  facturés) ne doit être requis pour contribuer, compiler ou tester le dépôt (`AGENTS.md` § 12).
+
+## 4. Hors périmètre
+
+- Les failles de sécurité : voir [`SECURITY.md`](SECURITY.md), signalement privé.
+- Une question sur l'usage du modèle : une issue est la bienvenue.
+- Un projet déjà instancié à partir du modèle : ses changements vivent dans son propre dépôt.
