@@ -32,7 +32,7 @@ py -3 -B outils/tests_hors_reseau.py
 `outils/tests_*.py` doit ressortir en code 0. GitHub Actions rejoue le même lot à chaque poussée et
 à chaque pull request, sous Python 3.9 à 3.14, Windows et macOS compris.
 
-Pour rejouer le lot sous chaque version sans les installer (facultatif, Linux et macOS), avec
+Pour rejouer le lot sous chaque version sans les installer vous-même (facultatif, Linux et macOS), avec
 [`uv`](https://docs.astral.sh/uv/), qui télécharge chaque interpréteur à la demande :
 
 ```sh
@@ -43,9 +43,10 @@ for v in 3.9 3.10 3.11 3.12 3.13 3.14; do
 done
 ```
 
-Aucune ligne affichée : tout passe. `uv` reste un outil du poste ; le modèle et ses tests n'en
-dépendent pas. L'image Docker `codex-universal` d'OpenAI ne remplace pas cette boucle : elle n'a
-pas Python 3.9.
+Aucune ligne affichée : tout passe. En cas d'`ÉCHEC`, relancez la ligne sans la redirection pour
+voir la cause (`uv` absent ou pas de réseau donnent un `ÉCHEC` pour chaque suite). `uv` reste un
+outil du poste ; le modèle et ses tests n'en dépendent pas. Les versions de Python de l'image
+Docker `codex-universal` d'OpenAI ne suffisent pas : elle n'a pas la 3.9.
 
 Si vous changez `AgoraMesh-MD/100-equipe/outil-veille-inbox/`, resynchronisez le plugin puis
 revérifiez :
