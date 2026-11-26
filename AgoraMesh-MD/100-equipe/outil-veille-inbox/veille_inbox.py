@@ -1271,53 +1271,75 @@ def points_en_attente() -> list[str]:
 # « Inconnu est une réponse » (REVIEW.md § 3) : ce qu'un agent ne peut pas trancher, il le pose en question
 # numérotée dans 005-A-TRANCHER et laisse à l'endroit concerné un marqueur A-TRANCHER(n), cherchable.
 MARQUEUR = re.compile(r"A-TRANCHER\((\d+)\)")
-MARQUEURS_DOSSIERS_EXCLUS = ("099-INBOX-snapshots", "009-Archives-AGENTS", "100-Confidentiel", "outil-veille-inbox")
-# Fichiers en ajout seul : un marqueur cité n'y est pas un marqueur à retirer.
-MARQUEURS_FICHIERS_EXCLUS = ("Log_Works.md", "010-INBOX.md")
+# Seuls les lieux du travail en cours sont parcourus : code, handoffs, chantiers, consignes et briefs. Les revues,
+# décisions, INBOX et archives, Log_Works.md et le CHANGELOG ne se réécrivent pas : un marqueur cité n'y est pas
+# un marqueur à retirer.
+MARQUEURS_LIEUX = ("Dev", "100-equipe/030-Handoffs", "100-equipe/030-Chantiers", "100-equipe/050-Consignes",
+                   "100-equipe/070-Briefs")
+MARQUEURS_DOSSIERS_EXCLUS = ("node_modules", ".venv", "venv", ".git", "__pycache__", "100-Confidentiel")
 MARQUEURS_SUFFIXES = (".md", ".txt", ".json", ".csv", ".yml", ".yaml", ".toml", ".ini",
                       ".py", ".js", ".ts", ".html", ".css", ".sh", ".ps1", ".sql")
 
 
-def statuts_a_trancher() -> dict[int, str]:
-    """Statut de chaque question numérotée de 005-A-TRANCHER : « EN ATTENTE », « RÉSOLU »… (dernier statut écrit)."""
+def statuts_a_trancher() -> tuple[dict[int, str], set[int]] | None:
+    """({numéro : dernier statut écrit}, numéros en double) des questions de 005-A-TRANCHER ; None s'il est illisible."""
     if not _lisible(A_TRANCHER):
-        return {}
+        return None
     texte = re.sub(r"```.*?```", "", A_TRANCHER.read_text(encoding="utf-8", errors="replace"), flags=re.S)
     statuts: dict[int, str] = {}
+    doubles: set[int] = set()
     for bloc in re.split(r"^### ", texte, flags=re.M)[1:]:
         numero = re.match(r"(\d+)\.", bloc)
+        if not numero:
+            continue
+        n = int(numero.group(1))
+        if n in statuts:
+            doubles.add(n)
         valeurs = re.findall(r"\*\*Statut :\*\*\s*([^\n]*)", bloc)
-        if numero:
-            statuts[int(numero.group(1))] = valeurs[-1].strip() if valeurs else "sans statut"
-    return statuts
+        statuts[n] = valeurs[-1].strip() if valeurs else ""
+    return statuts, doubles
+
+
+def _etat_marqueur(n: int, statuts: dict[int, str], doubles: set[int]) -> str | None:
+    """None si la question n attend encore sa réponse ; sinon ce qu'il faut reprendre."""
+    if n in doubles:
+        return "numéro en double dans 005-A-TRANCHER : renuméroter l'une des questions"
+    if n not in statuts:
+        return "question introuvable dans 005-A-TRANCHER"
+    statut = statuts[n].upper()
+    if statut.startswith("EN ATTENTE"):
+        return None
+    if statut.startswith("RÉSOLU") or statut.startswith("RESOLU"):
+        return "RÉSOLU : tranchée, appliquer la réponse et retirer le marqueur"
+    return "statut absent ou illisible dans 005-A-TRANCHER : corriger la question"
 
 
 def marqueurs(racine: Path) -> tuple[list[str], bool]:
-    """Marqueurs A-TRANCHER(n) de Dev/, 100-equipe/ et des fichiers de la racine, avec le statut de la question n.
-    (lignes, propre) : propre si chaque marqueur renvoie à une question encore en attente."""
-    fichiers = sorted(racine.glob("*")) + sorted((racine / "Dev").rglob("*")) + sorted((racine / "100-equipe").rglob("*"))
-    statuts = statuts_a_trancher()
-    lignes, propre = [], True
-    for f in fichiers:
-        rel = f.relative_to(racine)
-        if (f == A_TRANCHER or f.name in MARQUEURS_FICHIERS_EXCLUS or f.name.startswith("_GABARIT") or f.suffix.lower() not in MARQUEURS_SUFFIXES
-                or any(part in MARQUEURS_DOSSIERS_EXCLUS for part in rel.parts) or not _lisible(f)):
-            continue
-        try:
-            texte = f.read_bytes().decode("utf-8", errors="replace")
-        except OSError:
-            continue
-        for n, ligne in enumerate(texte.split("\n"), 1):
-            for m in MARQUEUR.finditer(ligne):
-                statut = statuts.get(int(m.group(1)))
-                if statut is None:
-                    etat, propre = "question introuvable dans 005-A-TRANCHER", False
-                elif statut.upper().startswith("EN ATTENTE"):
-                    etat = "EN ATTENTE"
-                else:
-                    etat, propre = f"{statut.split(':')[0].strip()} : tranchée, appliquer la réponse et retirer le marqueur", False
-                lignes.append(f"{rel.as_posix()}:{n} : {m.group(0)} -> {etat}")
-    return lignes, propre
+    """Marqueurs A-TRANCHER(n) des lieux du travail en cours, avec l'état de la question n. (lignes, propre) :
+    propre si chaque marqueur renvoie à une question encore en attente. Un fichier lié ou illisible est nommé."""
+    statuts, doubles = statuts_a_trancher() or (None, set())
+    lignes, ignores, propre = [], [], True
+    for lieu in MARQUEURS_LIEUX:
+        for f in sorted((racine / lieu).rglob("*")):
+            rel = f.relative_to(racine)
+            if (f.name.startswith("_GABARIT") or f.suffix.lower() not in MARQUEURS_SUFFIXES
+                    or any(part in MARQUEURS_DOSSIERS_EXCLUS for part in rel.parts) or f.is_dir()):
+                continue
+            if not _lisible(f):
+                ignores.append(f"{rel.as_posix()} (lien symbolique ou fichier spécial, non suivi)")
+                continue
+            try:
+                texte = f.read_bytes().decode("utf-8", errors="replace")
+            except OSError as erreur:
+                ignores.append(f"{rel.as_posix()} (illisible : {erreur.strerror})")
+                continue
+            for k, ligne in enumerate(texte.split("\n"), 1):
+                for m in MARQUEUR.finditer(ligne):
+                    etat = ("005-A-TRANCHER absent, lié hors du projet ou illisible : marqueur non vérifié"
+                            if statuts is None else _etat_marqueur(int(m.group(1)), statuts, doubles))
+                    propre = propre and etat is None
+                    lignes.append(f"{rel.as_posix()}:{k} : {m.group(0)} -> {etat or 'EN ATTENTE'}")
+    return lignes + [f"ignoré : {i}" for i in ignores], propre
 
 
 # ---------------------------------------------------------------- Garde-fous sans modèle (AGENTS.md § 9 et § 12)
@@ -2006,7 +2028,7 @@ def main() -> int:
                     help="chercher les secrets probables dans 100-equipe/ (sauf 100-Confidentiel/) et Log_Works.md, "
                          "valeurs masquées ; code 1 s'il y en a, à joindre à la demande de feu vert de commit")
     ap.add_argument("--marqueurs", action="store_true",
-                    help="lister les marqueurs A-TRANCHER(n) laissés dans le projet, avec le statut de la question n "
+                    help="lister les marqueurs A-TRANCHER(n) laissés dans Dev/, les handoffs, chantiers, consignes et briefs, avec le statut de la question n "
                          "de 005-A-TRANCHER ; code 1 si l'une est tranchée ou introuvable (marqueur à retirer ou à corriger)")
     ap.add_argument("--relance", action="store_true",
                     help="liste de relance du chef de projet : tâches non closes de chaque membre, bloquées puis "
@@ -2052,9 +2074,10 @@ def main() -> int:
     if args.marqueurs:
         lignes, propre = marqueurs(ICI.parent.parent)
         if not lignes:
-            print("Marqueurs : aucun A-TRANCHER(n) dans le projet.")
+            print("Marqueurs : aucun A-TRANCHER(n) dans Dev/ ni dans les handoffs, chantiers, consignes et briefs.")
             return 0
-        print(f"Marqueurs : {len(lignes)} A-TRANCHER(n)" + ("" if propre else " ; à reprendre : ceux qui ne sont pas EN ATTENTE")
+        print(f"Marqueurs : {sum(not l.startswith('ignoré') for l in lignes)} A-TRANCHER(n)"
+              + ("" if propre else " ; à reprendre : ceux qui ne sont pas EN ATTENTE")
               + "\n")
         print("\n".join(f"- {l}" for l in lignes))
         return 0 if propre else 1
