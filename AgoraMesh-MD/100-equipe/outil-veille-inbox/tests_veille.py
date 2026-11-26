@@ -613,7 +613,7 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
          "écriture impossible : le rapport seul qui ne s'écrit pas est aussi une alerte", sortie[:300])
     lien_apparu = entete + "v.ecrire_sur = lambda *a, **k: False\nprint(v.rapport_et_etat('Lien Apparu')[0])"
     code, sortie = lancer(["-c", lien_apparu, str(outil)])
-    note(code == 0 and "fichier de la veille non écrit" in sortie and "lien symbolique apparu" in sortie,
+    note(code == 0 and "fichier de la veille non écrit" in sortie and "devenu lien symbolique, dossier ou fichier spécial" in sortie,
          "écriture refusée au dernier moment (lien apparu) : l'alerte se voit aussi", sortie[:500])
     lecture_seule = (entete + "v.os.access = lambda *a, **k: False\nsys.argv = ['veille_inbox.py', '--agent', 'Sans Droit', '--etat']\n"
                      "sys.exit(v.main())")

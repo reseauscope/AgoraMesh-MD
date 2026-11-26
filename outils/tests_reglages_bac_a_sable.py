@@ -63,26 +63,35 @@ def ecarts_sandbox(reglages: dict) -> list:
     return ecarts
 
 
-def sans_commentaires(texte: str) -> str:
-    """Retire les commentaires TOML (« # » hors chaîne) : une option citée en commentaire n'a pas d'effet."""
-    lignes = []
-    for ligne in texte.splitlines():
-        guillemet, garde = "", []
-        for i, c in enumerate(ligne):
-            if guillemet:
-                if c == guillemet and not (guillemet == '"' and ligne[i - 1] == "\\"):
-                    guillemet = ""
-            elif c in "\"'":
-                guillemet = c
-            elif c == "#":
-                break
-            garde.append(c)
-        lignes.append("".join(garde))
-    return "\n".join(lignes)
-
-
 def ecarts_codex(texte: str) -> list:
-    texte = sans_commentaires(texte)
+    """Avec tomllib (Python 3.11+), on lit les valeurs : un commentaire ne règle rien. Sans tomllib ou
+    sur un fichier illisible, on cherche dans le texte brut, commentaires compris (dans le doute, c'est non)."""
+    try:
+        import tomllib
+        reglages = tomllib.loads(texte)
+    except (ImportError, ValueError):
+        return ecarts_codex_texte(texte)
+    ecarts = []
+
+    def parcourir(valeur):
+        if isinstance(valeur, dict):
+            for k, v in valeur.items():
+                if k == "sandbox_mode" and v == "danger-full-access":
+                    ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
+                elif k == "network_access" and v is True:
+                    ecarts.append("network_access = true ouvre le réseau aux commandes")
+                elif re.search(r"dangerously[-_]bypass", k) and v:
+                    ecarts.append("option de contournement du bac à sable")
+                parcourir(v)
+        elif isinstance(valeur, list):
+            for v in valeur:
+                parcourir(v)
+
+    parcourir(reglages)
+    return ecarts
+
+
+def ecarts_codex_texte(texte: str) -> list:
     ecarts = []
     if re.search(r'sandbox_mode\s*=\s*["\']danger-full-access["\']', texte):
         ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
@@ -149,11 +158,21 @@ class LeControleMord(unittest.TestCase):
                 self.assertNotEqual(ecarts_codex(texte), [])
         self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write"\n'), [])
         self.assertEqual(ecarts_codex("[sandbox_workspace_write]\nnetwork_access = false\n"), [])
-        # Un commentaire ne règle rien ; un « # » dans une chaîne n'ouvre pas de commentaire.
-        self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
-        self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
-        self.assertNotEqual(ecarts_codex('note = "#"\nsandbox_mode = "danger-full-access"\n'), [])
-        self.assertNotEqual(ecarts_codex('a = "x # y" ; sandbox_mode = "danger-full-access"\n'), [])
+        # Un commentaire ne règle rien ; un « # » dans une chaîne ne cache rien.
+        pieges = ('sandbox_workspace_write = { writable_roots = ["""a " # """], network_access = true }\n',
+                  "sandbox_workspace_write = { writable_roots = ['''it's # '''], network_access = true }\n",
+                  'sandbox_workspace_write = { writable_roots = ["""a\n#"""], network_access = true }\n',
+                  'sandbox_workspace_write = { b = "x\\\\", c = "#", network_access = true }\n',
+                  "profiles = { p = { n = '''x'y # ''', sandbox_mode = \"danger-full-access\" } }\n")
+        for texte in pieges:
+            with self.subTest(texte=texte):
+                self.assertNotEqual(ecarts_codex(texte), [])
+                self.assertNotEqual(ecarts_codex_texte(texte), [])
+        if sys.version_info >= (3, 11):
+            self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
+            self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
+        # Illisible : le texte brut est lu, commentaires compris.
+        self.assertNotEqual(ecarts_codex('= # sandbox_mode = "danger-full-access"\n'), [])
 
 
 if __name__ == "__main__":
