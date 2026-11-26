@@ -89,6 +89,10 @@ jobs:
         env:
           PYTHONUTF8: "1"
         run: python -B outils/tests_ci.py
+      - name: Liste blanche du .gitignore racine
+        env:
+          PYTHONUTF8: "1"
+        run: python -B outils/tests_gitignore.py
       # Partie mécanique de l'essai à blanc (outils/essai-a-blanc/) : aucun modèle appelé, aucun service payant.
       - name: Essai à blanc (projet fictif et corrigé)
         env:
