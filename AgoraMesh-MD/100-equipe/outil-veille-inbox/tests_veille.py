@@ -1764,16 +1764,47 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
         return d["permissionDecision"] == "ask" and "seul l'orchestrateur (Opus" in d["permissionDecisionReason"]
 
     for cmd in ("git commit -m x", "git push", "git push origin main", "git -C Dev commit -am x", "git add -A && git commit -m x",
-                "GIT_AUTHOR_NAME=x git commit --amend", "git.exe push", "git commit -m \"revue : rm Dev/a.py refusé\""):
-        note(accord2(cmd, "Fable") and accord2(cmd, "Sol"), f"commit : « {cmd} » demande l'accord pour le développeur et l'auditeur")
-        note(passe2(shell2(cmd), "Opus"), f"commit : « {cmd} » passe pour l'orchestrateur")
-    note(accord2("git push", "Fable", "PowerShell"), "commit : même accord demandé par l'outil PowerShell")
-    for cmd in ("git status", "git log --oneline", "git commit-tree abc", "git diff HEAD~1", "legit commit",
-                "cat <<FIN >> 100-equipe/040-Revues/r.md\ngit commit -m x\nFIN", "git show pushed", "digit push"):
-        note(passe2(shell2(cmd), "Fable"), f"commit : {cmd[:40]!r} ne demande rien")
-    sans_cle["orchestrateur"] = "{{ORCHESTRATEUR}}"
-    (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
-    note(passe2(shell2("git commit -m x"), "Fable"), "commit : clé « orchestrateur » non renseignée, aucun effet")
+                "GIT_AUTHOR_NAME=x git commit --amend", "git.exe push", "git commit -m \"revue : rm Dev/a.py refusé\"",
+                "git -c user.name=x commit -m x", "command git commit -m x", "/usr/bin/git push", "(git push)", "sh -c 'git push'",
+                "git -c user.name=x \\\ncommit -m x", "GIT COMMIT -m x", "git --git-dir=.git --work-tree . push",
+                "git commit -m \"$(cat <<'FIN'\ntitre\nFIN\n)\""):
+        note(accord2(cmd, "Fable") and accord2(cmd, "Sol"), f"commit : {cmd[:44]!r} demande l'accord pour le développeur et l'auditeur")
+        note(passe2(shell2(cmd), "Opus"), f"commit : {cmd[:44]!r} passe pour l'orchestrateur")
+    note(accord2("git push", "Fable", "PowerShell") and accord2("& 'C:\\Program Files\\Git\\cmd\\git.exe' push", "Fable", "PowerShell"),
+         "commit : même accord demandé par l'outil PowerShell")
+    note(accord2("git push", "fable") and passe2(shell2("git push"), "OPUS") and passe2(shell2("git push"), " Opus "),
+         "commit : nom de l'agent comparé sans la casse ni les espaces")
+    # Ce qui cite un commit sans en lancer un ne demande rien : texte, commentaire, recherche, autre sous-commande.
+    for cmd in ("git status", "git log --oneline", "git commit-tree abc", "git diff HEAD~1", "legit commit", "git show pushed",
+                "digit push", "cat <<FIN >> 100-equipe/040-Revues/r.md\ngit commit -m x\nFIN",
+                "echo \"- prêt : git diff joint, merci de faire le commit\" >> 100-equipe/010-INBOX.md",
+                "printf '%s\\n' 'après le git push de Opus' >> 100-equipe/010-INBOX.md", "echo git commit",
+                "git stash push -u -m tag", "grep -rn \"git commit\" .", "rg 'git push' Dev", "git grep -n commit",
+                "git log --grep commit", "git log --grep \"feu vert commit\"", "git status # avant commit",
+                "git reset --soft HEAD~1 # défait le commit", "git help commit", "git config push.default simple",
+                "git cat-file commit HEAD", "git diff -- push.md", "git show commit.txt", "git tag -a v1 -m \"avant push\"",
+                "python3 tools/git/sync.py push", "git add Dev/commit.py", "git checkout commit-guard"):
+        note(passe2(shell2(cmd), "Fable"), f"commit : {cmd[:44]!r} ne demande rien")
+    note(passe2({"tool_name": "apply_patch", "tool_input": {"command": "*** Begin Patch\n*** Add File: Dev/n.md\n+git commit -m x\n*** End Patch"}}, "Fable"),
+         "commit : un correctif apply_patch qui cite « git commit » ne demande rien")
+    note(passe2({"tool_name": "mcp__poste__start_process", "tool_input": {"command": "git commit -m x"}}, "Fable"),
+         "commit : un outil MCP n'est pas vu (limite dite)")
+    # Ordre des gardes : un refus l'emporte toujours sur la demande d'accord.
+    for cmd in ("git commit -m x; echo x > 100-equipe/010-INBOX.md", "sed -i 1d 100-equipe/010-INBOX.md && git push"):
+        note(refus2(shell2(cmd), "Fable", "ajout seul"), f"commit : {cmd[:44]!r} refusé pour l'INBOX, pas soumis à accord")
+    note(refus2(shell2("rm Dev/a.py && git commit -m x"), "Sol", "auditeur"), "commit : la garde de rôle de l'auditeur passe avant la demande d'accord")
+    (racine / "STOP.md").write_text("Pause.\n", encoding="utf-8")
+    note(refus2(shell2("git commit -m x"), "Fable", "arrêt d'urgence"), "commit : STOP.md passe avant la demande d'accord")
+    (racine / "STOP.md").unlink()
+    debut = time.monotonic()
+    note(passe2(shell2("git x " * 60_000), "Fable") and time.monotonic() - debut < 5, "commit : 60 000 « git x » jugés en moins de cinq secondes")
+    for valeur in ("{{ORCHESTRATEUR}}", None):
+        if valeur is None:
+            sans_cle.pop("orchestrateur")
+        else:
+            sans_cle["orchestrateur"] = valeur
+        (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
+        note(passe2(shell2("git commit -m x"), "Fable"), f"commit : clé « orchestrateur » {'absente' if valeur is None else 'non renseignée'}, aucun effet")
     sans_cle["orchestrateur"] = "Opus"
     (outil / "agents-ide.json").write_text(json.dumps(sans_cle), encoding="utf-8")
 
