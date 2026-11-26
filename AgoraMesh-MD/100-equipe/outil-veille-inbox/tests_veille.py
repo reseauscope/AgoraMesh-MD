@@ -1040,6 +1040,62 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--controle-secrets"], capture_output=True,
                        text=True, encoding="utf-8", env=env_garde, cwd=tmp)
     note(p.returncode == 0 and "aucun secret" in p.stdout, "commande --controle-secrets : rien à signaler, code 0", p.stdout[:300])
+    # Marqueurs A-TRANCHER(n) : « inconnu est une réponse » (REVIEW.md § 3), cherchable et suivi jusqu'à la réponse
+    def marqueurs_cli() -> tuple[int, str]:
+        p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--marqueurs"], capture_output=True,
+                           text=True, encoding="utf-8", env=env_garde, cwd=tmp)
+        return p.returncode, p.stdout + p.stderr
+    code, sortie = marqueurs_cli()
+    note(code == 0 and "aucun A-TRANCHER" in sortie, "marqueurs : aucun marqueur, code 0", sortie[:300])
+    a_trancher = outil.parent / "005-A-TRANCHER-CHEF-DE-PROJET.md"
+    dev = Path(tmp) / "Dev"
+    dev.mkdir(exist_ok=True)
+    (dev / "a.py").write_text("x = 1\nformat = None  # A-TRANCHER(1) : CSV ou JSON\n", encoding="utf-8")
+    code, sortie = marqueurs_cli()
+    note(code == 1 and "A-TRANCHER(1) -> 005-A-TRANCHER absent" in sortie,
+         "marqueurs : 005-A-TRANCHER absent, marqueur non vérifié, code 1", sortie[:400])
+    a_trancher.write_text("# À trancher\n\n```\n### 9. Gabarit\n- **Statut :** EN ATTENTE\n```\n\n"
+                          "### 1. Format\n- **Statut :** EN ATTENTE\n\n"
+                          "### 2. Base\n- **Statut :** EN ATTENTE\n- **Statut :** RÉSOLU (2026-11-26 10:00) : option 1\n\n"
+                          "### 3. Seuil\n- **Statut** : EN ATTENTE\n\n"
+                          "### 4. Nom\n- **Statut :** EN ATTENTE\n\n### 4. Doublon\n- **Statut :** RÉSOLU (2026-11-26) : x\n",
+                          encoding="utf-8")
+    code, sortie = marqueurs_cli()
+    note(code == 0 and "Dev/a.py:2 : A-TRANCHER(1) -> EN ATTENTE" in sortie, "marqueurs : question en attente, code 0", sortie[:400])
+    (dev / "b.md").write_text("Base : A-TRANCHER(2). Seuil : A-TRANCHER(9).\nA-TRANCHER(3) A-TRANCHER(4)\n",
+                              encoding="utf-8")
+    revues = outil.parent / "040-Revues"
+    revues.mkdir(exist_ok=True)
+    (revues / "20261126-revue-x-par-Sol.md").write_text("Le marqueur A-TRANCHER(2) renvoie à une question tranchée.\n",
+                                                        encoding="utf-8")
+    (outil.parent / "010-INBOX-archive-2026-11.md").write_text("répond à A-TRANCHER(2)\n", encoding="utf-8")
+    (Path(tmp) / "Log_Works.md").write_text("ok, cité : A-TRANCHER(2)\n", encoding="utf-8")
+    code, sortie = marqueurs_cli()
+    note(code == 1 and "Dev/b.md:1 : A-TRANCHER(2) -> RÉSOLU : tranchée, appliquer la réponse et retirer le marqueur" in sortie
+         and "A-TRANCHER(9) -> question introuvable" in sortie, "marqueurs : question tranchée et question introuvable "
+         "(gabarit en bloc de code) signalées, code 1", sortie[:800])
+    note("A-TRANCHER(3) -> statut absent ou illisible" in sortie and "A-TRANCHER(4) -> numéro en double" in sortie,
+         "marqueurs : statut illisible et numéro en double signalés, jamais tenus pour tranchés", sortie[:800])
+    note("Log_Works.md" not in sortie and "040-Revues" not in sortie and "archive" not in sortie,
+         "marqueurs : revues, archives de l'INBOX et Log_Works.md, qui ne se réécrivent pas, ignorés", sortie[:800])
+    hors = Path(tmp).parent / f"{Path(tmp).name}-hors.py"
+    hors.write_text("A-TRANCHER(99)\n", encoding="utf-8")
+    try:
+        (dev / "lie.py").symlink_to(hors)
+        lien = True
+    except OSError:
+        lien = False
+    if lien:
+        (dev / "b.md").unlink()
+        code, sortie = marqueurs_cli()
+        note(code == 0 and "ignoré : Dev/lie.py (lien symbolique" in sortie and "A-TRANCHER(99)" not in sortie,
+             "marqueurs : fichier lié hors du projet nommé et non suivi", sortie[:400])
+        (dev / "lie.py").unlink()
+    hors.unlink()
+    for f in (dev / "a.py", dev / "b.md", a_trancher, revues / "20261126-revue-x-par-Sol.md",
+              outil.parent / "010-INBOX-archive-2026-11.md"):
+        f.unlink(missing_ok=True)
+    (Path(tmp) / "Log_Works.md").write_text("ok\n", encoding="utf-8")
     # États ok, alerte, panne : en tête du rapport, et en JSON avec --etat (code 0, 1, 2)
     def etat_cli() -> tuple[int, dict]:
         p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), "--etat"], capture_output=True,

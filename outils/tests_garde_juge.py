@@ -125,6 +125,19 @@ class Garde(unittest.TestCase):
         self.assertEqual(code, 0, sortie)
         self.assertNotIn("supprimé", sortie)
 
+    def test_renomme_hors_motif(self):
+        self.git("mv", "outils/tests_x.py", "outils/verifs_x.py")
+        self.commit("renomme hors motif")
+        code, sortie = self.garde()
+        self.assertEqual(code, 1, sortie)
+        self.assertIn("renommé en outils/verifs_x.py", sortie)
+        self.assertNotIn("supprimé", sortie)
+
+    def test_ligne_finale_depuis_le_depart(self):
+        code, sortie = self.garde()
+        self.assertEqual(code, 0, sortie)
+        self.assertIn("depuis le départ de la branche", sortie)
+
     def test_motif_au_singulier(self):
         self.ecrire("outils/tests_x.py", TESTS.replace("    assert h()\n", ""))
         self.commit("retire h\n\nTest retiré : assert h(), fonction h supprimée")

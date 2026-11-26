@@ -64,6 +64,9 @@ MUTATIONS = (
     ("M7", "un § 5 de revue vide prend pour verdict le titre qui le suit",
      '                if suite.strip().startswith("#"):\n                    return ""\n',
      '                if False:\n                    return ""\n'),
+    ("M8", "un marqueur A-TRANCHER(n) dont la question est tranchée passe pour en attente",
+     '    if statut.startswith("EN ATTENTE"):\n        return None\n',
+     '    if True:\n        return None\n'),
 )
 
 
