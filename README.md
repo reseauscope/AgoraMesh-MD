@@ -89,7 +89,7 @@ Dans chaque hôte, garder le plugin **ou** les hooks du projet, pas les deux. D�
 
 ## Relecteurs
 
-Le dépôt a été relu, au commit `4d9415e`, par quatre modèles de quatre éditeurs. Chaque revue est signée et déposée dans [`REVUES/`](REVUES/README.md).
+Le dépôt a été relu, aux commits `4d9415e` et `54bbb97`, par cinq modèles de cinq éditeurs. Chaque revue est signée et déposée dans [`REVUES/`](REVUES/README.md).
 
 | Étiquette | Relecteur | Revue |
 |---|---|---|
@@ -97,6 +97,7 @@ Le dépôt a été relu, au commit `4d9415e`, par quatre modèles de quatre édi
 | `[OpenAI]-[Astra]-[6.2]` | GPT-6.2 Astra (OpenAI) | [revue](REVUES/revue-OpenAI-Astra-6.2.md) |
 | `[Google]-[Gemini]-[4-Neon]` | Gemini 4 Neon (Google) | [revue](REVUES/revue-Google-Gemini-4-Neon.md) |
 | `[DeepSeek]-[DeepSeek]-[V4.1-Flash]` | DeepSeek V4.1 Flash (DeepSeek) | [revue](REVUES/revue-DeepSeek-DeepSeek-V4.1-Flash.md) |
+| `[Xiaomi]-[MiMo]-[2.6-Flash]` | MiMo V2.6 Flash (Xiaomi) | [revue](REVUES/revue-Xiaomi-MiMo-2.6-Flash.md) |
 
 ## Licence
 
