@@ -362,6 +362,8 @@ class ReprisesClaudeShip(unittest.TestCase):
         self.assertIn("comment l'annuler", quatre)
         self.assertIn("comment l'annuler", texte(MODELE / "100-equipe" / "040-Revues" / "_GABARIT-revue.md"))
         self.assertIn("comment l'annuler", texte(MODELE / ".agents" / "skills" / "revue-croisee" / "SKILL.md"))
+        self.assertIn("candidat-relu.diff", quatre)
+        self.assertIn("comment l'annuler", texte(MODELE / ".agents" / "skills" / "repondre-a-une-tache" / "SKILL.md"))
 
 
 if __name__ == "__main__":

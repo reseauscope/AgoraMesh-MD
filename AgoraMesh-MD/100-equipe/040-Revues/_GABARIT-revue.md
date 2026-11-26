@@ -87,7 +87,7 @@ GO | GO après corrections | NO-GO | Arbitrage requis
 
 - **Revues NO-GO déjà rendues sur ce lot :** <0 ou 1>. S'il y en a déjà une et que celle-ci conclurait encore au NO-GO, le verdict est « arbitrage requis » (skill `revue-croisee`).
 
-- **NO-GO** : au moins un constat bloquant `[vérifié]`. Citer son numéro.
+- **NO-GO** : au moins un constat bloquant `[vérifié]`. Citer son numéro. La contre-vérification part, comme après « GO après corrections », de la liste des corrections de l'exécutant (`REVIEW.md` § 4).
 - **GO après corrections** : aucun bloquant, mais des constats importants à corriger avant le commit. Citer leurs numéros. La contre-vérification porte sur eux seuls, plus tout ce que les corrections ont touché, et nomme le nouveau candidat relu. Elle part de la réponse de l'exécutant, une ligne par constat corrigé avec les fichiers changés et comment l'annuler (`REVIEW.md` § 4) : une correction absente de cette liste n'est pas couverte.
 - **GO** : aucun constat bloquant ni important, et **tous les critères du § 1 conformes** ; les mineurs et les remarques peuvent attendre.
 - **Arbitrage requis** : un constat dépend d'un choix qui revient au chef de projet (`AGENTS.md` § 7 bis), ou un critère est non rejoué ou impossible à rejouer, ou le lot aurait un deuxième NO-GO. Citer les numéros.

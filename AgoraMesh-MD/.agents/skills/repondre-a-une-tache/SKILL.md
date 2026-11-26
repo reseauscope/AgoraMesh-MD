@@ -80,7 +80,7 @@ Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que 
 | `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET` | le destinataire | rien : la tâche reste ouverte | une réponse au statut final |
 | `REFUS`, motivé | le destinataire | sa tâche | l'auteur de la tâche la confie autrement ou pose un point à trancher (`AGENTS.md` § 7 bis) |
 | `PRÊT POUR LA REVUE` | l'exécutant, `à` l'auditeur | sa tâche, pas le chantier ; il ouvre la revue | le verdict de l'auditeur |
-| `FAIT. GO après corrections.`, `FAIT. NO-GO.` | l'auditeur, `à` l'exécutant | la revue demandée | corrections, puis contre-vérification par le même auditeur ; au 2e NO-GO du même lot, l'auditeur rend « arbitrage requis » |
+| `FAIT. GO après corrections.`, `FAIT. NO-GO.` | l'auditeur, `à` l'exécutant | la revue demandée | l'exécutant garde le diff du candidat relu, corrige, puis répond une ligne par constat corrigé : `Constat <n> : <fichiers changés> ; comment l'annuler : <commande>`, et le nouveau candidat (`REVIEW.md` § 4) ; contre-vérification par le même auditeur ; au 2e NO-GO du même lot, l'auditeur rend « arbitrage requis » |
 | `FAIT. GO.`, `FAIT. Arbitrage requis.` | l'auditeur, `à` l'orchestrateur | la revue demandée | feu vert du chef de projet (`AGENTS.md` § 6), ou point à trancher (`AGENTS.md` § 7 bis) |
 | `FAIT` | le destinataire de toute autre tâche | sa tâche | aucune |
 | `LOT CLOS` | l'orchestrateur, après le commit | le chantier | mise à jour de `ETAT-DU-PROJET.md` |
