@@ -15,6 +15,8 @@
 # 010-INBOX.md ou d'AGENTS.md ; refus de tout outil d'écriture dont l'entrée nomme 010-INBOX.md,
 # même un ajout ou un autre fichier qui la cite (dans le doute, c'est non : sans Python, l'ajout
 # seul ne peut pas être vérifié). Hors d'un projet AgoraMesh-MD (plugin), rien. Le code de sortie est toujours 0.
+# L'arrêt d'urgence, lui, ne dépend pas de Python : tant que STOP.md existe à la racine du projet, tout
+# outil d'écriture et toute commande sont refusés ici même (AGENTS.md § 7), et l'avis de panne le dit.
 #
 # Copie octet pour octet dans plugins/agoramesh/scripts/ (outils/synchroniser_plugin.py).
 # Fins de ligne LF obligatoires : le dépôt garde ses octets (.gitattributes « -text »).
@@ -45,10 +47,26 @@ if [ -f "$ICI/lancer_veille.py" ]; then
     [ "$n" = "$d" ] && exit 0
     d=$n
   done
+  racine=$d
+else
+  racine=$ICI/../..
 fi
 
 MOTIF="Python 3.9 ou plus introuvable : ni python3, ni python, ni py"
 PANNE="VEILLE INBOX EN PANNE ($MOTIF). État : panne. Le rapport automatique n'a pas pu être établi : lisez 100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non (AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la veille, et signalez la panne au chef de projet. Mode dégradé tant que dure la panne : commencez chaque réponse par « [DÉGRADÉ : veille en panne] », ne faites que du régime L (AGENTS.md § 6), dites ce que vous n'avez pas pu vérifier ; au retour de la veille, relisez AGENTS.md et l'INBOX avant toute autre action."
+if [ -f "$racine/STOP.md" ]; then
+  ARRET="ARRÊT D'URGENCE : STOP.md existe à la racine du projet (AGENTS.md § 7). Aucune écriture ni commande tant que ce fichier existe ; la lecture reste permise. Dites au chef de projet où vous en êtes et attendez qu'il retire STOP.md lui-même."
+  case "$evenement" in
+    demarrage|message)
+      printf '%s\n' "$ARRET"
+      ;;
+    ecriture)
+      cat >/dev/null
+      printf '%s\n' "{\"hookSpecificOutput\": {\"hookEventName\": \"PreToolUse\", \"permissionDecision\": \"deny\", \"permissionDecisionReason\": \"Refusé par la veille AgoraMesh : $ARRET\"}}"
+      exit 0
+      ;;
+  esac
+fi
 case "$evenement" in
   demarrage|message)
     printf '%s\n' "$PANNE"

@@ -197,7 +197,7 @@ Le fichier reste en ajout seul, hors la ligne de statut de ses propres questions
 - {{DONNEES_SENSIBLES_DU_PROJET}} : jamais copiées hors du projet ni transmises à un service externe sans accord du chef de projet. Seuls des jeux de test synthétiques ou anonymisés sont versionnés.
 - `{{CORPUS_LOCAL}}/` *(optionnel)* : données réelles locales, en lecture seule (§ 5) ; toute exception (captures par un agent) passe par une décision écrite.
 - `100-Confidentiel/` : secrets, clés d'API et données personnelles, uniquement là ; lisible pour exécuter un script, jamais recopié ni affiché.
-- Aucun secret, jeton ni mot de passe dans `100-equipe/`, le dépôt ou le code versionné ; clés et jetons masqués dans les journaux. `veille_inbox.py --controle-secrets` parcourt `100-equipe/` (sauf `100-Confidentiel/`) et `Log_Works.md`, code 1 s'il en trouve (ce qu'il cherche, ses limites : charte § 9.2). Un secret trouvé n'est ni recopié ni utilisé : le chef de projet le fait révoquer.
+- Aucun secret, jeton ni mot de passe dans `100-equipe/`, le dépôt ou le code versionné ; clés et jetons masqués dans les journaux. `veille_inbox.py --controle-secrets` parcourt `100-equipe/` (sauf `100-Confidentiel/`), `Log_Works.md` et `Dev/`, code 1 s'il en trouve (ce qu'il cherche, ses limites : charte § 9.2). Un secret trouvé n'est ni recopié ni utilisé : le chef de projet le fait révoquer.
 - **Sessions d'IDE** (conversations enregistrées) : restent sur le poste, ni versionnées, ni copiées dans `100-equipe/`, ni chargées en ligne ; les partager relève du régime D. Une revue n'en cite qu'un extrait, clés masquées, avec l'empreinte SHA-256 du fichier.
 
 ## 10. Environnement

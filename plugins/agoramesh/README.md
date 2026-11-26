@@ -10,7 +10,7 @@ Le plugin est **facultatif** : l'installation manuelle (`LISEZ-MOI.md` du modèl
 
 - Cinq hooks, les mêmes que l'installation manuelle : `SessionStart`, `UserPromptSubmit`, `PreToolUse`, `PostToolUse`, `Stop`. Le filtre de `PostToolUse` réunit ceux de Codex et de Claude Code (`Bash`, `PowerShell`, `Grep`, et tout outil dont le nom contient « read ») ; celui de `PreToolUse` aussi (`Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Bash`, `PowerShell`, `apply_patch`).
 - `PreToolUse` refuse toute réécriture de `010-INBOX.md`, qui est en ajout seul (`AGENTS.md` § 7) ; l'ajout en fin de fichier passe. Il applique aussi l'arrêt d'urgence (`STOP.md` à la racine du projet) et la garde de rôle de l'auditeur (clé `auditeur` d'`agents-ide.json`). `Stop` rappelle une fois par session la passation (entrée INBOX, Point de reprise), sans jamais commiter. Si la veille tombe en panne, l'agent reçoit `VEILLE INBOX EN PANNE (<motif>)` au lieu d'un silence.
-- Python 3.9 ou plus, cherché sous `python3`, `python` puis `py` par `scripts/veille.sh` (copie de celui du modèle). Sans Python utilisable, l'agent lit « VEILLE INBOX EN PANNE » et toute écriture qui nomme `010-INBOX.md` est refusée. Aucune dépendance, aucun accès réseau.
+- Python 3.9 ou plus, cherché sous `python3`, `python` puis `py` par `scripts/veille.sh` (copie de celui du modèle). Sans Python utilisable, l'agent lit « VEILLE INBOX EN PANNE », toute écriture qui nomme `010-INBOX.md` est refusée, et l'arrêt d'urgence (`STOP.md`) reste appliqué par le lanceur lui-même. Aucune dépendance, aucun accès réseau.
 - Claude Code 2.1.295 ou plus (`engines` du manifeste) : le contrôle avant écriture est réglé sur `"onFailure": "block"`, qu'une version plus ancienne ignorerait. **Sous Windows, Git for Windows est requis** pour Claude Code, qui lance `command` par Git Bash et ignore `commandWindows` ; Codex sous Windows lance `commandWindows` (`python` direct).
 - Hors d'un projet AgoraMesh-MD (pas de `100-equipe/010-INBOX.md` dans le dossier de la session ni au-dessus), il ne fait rien et ne dit rien.
 - Il reconnaît l'hôte tout seul : Codex fournit `PLUGIN_ROOT`, Claude Code seulement `CLAUDE_PLUGIN_ROOT`. L'agent est lu dans `agents-ide.json` sous la clé `codex` ou `claude`, comme avec l'installation manuelle, et chaque hôte garde son pointeur de lecture.
@@ -71,7 +71,7 @@ Le reste du modèle (`AGENTS.md`, `.agents/`, `.claude/skills/`, `100-equipe/`) 
 
 ## Version
 
-Le plugin a **sa propre version** (0.4.5 depuis le 2026-11-26), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
+Le plugin a **sa propre version** (0.4.6 depuis le 2026-11-26), distincte de celle du modèle (`AgoraMesh-MD/VERSION`). Les deux manifestes et le catalogue Claude portent la même ; un test l'impose.
 
 Elle change à **chaque** modification du dossier `plugins/agoramesh/`, même d'un texte. Claude Code range le plugin installé sous sa version (`~/.claude/plugins/cache/agoramesh-md/agoramesh/<version>/`) : tant qu'elle ne change pas, `claude plugin update` répond « already at the latest version » et garde l'ancien code, même si `main` a avancé `[vérifié]` (Claude Code 2.1.332, mise à jour simulée). Codex, lui, redemande l'approbation des hooks dès que le contenu change.
 
