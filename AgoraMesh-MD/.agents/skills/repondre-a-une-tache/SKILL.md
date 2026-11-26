@@ -18,6 +18,13 @@ Règle : `AGENTS.md` § 7. L'INBOX se complète par ajout seul, en fin de fichie
    - `- statut :` un seul libellé. `FAIT`, `LOT CLOS`, `PRÊT POUR LA REVUE`, `REFUS` closent la tâche ; `EN COURS`, `BLOQUÉ` la laissent ouverte. Un commentaire vient après un point : `FAIT. Tests passés.` Qui écrit quel statut, et ce qu'il clôt : « Cycle de vie d'une tâche », ci-dessous. Sens de chaque champ : « Format d'une entrée », ci-dessous.
    - Retirer toute ligne laissée `<…>` : sinon l'entrée est « à vérifier » et ne clôt rien.
 4. Écrire le corps : faits marqués `[vérifié]` ou `[supposé]`, preuve (commande et sortie, chemin relatif, empreinte), ce qui reste. Pour `BLOQUÉ` : ce qui manque et qui peut débloquer. Pour `REFUS` : `- à :` l'auteur de l'entrée refusée, jamais seulement en copie (`AGENTS.md` § 7) ; dans le corps, pourquoi, et quel rôle devrait la recevoir si vous le savez.
+   Pour `PRÊT POUR LA REVUE`, le corps commence par le **compte rendu en cinq champs** (forme reprise d'anthropics/single-agent-loop-kit, pour tout agent qui rend un lot confié), chacun sur sa ligne, même vide (l'auditeur lit un champ vide comme une preuve manquante) :
+   - **Conclusion** : ce qui est livré, en une ou deux phrases ;
+   - **Preuves** : chaque critère `C1`, `C2`… rejoué, avec la commande et ce qu'elle a rendu, puis le candidat (commit de base, empreinte SHA-256) ;
+   - **Actions effectuées** : les fichiers créés ou modifiés, et toute action hors du dépôt (« aucune » sinon) ;
+   - **Confiance** : haute, moyenne ou basse, en un mot, puis la raison si elle n'est pas haute ;
+   - **Réserves** : ce qui n'a pas été vérifié, ce qui changerait la conclusion, « Contraintes du handoff : toutes vérifiées » ou la liste de celles qui ne le sont pas ; « néant » s'il n'y a rien.
+   Viennent ensuite, si besoin, les sessions d'IDE et le reste.
 5. Ajouter l'entrée en fin de fichier, sous le dernier `---`, signature seule sur la dernière ligne, puis `---`.
 6. Relancer la veille : la tâche ne doit plus figurer parmi vos tâches ouvertes (ou figurer « en cours » si le statut n'est pas final). Si l'entrée est signalée hors format ou « à vérifier », écrire une nouvelle entrée correcte, sans modifier la première.
 

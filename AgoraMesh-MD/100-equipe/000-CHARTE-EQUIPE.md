@@ -76,6 +76,30 @@ Règles :
 - La fiche de mission (`090-Decisions/_GABARIT-mission-agent-ponctuel.md`) est facultative : elle sert quand le périmètre est large ou que l'agent est nouveau.
 - Tout changement de rôle est consigné par une décision du chef de projet, et cette charte est mise à jour dans la foulée.
 
+### 3.2 Ajouter un agent, ou en retirer un
+
+Grille reprise d'anthropics/single-agent-loop-kit, qui décide s'il faut replier un sous-agent dans l'agent principal, le fusionner avec un autre ou le garder. Elle sert au chef de projet avant tout changement de composition (§ 3 et § 9.1). Chaque agent de plus coûte une session à relancer, un passage de relais par l'INBOX et un résumé qui perd du détail.
+
+**Un agent séparé se justifie par l'une de ces trois raisons, à écrire dans la décision avec sa preuve :**
+1. **Contexte.** Il lit beaucoup plus que ce dont l'orchestrateur a besoin ensuite : tout le code d'un lot, de longs journaux, un corpus. C'est le cas du développeur.
+2. **Indépendance.** Il vérifie le travail d'un autre sans avoir vu comment il a été produit. C'est le cas de l'auditeur, et c'est pourquoi il n'est jamais replié dans l'orchestrateur ni dans le développeur (`AGENTS.md` § 4).
+3. **Conflit qu'un skill ne règle pas.** Deux rôles ont des consignes qui se contredisent vraiment, ou des droits incompatibles (le développeur écrit dans `Dev/`, l'orchestrateur seul commite).
+
+**Ne justifient pas, à eux seuls, un agent de plus :** un autre éditeur ou un autre modèle disponible ; un style ou une voix propres ; une longue consigne (elle va dans un skill, lu au moment voulu) ; des étapes fixes (elles vont dans un script ou une liste de contrôle, comme `verifier_handoff.py` du skill `dispatch`).
+
+**Verdicts pour la composition par défaut** (`[vérifié]` sur cette charte et `AGENTS.md` § 4) :
+
+| Rôle | Verdict | Pourquoi |
+|---|---|---|
+| Orchestrateur | agent principal | Tient l'INBOX, le dispatch et le commit. |
+| Superviseur-planificateur | replié dans l'orchestrateur | Cadrage, lots et `ETAT-DU-PROJET.md` sont une procédure ; aucune des trois raisons ne tient dans la petite équipe. Il peut redevenir un agent séparé, sur décision du chef de projet, quand le cadrage lit un gros corpus (raison 1). |
+| Développeur | agent séparé, appelé sur un brief | Raison 1 et raison 3. Il travaille d'un handoff aux champs obligatoires, vérifié avant le dispatch, et rend un compte rendu en cinq champs (skill `repondre-a-une-tache`). |
+| Agent ponctuel | agent séparé, appelé sur un brief | Comme le développeur, pour un lot borné. |
+| Auditeur | agent séparé, toujours | Raison 2. |
+| Consultant *(optionnel)* | à ajouter seulement si une raison tient | Le plus souvent, une liste de contrôle d'interface dans la revue suffit ; un domaine qui demande de lire beaucoup (raison 1) ou un regard indépendant de l'auditeur (raison 2) le justifie. |
+
+**À chaque changement de modèle d'un agent**, revoir cette grille : un rôle replié peut redevenir utile, un rôle séparé peut ne plus l'être. Le chef de projet tranche (§ 7 bis d'`AGENTS.md`).
+
 ## 4. Règles de fonctionnement
 
 ### 4.1 Fait vérifié
