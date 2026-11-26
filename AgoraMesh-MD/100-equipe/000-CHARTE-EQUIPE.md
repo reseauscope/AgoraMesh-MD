@@ -3,7 +3,7 @@
 > **Modèle neutre.** Les champs `{{...}}` sont à renseigner à la création du projet.
 
 - **Créée :** {{DATE_CREATION}}
-- **Version :** modèle AgoraMesh-MD 0.2.0
+- **Version :** modèle AgoraMesh-MD 0.3.0
 - **Chef de projet (arbitre) :** {{CHEF_DE_PROJET}}
 - **Orchestrateur :** {{ORCHESTRATEUR}}
 - **Prime sur cette charte :** `AGENTS.md` (racine). En cas de contradiction, `AGENTS.md` l'emporte.
