@@ -1130,10 +1130,10 @@ def resume_relance(texte: str, membres: tuple[str, ...] = (), agent: str = "",
     maintenant = maintenant or datetime.now().astimezone()
     blocs, _, ignores = _blocs_relance(texte, membres, maintenant, timedelta(hours=seuil_heures), None,
                                        limite=RESUME_NOMS_EXAMINES)
-    moi = _norme(agent)
+    moi = _norme(agent.translate(INVISIBLES))
     lignes = []
     for _, _, nom, taches_m in blocs:
-        if moi and _norme(nom) == moi:
+        if moi and _norme(nom.translate(INVISIBLES)) == moi:  # comparé tel qu'il sera affiché (citer)
             continue
         bloquees, dormantes = sum(t[1] for t in taches_m), sum(t[2] for t in taches_m)
         detail = [_accord(n, mot) for n, mot in ((bloquees, "bloquée"), (dormantes, "dormante")) if n]
@@ -1143,9 +1143,10 @@ def resume_relance(texte: str, membres: tuple[str, ...] = (), agent: str = "",
         return ""
     total = len(lignes)
     if total > RESUME_LIGNES:
-        lignes = lignes[:RESUME_LIGNES] + [f"- … et {total - RESUME_LIGNES} autres"]
+        lignes = lignes[:RESUME_LIGNES] + [f"- … et {_accord(total - RESUME_LIGNES, 'autre')}"]
     if ignores:
-        lignes.append(f"- {ignores} autres noms de l'INBOX non examinés ici : voir `--relance`")
+        pl = "s" if ignores > 1 else ""
+        lignes.append(f"- {ignores} autre{pl} nom{pl} de l'INBOX non examiné{pl} ici : voir `--relance`")
     return "\n".join([f"## Sessions à relancer : {total}", "",
                       "Pour le chef de projet, à lui signaler dans votre premier message : ces membres ont des "
                       "tâches non closes. Ouvrir leurs sessions l'une après l'autre, dans cet ordre ; détail : "

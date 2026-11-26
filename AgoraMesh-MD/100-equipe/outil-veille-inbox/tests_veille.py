@@ -1452,6 +1452,19 @@ duree_f = _t.monotonic() - _d
 lignes_f = [l for l in resume_f.splitlines() if l.startswith("- ")]
 note(duree_f < 5 and len(lignes_f) <= v.RESUME_LIGNES + 2 and "non examinés" in resume_f and re.search(r"- … et \d+ autres", resume_f),
      "résumé de relance : coût et longueur bornés pour 3000 noms", f"{duree_f:.2f} s, {len(lignes_f)} lignes " + resume_f[-500:])
+# Au-delà de 40 noms, les membres déclarés sont examinés d'abord
+nombreux = "".join(F("09:00", "Fable (orchestrateur)", f"a{i:02d}", f"T{i}", ident=f"q7{i}") for i in range(45)) \
+    + F("09:00", "Fable (orchestrateur)", "Zed", "TZ", ident="q8")
+resume_n = v.resume_relance(nombreux, ("Fable", "Zed"), "Fable", maintenant=fixe)
+note("- Zed : 1 non close" in resume_n and "autres noms de l'INBOX non examinés" in resume_n,
+     "résumé de relance : un membre déclaré n'est pas coupé par la limite de noms", resume_n[-400:])
+note("- … et 1 autre\n" in v.resume_relance("".join(F("09:00", "Fable (orchestrateur)", f"b{i:02d}", ident=f"q9{i}") for i in range(21)),
+                                            (), "Fable", maintenant=fixe) + "\n",
+     "résumé de relance : « et 1 autre » au singulier")
+# Un caractère invisible ne fait pas apparaître l'agent dans sa propre liste
+note("- Opus" not in v.resume_relance(F("09:00", "Fable (orchestrateur)", "Op\u200bus", "INV", ident="qa"), (), "Opus", maintenant=fixe),
+     "résumé de relance : l'agent écrit avec un caractère invisible reste exclu")
+note("(AGENTS.md § 4, Relance)" in texte_r, "--relance : renvoie à la règle de relance d'AGENTS.md (§ 4)", texte_r[:400])
 note(v.controle_archivage(lot + annule, "", equipe=("Fable", "Opus", "Sol")) == [],
      "pilotage : un lot annulé et son entrée ANNULÉ s'archivent sans écart")
 note(v.controle_archivage(lot + annule, lot, equipe=("Fable", "Opus", "Sol")) != [],
