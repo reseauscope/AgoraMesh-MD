@@ -18,7 +18,8 @@ Règle : `AGENTS.md` § 7, « Rituel de remise au propre ». C'est la seule exce
 5. Preuve de conservation : pour chaque entrée de l'instantané, son empreinte SHA-256 se retrouve à l'identique dans l'archive ou dans l'actif prévu. Consigner le résultat.
 6. Demander le feu vert au chef de projet, en joignant la sortie du contrôle et la preuve de conservation.
 7. Après le feu vert seulement, et juste avant de remplacer : l'INBOX a pu recevoir des entrées depuis l'instantané, à commencer par celle qui consigne le feu vert. Lancer
-   `python 100-equipe/outil-veille-inbox/veille_inbox.py --ajouts-depuis <instantané> >> <actif prévu>`
+   `python 100-equipe/outil-veille-inbox/veille_inbox.py --ajouts-depuis <instantané> --vers <actif prévu>`
+   (l'outil écrit lui-même dans l'actif prévu : la redirection `>>` de PowerShell changerait l'encodage). Ne la lancer qu'une fois : une seconde fois, elle ajouterait les mêmes entrées, ce que l'étape 4 refuserait.
    Code 0 : rien de nouveau. Code 1 : les entrées arrivées depuis ont été ajoutées telles quelles à la fin de l'actif prévu ; relancer le contrôle de l'étape 4. Code 2 : l'INBOX ne commence plus par l'instantané ; ne rien remplacer, reprendre à l'étape 2.
 8. Remplacer l'INBOX par l'actif prévu, ajouter une ligne `ORGA` à `Log_Works.md`, et relancer la veille pour vérifier que rien n'a changé.
 

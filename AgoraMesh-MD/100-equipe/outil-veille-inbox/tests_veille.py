@@ -691,6 +691,13 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
         fh.write(arrivee.encode("utf-8"))
     code, sortie = lancer([veille, "--ajouts-depuis", str(instantane)])
     note(code == 1 and sortie == arrivee, "commande --ajouts-depuis : l'entrée arrivée après l'instantané est rendue telle quelle, code 1", sortie[:300])
+    # --vers : l'outil ajoute lui-même les octets à l'actif prévu (la redirection >> de PowerShell change l'encodage).
+    prevu_vers = Path(tmp) / "actif-prevu-vers.md"
+    prevu_vers.write_bytes(b"debut\r\n")
+    code, sortie = lancer([veille, "--ajouts-depuis", str(instantane), "--vers", str(prevu_vers)])
+    note(code == 1 and sortie == "" and prevu_vers.read_bytes() == b"debut\r\n" + arrivee.encode("utf-8"),
+         "commande --ajouts-depuis --vers : octets ajoutés tels quels à l'actif prévu, rien sur la sortie, code 1", sortie[:300])
+    prevu_vers.unlink()
     instantane.write_text("# autre fichier\n", encoding="utf-8")
     code, sortie = lancer([veille, "--ajouts-depuis", str(instantane)])
     note(code == 2 and sortie == "", "commande --ajouts-depuis : l'INBOX ne commence plus par l'instantané, code 2, rien n'est rendu")
@@ -700,6 +707,8 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     agents_md.write_bytes(b"x" * 30_001)
     code, sortie = lancer([veille, "--agent", "Zed", "--sans-maj"])
     note(code == 0 and "**ALERTE : `AGENTS.md` pèse 30001 octets" in sortie, "commande : AGENTS.md trop long signalé dans le rapport", sortie[:400])
+    code, sortie = lancer([veille, "--agent", "Zed", "--etat"])
+    note("AGENTS.md trop long" in sortie, "commande --etat : AGENTS.md trop long compte parmi les alertes", sortie[:300])
     agents_md.write_bytes(b"x" * 30_000)
     code, sortie = lancer([veille, "--agent", "Zed", "--sans-maj"])
     note(code == 0 and "AGENTS.md` pèse" not in sortie, "commande : AGENTS.md à 30 000 octets juste, pas d'alerte")
@@ -1108,6 +1117,47 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     note(code == 1 and "Dev/src/sortie-powershell.txt:1 :" in sortie and CLE_FACTICE not in sortie,
          "commande --controle-secrets : fichier texte UTF-16 (redirection PowerShell) lu, pas pris pour un binaire", sortie[:400])
     (dev_s / "src" / "sortie-powershell.txt").unlink()
+    # Écartés par règle : chacun est nommé avec sa raison (gros fichier, marque d'ordre sans UTF-16, lien).
+    (dev_s / "src" / "gros.txt").write_bytes(b"a" * 1_000_001)
+    (dev_s / "src" / "utf32.txt").write_bytes(f"CLE = '{CLE_FACTICE}'\n".encode("utf-32"))
+    try:
+        os.symlink(str(Path(tmp) / "Log_Works.md"), str(dev_s / "src" / "lien.py"))
+        os.symlink(tmp, str(dev_s / "src" / "lien-dossier"))
+        liens = True
+    except (OSError, NotImplementedError, AttributeError):
+        liens = False
+    code, sortie = secrets_cli()
+    note(code == 0 and "- Dev/src/gros.txt (plus d'un mégaoctet)" in sortie and "- Dev/src/utf32.txt (binaire)" in sortie,
+         "commande --controle-secrets : fichier de plus d'un mégaoctet et faux UTF-16 nommés parmi les écartés", sortie[:600])
+    if liens:
+        note("- Dev/src/lien.py (lien ou fichier spécial)" in sortie and "- Dev/src/lien-dossier/ (lien : dossier non parcouru)" in sortie,
+             "commande --controle-secrets : lien vers un fichier et lien vers un dossier nommés parmi les écartés", sortie[:700])
+        (dev_s / "src" / "lien.py").unlink()
+        (dev_s / "src" / "lien-dossier").unlink()
+    (dev_s / "src" / "gros.txt").unlink()
+    (dev_s / "src" / "utf32.txt").unlink()
+    # Un dossier qu'on ne peut pas lister n'a pas été contrôlé : il est nommé et empêche la preuve.
+    (dev_s / "src" / "prive").mkdir()
+    (dev_s / "src" / "prive" / "c.py").write_text(f"CLE = '{CLE_FACTICE}'\n", encoding="utf-8")
+    _scandir = os.scandir
+
+    def _scandir_refuse(chemin="."):
+        if str(chemin).replace("\\", "/").endswith("src/prive"):
+            raise PermissionError(13, "refusé", str(chemin))
+        return _scandir(chemin)
+    os.scandir = _scandir_refuse
+    try:
+        _secrets, _illisibles, _ecartes = v.controle_secrets_detail(Path(tmp))
+    finally:
+        os.scandir = _scandir
+    note(not _secrets and _illisibles == ["Dev/src/prive/ (PermissionError : dossier non parcouru)"],
+         "contrôle des secrets : dossier illisible nommé, la preuve manque", str((_secrets, _illisibles)))
+    if os.name != "nt" and hasattr(os, "geteuid") and os.geteuid() != 0:
+        os.chmod(str(dev_s / "src" / "prive"), 0)
+        code, sortie = secrets_cli()
+        os.chmod(str(dev_s / "src" / "prive"), 0o755)
+        note(code == 1 and "Dev/src/prive/" in sortie, "commande --controle-secrets : dossier illisible, code 1", sortie[:500])
+    shutil.rmtree(dev_s / "src" / "prive")
     # Un fichier illisible n'a pas été contrôlé : il est nommé et empêche la preuve (dans le doute, c'est non).
     (dev_s / "src" / "verrou.py").write_text("x = 1\n", encoding="utf-8")
     _ici, _lire = v.ICI, Path.read_bytes
@@ -1445,6 +1495,17 @@ if shutil.which("git"):
         code, sortie = controle(revue("GO", f"empreinte : `{e2}`"), "--feu-vert", "#fv1")
         note(code == 1 and "hors de l'index : Dev/c.py" in sortie,
              "commit : fichier nouveau du candidat oublié à l'indexation, preuve manquante", sortie[:600])
+        # Indexer un fichier nouveau ne change pas l'empreinte : « indexer puis relancer » mène bien à « prêt ».
+        subprocess.run(git + ["add", "Dev/c.py"], check=True)
+        note(empreinte_cli() == e2, "commit : l'empreinte du candidat ne dépend pas de l'index (fichier nouveau indexé)")
+        code, sortie = controle(revue("GO", f"empreinte : `{e2}`"), "--feu-vert", "#fv1")
+        note(code == 0 and "l'index porte le candidat entier" in sortie,
+             "commit : fichier nouveau indexé après la revue, candidat reconnu, prêt", sortie[:600])
+        subprocess.run(git + ["mv", "Dev/b.py", "Dev/b2.py"], check=True)
+        e3 = empreinte_cli()
+        subprocess.run(git + ["reset", "-q"], check=True)
+        note(empreinte_cli() == e3, "commit : un renommage donne la même empreinte indexé ou non")
+        (racine / "Dev" / "b2.py").rename(racine / "Dev" / "b.py")
         (racine / "Dev" / "c.py").unlink()
         subprocess.run(git + ["reset", "-q"], check=True)
         code, sortie = controle(revue("**GO.**"), "--feu-vert", "fv1")
