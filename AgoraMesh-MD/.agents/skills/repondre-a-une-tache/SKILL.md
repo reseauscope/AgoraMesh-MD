@@ -80,7 +80,7 @@ Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que 
 | `EN COURS`, `BLOQUÉ`, `EN ATTENTE DU CHEF DE PROJET` | le destinataire | rien : la tâche reste ouverte | une réponse au statut final |
 | `REFUS`, motivé | le destinataire | sa tâche | l'auteur de la tâche la confie autrement ou pose un point à trancher (`AGENTS.md` § 7 bis) |
 | `PRÊT POUR LA REVUE` | l'exécutant, `à` l'auditeur | sa tâche, pas le chantier ; il ouvre la revue | le verdict de l'auditeur |
-| `FAIT. GO après corrections.`, `FAIT. NO-GO.` | l'auditeur, `à` l'exécutant | la revue demandée | l'exécutant garde le diff du candidat relu, corrige, puis répond une ligne par constat corrigé : `Constat <n> : <fichiers changés> ; comment l'annuler : <commande>`, et le nouveau candidat (`REVIEW.md` § 4) ; contre-vérification par le même auditeur ; au 2e NO-GO du même lot, l'auditeur rend « arbitrage requis » |
+| `FAIT. GO après corrections.`, `FAIT. NO-GO.` | l'auditeur, `à` l'exécutant | la revue demandée | corrections, puis contre-vérification par le même auditeur ; au 2e NO-GO du même lot, l'auditeur rend « arbitrage requis » |
 | `FAIT. GO.`, `FAIT. Arbitrage requis.` | l'auditeur, `à` l'orchestrateur | la revue demandée | feu vert du chef de projet (`AGENTS.md` § 6), ou point à trancher (`AGENTS.md` § 7 bis) |
 | `FAIT` | le destinataire de toute autre tâche | sa tâche | aucune |
 | `LOT CLOS` | l'orchestrateur, après le commit | le chantier | mise à jour de `ETAT-DU-PROJET.md` |
@@ -95,3 +95,7 @@ Ce paragraphe fait partie d'`AGENTS.md` (§ 2) : il a son rang et ne change que 
 - ou, s'il ne peut pas la mener à terme dans la session, ajouter une entrée `EN COURS` ou `BLOQUÉ` qui dit ce qui manque.
 
 **Demander aux agents de traiter leurs tâches.** Le chef de projet peut, à tout moment, coller dans le chat de chaque session la consigne de reprise (`050-Consignes/_GABARIT-consigne-002-reprise-session-agents.md`) : l'agent relit l'INBOX, relève ses tâches ouvertes, les traite une à une et rend compte dans l'INBOX.
+
+## Répondre à un « GO après corrections » ou à un NO-GO
+
+Avant de corriger, archivez le candidat relu hors de l'arbre du projet (commande dans `REVIEW.md` § 4) : c'est ce qui permet d'annuler une correction. Votre réponse à l'auditeur donne ensuite une ligne par constat corrigé, `Constat <n> : <fichiers changés> ; comment l'annuler : <commande>`, dit les constats que vous ne corrigez pas et pourquoi, puis le nouveau candidat. L'auditeur ne contre-vérifie que ce que cette liste nomme : une correction qui n'y figure pas n'est pas couverte par son constat.
