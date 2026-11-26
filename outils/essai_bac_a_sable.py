@@ -194,6 +194,23 @@ def main() -> int:
             echecs.append("veille : écriture impossible passée sous silence")
             print((r.stdout + r.stderr)[-1500:])
 
+        # 2 quater) --etat, qui n'écrit rien, voit lui aussi un dossier de la veille en lecture seule
+        # (code 1, alerte nommée) ; avec le droit d'écriture, cette alerte n'y est pas.
+        etat = [py, "-B", str(outil / "veille_inbox.py"), "--ide", "claude", "--etat"]
+        for regl, attendu in ((regl_aucune, True), (regl_veille, False)):
+            r = confine(srt, regl, etat, projet, env)
+            try:
+                alertes = json.loads(r.stdout).get("alertes", [])
+            except ValueError:
+                alertes = None
+            vu = alertes is not None and "fichier de la veille non écrit" in alertes
+            ok = alertes is not None and vu == attendu and (r.returncode == 1 if attendu else r.returncode in (0, 1))
+            cas = "sans droit d'écriture : alerte" if attendu else "avec droit d'écriture : pas d'alerte d'écriture"
+            print(f"{'OK  ' if ok else 'ÉCHEC'} --etat {cas} (code {r.returncode})")
+            if not ok:
+                echecs.append(f"--etat {cas}")
+                print((r.stdout + r.stderr)[-1500:])
+
         # 3) Les suites du test de l'avion, confinées : écriture dans un dossier temporaire seul.
         for cwd, suite in SUITES:
             r = confine(srt, regl_suites, [py, "-B", str(cwd / suite)], cwd, env)

@@ -63,7 +63,26 @@ def ecarts_sandbox(reglages: dict) -> list:
     return ecarts
 
 
+def sans_commentaires(texte: str) -> str:
+    """Retire les commentaires TOML (« # » hors chaîne) : une option citée en commentaire n'a pas d'effet."""
+    lignes = []
+    for ligne in texte.splitlines():
+        guillemet, garde = "", []
+        for i, c in enumerate(ligne):
+            if guillemet:
+                if c == guillemet and not (guillemet == '"' and ligne[i - 1] == "\\"):
+                    guillemet = ""
+            elif c in "\"'":
+                guillemet = c
+            elif c == "#":
+                break
+            garde.append(c)
+        lignes.append("".join(garde))
+    return "\n".join(lignes)
+
+
 def ecarts_codex(texte: str) -> list:
+    texte = sans_commentaires(texte)
     ecarts = []
     if re.search(r'sandbox_mode\s*=\s*["\']danger-full-access["\']', texte):
         ecarts.append('sandbox_mode = "danger-full-access" retire tout bac à sable')
@@ -130,6 +149,11 @@ class LeControleMord(unittest.TestCase):
                 self.assertNotEqual(ecarts_codex(texte), [])
         self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write"\n'), [])
         self.assertEqual(ecarts_codex("[sandbox_workspace_write]\nnetwork_access = false\n"), [])
+        # Un commentaire ne règle rien ; un « # » dans une chaîne n'ouvre pas de commentaire.
+        self.assertEqual(ecarts_codex('# sandbox_mode = "danger-full-access"\n'), [])
+        self.assertEqual(ecarts_codex('sandbox_mode = "workspace-write" # pas danger-full-access\n'), [])
+        self.assertNotEqual(ecarts_codex('note = "#"\nsandbox_mode = "danger-full-access"\n'), [])
+        self.assertNotEqual(ecarts_codex('a = "x # y" ; sandbox_mode = "danger-full-access"\n'), [])
 
 
 if __name__ == "__main__":

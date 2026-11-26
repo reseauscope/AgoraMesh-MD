@@ -2003,7 +2003,9 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
             if fichier is None or fichier.name in refus:
                 continue
             try:
-                ecrire_sur(fichier, contenu)
+                if not ecrire_sur(fichier, contenu):  # devenu lien symbolique entre deux contrôles
+                    echecs.append(fichier.name)
+                    motif = motif or "lien symbolique apparu pendant l'écriture"
             except OSError as erreur:
                 echecs.append(fichier.name)
                 motif = motif or (f"{type(erreur).__name__}: {erreur.strerror or erreur}")[:120]
