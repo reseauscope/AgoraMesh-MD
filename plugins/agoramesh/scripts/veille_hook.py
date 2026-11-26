@@ -157,6 +157,11 @@ ROLE = ("Refusé par la veille AgoraMesh : {agent} est l'auditeur (clé « audit
         "lecture seule sur le code et l'outillage (AGENTS.md § 4). {motif} Écrivez votre revue dans "
         "100-equipe/040-Revues/ et vos constats dans l'INBOX ; la sonde de régression se fait sur une copie "
         "jetable hors du dépôt (REVIEW.md § 3).")
+COMMIT = ("Veille AgoraMesh : seul l'orchestrateur ({orchestrateur}, clé « orchestrateur » d'agents-ide.json) commite "
+          "et pousse (AGENTS.md § 4 et § 11) ; cette session est celle de {agent}. La commande n'est pas refusée "
+          "par la veille : elle est soumise au chef de projet, qui ne l'accorde que par dérogation (AGENTS.md § 4). "
+          "Sans décision de sa part, renoncez et demandez le commit à l'orchestrateur dans l'INBOX.")
+_GIT_AVEC_VALEUR = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--super-prefix", "--config-env"}
 ZONES_AUDITEUR = ("Dev", "100-equipe/outil-veille-inbox")  # chemins relatifs à la racine du projet
 ARRET_INCERTAIN = ("Refusé par la veille AgoraMesh : le contrôle de l'arrêt d'urgence (STOP.md, AGENTS.md § 7) n'a pas "
                    "pu se faire ({motif}). Dans le doute, c'est non : aucune écriture ni commande tant que le "
@@ -622,6 +627,56 @@ def arret_ou_role(donnees: dict, agent: str) -> str:
     return ""
 
 
+def _commit_ou_push(commande: str, _profondeur: int = 0) -> bool:
+    """Vrai si la commande lance « git commit » ou « git push » : le mot est la sous-commande de git, pas un
+    texte entre guillemets, un commentaire, un nom de fichier ni une valeur d'option (git stash push, git log
+    --grep commit et echo "git commit" ne comptent pas). Une passe, par _segments_shell."""
+    for mots, _ in _segments_shell(_sans_heredocs(commande)):
+        while mots:
+            tete = mots[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*=.*", mots[0]) or tete in ("&", "."):
+                mots = mots[1:]
+            elif tete in _PREFIXES:
+                mots = mots[1:]
+                while mots and mots[0].startswith("-"):
+                    mots = mots[2:] if mots[0] in ("-u", "-g") else mots[1:]
+            else:
+                break
+        if not mots:
+            continue
+        nom = mots[0].replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if nom in ("git", "git.exe"):
+            k = 1
+            while k < len(mots) and mots[k].startswith("-"):
+                k += 2 if mots[k] in _GIT_AVEC_VALEUR else 1
+            if k < len(mots) and mots[k].lower() in ("commit", "push"):
+                return True
+        elif nom in _SHELLS and _profondeur < 2:
+            for k, m in enumerate(mots[1:-1], 1):
+                if m.lower() in ("/c", "/k", "-command") or re.fullmatch(r"-[a-z]*c", m):
+                    if _commit_ou_push(" ".join(mots[k + 1:]) if nom.startswith("cmd") else mots[k + 1], _profondeur + 1):
+                        return True
+                    break
+    return False
+
+
+def commit_reserve(donnees: dict, agent: str) -> str:
+    """Demande d'accord (jamais un refus) quand un autre agent que l'orchestrateur lance git commit ou git push.
+    Appelée en dernier : un refus (arrêt, rôle, ajout seul de l'INBOX) l'emporte toujours sur une demande."""
+    import veille_inbox as v
+    outil = str(donnees.get("tool_name") or "")
+    commande = _commande(donnees)
+    if _externe(donnees) or outil == "apply_patch" or commande.lstrip().startswith("*** Begin Patch"):
+        return ""
+    orchestrateur = v.orchestrateur_declare()
+    agent = (agent or "").strip()
+    if not orchestrateur or not agent or v._norme(agent) == v._norme(orchestrateur) or not _commit_ou_push(commande):
+        return ""
+    return json.dumps({"hookSpecificOutput": {
+        "hookEventName": "PreToolUse", "permissionDecision": "ask",
+        "permissionDecisionReason": COMMIT.format(orchestrateur=orchestrateur, agent=agent)}}, ensure_ascii=False)
+
+
 def refus_brut(texte: str) -> str:
     return json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                               "permissionDecisionReason": texte}}, ensure_ascii=False)
@@ -650,7 +705,13 @@ def controle_ecriture(brut: str, agent: str = "", ide: str = "claude") -> str:
         if INBOX_NOM in brut.lower():
             return refus(f"Le contrôle n'a pas pu juger cette écriture ({_motif_court(exc)}) : par prudence, elle est refusée.")
         return ""
-    return refus(motif) if motif else ""
+    if motif:
+        return refus(motif)
+    try:  # en dernier : une demande d'accord ne remplace jamais un refus
+        import veille_inbox as v
+        return commit_reserve(donnees, agent or v.agent_de_l_ide(ide)) if isinstance(donnees, dict) else ""
+    except (Exception, SystemExit):
+        return ""
 
 
 def deja_rappele(agent: str, texte: str) -> bool:

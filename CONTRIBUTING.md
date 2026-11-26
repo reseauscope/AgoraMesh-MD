@@ -67,7 +67,20 @@ Une modification du dossier `plugins/agoramesh/` fait passer sa `version` (les d
 - Une suggestion d'outil ou de service est accueillie, mais **aucun service payant** (API, jetons
   facturés) ne doit être requis pour contribuer, compiler ou tester le dépôt (`AGENTS.md` § 12).
 
-## 4. Hors périmètre
+## 4. Comment ce dépôt est tenu
+
+- Le dépôt appartient à son chef de projet, Jean (compte `reseauscope`). Il décide du contenu, des
+  priorités et de toute dépense.
+- Par délégation écrite de sa part, **Claude (Anthropic) écrit, relit et fusionne** la plupart des
+  pull requests : la revue croisée est faite par une session neuve de Claude, la fusion suit une CI
+  verte. Ce n'est pas l'auditeur indépendant, d'un autre éditeur, que le modèle recommande
+  (`AgoraMesh-MD/AGENTS.md` § 4) : l'écart est dit dans chaque pull request concernée.
+- D'autres modèles relisent le dépôt (dossier [`REVUES/`](REVUES/)) et proposent leurs corrections
+  dans leurs propres pull requests, branches `relecteur/<nom>` ; leurs commits sont fusionnés tels
+  quels, et leur nom figure dans la section « Relecteurs » du [`README.md`](README.md).
+- Aucun service payant ni clé d'API n'entre dans la tenue du dépôt.
+
+## 5. Hors périmètre
 
 - Les failles de sécurité : voir [`SECURITY.md`](SECURITY.md), signalement privé.
 - Une question sur l'usage du modèle : une issue est la bienvenue.
