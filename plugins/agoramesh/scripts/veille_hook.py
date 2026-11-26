@@ -93,8 +93,11 @@ def _reecriture_shell(commande: str) -> bool:
             cible = commande[i + 1:j]
             i = j + (1 if j < n and commande[j] == guillemet else 0)
         else:
-            j = i
-            while j < n and not commande[j].isspace() and commande[j] not in "|;&\"'<>()":
+            j, ouvertes = i, 0
+            # Les parenthèses restent dans la cible, espaces compris tant qu'elles sont ouvertes :
+            # « > $(git rev-parse --show-toplevel)/100-equipe/010-INBOX.md » vise bien l'INBOX.
+            while j < n and (ouvertes or not commande[j].isspace()) and commande[j] not in "|;&\"'<>\n":
+                ouvertes = max(0, ouvertes + (commande[j] == "(") - (commande[j] == ")"))
                 j += 1
             cible = commande[i:j]
             i = j

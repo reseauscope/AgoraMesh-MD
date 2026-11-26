@@ -1068,6 +1068,14 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
     note(res_longue == "" and duree < 1.0,
          "shell : commande de 10 000 « > » analysée en moins d'une seconde (linéaire)",
          f"duree={duree:.3f}s res={res_longue!r}")
+    for cmd in ("echo x > $(pwd)/100-equipe/010-INBOX.md", "echo x >$(git rev-parse --show-toplevel)/100-equipe/010-INBOX.md",
+                '(cd 100-equipe && : > 010-INBOX.md)', 'echo x > "mon dossier/100-equipe/010-INBOX.md"'):
+        note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » refusé (cible avec parenthèses ou espace)")
+    for motif in (">", "> ", ">&", '>"', "sed -i ", "tee ", "rm x; "):
+        t0 = _time.monotonic()
+        _vh.reecriture_inbox({"tool_name": "Bash", "tool_input": {"command": motif * 20_000 + f" {cible}"}})
+        duree = _time.monotonic() - t0
+        note(duree < 2.0, f"shell : 20 000 « {motif} » analysés en moins de deux secondes", f"duree={duree:.3f}s")
 
     # Correctifs apply_patch (Codex) : aucune ligne retirée, ni suppression, ni recréation.
     def correctif(*lignes: str) -> dict:
