@@ -596,6 +596,12 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     note(avant == pointeur_ab.read_text(encoding="utf-8"), "hook : la lecture de « A+B » n'avance pas le pointeur de « A B »")
     note(": SUITE" in hook("A B"), "hook : « A B » reçoit ensuite le rappel de la nouvelle entrée")
     note(hook("A B") == "", "hook : sans nouveauté, pas de second rappel")
+    _, demarre = lancer([str(outil / "veille_hook.py"), "--ide", "claude", "--evenement", "demarrage"], "A B", "{}")
+    relance_ab = demarre.split("## Sessions à relancer")[-1] if "## Sessions à relancer" in demarre else ""
+    note(relance_ab and "- a+b : 1 non close" in relance_ab.lower() and "- a b :" not in relance_ab.lower(),
+         "hook : au démarrage, le rapport désigne les autres sessions à relancer", demarre[-600:])
+    _, message_ab = lancer([str(outil / "veille_hook.py"), "--ide", "claude", "--evenement", "message"], "A B", "{}")
+    note("Sessions à relancer" not in message_ab, "hook : le résumé de relance n'apparaît qu'au démarrage", message_ab[-300:])
 
     # Écriture impossible (droits, disque plein, bac à sable en lecture seule) : la panne se voit,
     # au lieu d'un « ok » dont le pointeur n'avance jamais (AGENTS.md § 6).
@@ -1335,6 +1341,19 @@ note("## Sonnet" not in texte_r and "## Fable : 1" in texte_r,
      "--relance : un membre sans tâche n'est pas listé ; un nom présent dans l'INBOX l'est", texte_r)
 note(v.relance("", (), maintenant=fixe).count("Aucune tâche à relancer") == 1, "--relance : INBOX vide")
 note(v._duree(fixe - datetime(2026, 11, 25, 9, 20).astimezone()) == "2 j 23 h", "--relance : ancienneté en jours et heures")
+# Résumé de relance au démarrage : les autres membres seulement, dans l'ordre de --relance
+resume_r = v.resume_relance(inbox_r, ("Opus", "Sol", "Sonnet"), "Fable", maintenant=fixe, seuil_heures=48)
+lignes_rr = [l for l in resume_r.splitlines() if l.startswith("- ")]
+note(resume_r.startswith("## Sessions à relancer : 2") and len(lignes_rr) == 2,
+     "résumé de relance : deux membres à relancer, l'agent lui-même exclu", resume_r)
+note(lignes_rr[0].startswith("- Opus : 1 non close (dont 1 bloquée, 1 dormante)") and lignes_rr[1].startswith("- Sol : 1 non close"),
+     "résumé de relance : même ordre que --relance, bloquées et dormantes comptées", resume_r)
+note("Fable" not in "".join(lignes_rr) and "Sonnet" not in resume_r and "#r" not in resume_r,
+     "résumé de relance : ni l'agent, ni un membre sans tâche, ni titre d'entrée", resume_r)
+note(v.resume_relance(inbox_r, ("Opus", "Sol"), "Opus", maintenant=fixe).count("- Opus") == 0,
+     "résumé de relance : l'agent ne se voit pas dans sa propre liste")
+note(v.resume_relance("", (), "Fable", maintenant=fixe) == "", "résumé de relance : personne à relancer, rien d'ajouté")
+note("Rien n'est lancé" in resume_r and "--relance" in resume_r, "résumé de relance : lecture seule, renvoi au détail", resume_r)
 note(v.controle_archivage(lot + annule, "", equipe=("Fable", "Opus", "Sol")) == [],
      "pilotage : un lot annulé et son entrée ANNULÉ s'archivent sans écart")
 note(v.controle_archivage(lot + annule, lot, equipe=("Fable", "Opus", "Sol")) != [],

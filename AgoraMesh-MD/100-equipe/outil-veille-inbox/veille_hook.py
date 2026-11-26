@@ -667,6 +667,20 @@ def fin_de_tour(args, donnees: dict) -> str:
     return json.dumps({"decision": "block", "reason": FIN.format(n=len(ouvertes), agent=agent)}, ensure_ascii=False)
 
 
+def _avec_relance(v, texte: str, agent: str) -> str:
+    """Ajoute au rapport de démarrage le résumé des sessions à relancer (autres membres qui ont des
+    tâches non closes). Un échec de ce résumé ne doit jamais priver l'agent de son rapport : il le
+    dit en une ligne, sans masquer le reste."""
+    try:
+        if not v.INBOX.exists():
+            return texte
+        brut = v.INBOX.read_text(encoding="utf-8", errors="replace")
+        resume = v.resume_relance(brut, tuple(v.equipe_declaree()), agent, seuil_heures=v.relance_heures())
+    except Exception as exc:  # dans le doute, on le dit : la liste de relance n'a pas pu être calculée
+        resume = f"## Sessions à relancer : indisponible ({_motif_court(exc)})\n"
+    return texte.rstrip("\n") + "\n\n" + resume if resume else texte
+
+
 def veille(args, donnees: dict) -> int:
     import veille_inbox as v
     agent = args.agent or v.agent_de_l_ide(args.ide)
@@ -675,6 +689,7 @@ def veille(args, donnees: dict) -> int:
     arret = ARRET_RAPPORT if (_racine() / STOP_NOM).exists() else ""
     if args.evenement == "demarrage":
         texte, _ = v.rapport(agent, ide=args.ide)
+        texte = _avec_relance(v, texte, agent)
         deja_rappele(lecteur, texte)
         noter_debut_session(agent, lecteur, donnees)
         print(arret + ENTETE + texte)
