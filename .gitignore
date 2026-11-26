@@ -1,4 +1,4 @@
-# Dépôt limité au modèle, à ses deux pages et au plugin agoramesh pour Codex et Claude Code (avec ses outils). Tout le reste du dossier de travail est ignoré.
+# Dépôt limité au modèle, à ses deux pages, au plugin agoramesh pour Codex et Claude Code (avec ses outils) et aux revues indépendantes (REVUES/). Tout le reste du dossier de travail est ignoré.
 /*
 !/.gitignore
 !/.gitattributes
@@ -12,6 +12,7 @@
 !/.claude-plugin/
 !/plugins/
 !/outils/
+!/REVUES/
 
 # Traces locales de la veille et de Python
 .inbox-lastread*
