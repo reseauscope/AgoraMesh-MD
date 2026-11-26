@@ -53,15 +53,75 @@ ECRITURE = re.compile(r"(?<![0-9])(>>?|Add-Content|Set-Content|Out-File|\btee\b|
 # descripteur : « 1> », « 2> », « &> » et « >& fichier » vident le fichier comme « > », « >| » aussi), édition sur place,
 # effacement, écriture PowerShell sans -Append, tee sans -a. L'ajout (>>, Add-Content, tee -a)
 # et la copie (cp, mv) passent. Contrôle de bonne foi contre l'erreur, pas une barrière.
-_CIBLE_INBOX = r"[^|;&\n]*?010-INBOX\.md"
-REECRITURE_SHELL = re.compile(
-    r"(?<!>)>(?![>&])\|?\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|>&(?!\s*(?:\d+|-)(?:[\s;|&]|$))\s*[\"']?[^\s|;&\"']*010-INBOX\.md"
-    r"|\b(?:sed|perl)\b[^|;&\n]*?\s(?:-[A-Za-z]*i|--in-place)" + _CIBLE_INBOX
-    + r"|\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b" + _CIBLE_INBOX
-    + r"|\bOut-File\b(?![^|;&\n]*-Append)" + _CIBLE_INBOX
-    + r"|\btee\b(?![^|;&\n]*\s(?:-a|--append)\b)" + _CIBLE_INBOX, re.I)
+# Analyse en temps linéaire (sans retour sur trace quadratique sur les suites de « > »).
 INBOX_NOM = "010-inbox.md"
+_SED_PERL = re.compile(r"\b(?:sed|perl)\b", re.I)
+_OPTION_INPLACE = re.compile(r"\s(?:-[A-Za-z]*i|--in-place)", re.I)
+_EFFACE_SHELL = re.compile(r"\b(?:Set-Content|Clear-Content|Remove-Item|rm|del|erase|truncate|unlink)\b", re.I)
+_OUT_FILE = re.compile(r"\bOut-File\b", re.I)
+_TEE_CMD = re.compile(r"\btee\b", re.I)
+_TEE_APPEND = re.compile(r"\s(?:-a|--append)\b", re.I)
+_SEP_SEGMENT = re.compile(r"[|;&\n]")
+
+
+_FIN_DE_CIBLE = re.compile(r"[\s|;&\"']+")
+
+
+def _reecriture_shell(commande: str) -> bool:
+    """Vrai si `commande` réécrit, vide ou supprime 010-INBOX.md, en temps linéaire O(len(commande)).
+
+    Redirections : mêmes refus que l'ancienne expression régulière, qui lisait la cible comme une suite
+    de caractères sans blanc ni « | ; & " ' » placée après « > », « >| » ou « >& », un guillemet ouvrant
+    au plus entre les deux. La commande est découpée une fois en mots de cette forme ; seuls ceux qui
+    nomment l'INBOX sont regardés, chacun une fois. Un « > » cité dans une chaîne (grep ">" fichier) ou
+    suivi d'un autre mot avant l'INBOX (citation Markdown, flèche « -> ») n'est donc pas une réécriture."""
+    debut = 0
+    for m in list(_FIN_DE_CIBLE.finditer(commande)) + [None]:
+        fin = m.start() if m else len(commande)
+        mot = commande[debut:fin]
+        nom = mot.lower().rfind(INBOX_NOM)
+        if nom >= 0:
+            # « > » ou « >& » dans le mot, avant le nom : « >a>100-equipe/010-INBOX.md », « x>010-INBOX.md ».
+            k = mot.find(">")
+            while 0 <= k < nom:
+                suivant = mot[k + 1] if k + 1 < len(mot) else ""
+                precedent = mot[k - 1] if k else (commande[debut - 1] if debut else "")
+                if suivant == "&" or (suivant != ">" and precedent != ">"):
+                    return True
+                k = mot.find(">", k + 1)
+            # « > », « >| » ou « >& » juste avant le mot : blancs et un guillemet ouvrant permis entre les deux.
+            p = debut - 1
+            if p >= 0 and commande[p] in "\"'":
+                p -= 1
+            while p >= 0 and commande[p].isspace():
+                p -= 1
+            if p >= 1 and commande[p] == "&" and commande[p - 1] == ">":
+                return True
+            if p >= 0 and commande[p] == "|":
+                p -= 1
+            if p >= 0 and commande[p] == ">" and (p == 0 or commande[p - 1] != ">"):
+                return True
+        debut = m.end() if m else fin
+    # Une ligne continuée par « \ » reste une seule commande (sed \⏎ -i …).
+    for seg in _SEP_SEGMENT.split(commande.replace("\\\r\n", " ").replace("\\\n", " ")):
+        pos = seg.lower().rfind(INBOX_NOM)
+        if pos < 0:
+            continue
+        avant = seg[:pos + 1]  # un caractère du nom, pour que « tee010-INBOX.md » ne soit pas lu « tee »
+        if _EFFACE_SHELL.search(avant):
+            return True
+        m = _SED_PERL.search(avant)
+        if m and _OPTION_INPLACE.search(avant[m.end():]):
+            return True
+        m = _OUT_FILE.search(avant)
+        if m and "-append" not in seg[m.end():].lower():
+            return True
+        m = _TEE_CMD.search(avant)
+        if m and not _TEE_APPEND.search(seg[m.end():]):
+            return True
+    return False
+
+
 PANNE = ("VEILLE INBOX EN PANNE ({motif}). État : panne. Le rapport automatique n'a pas pu être établi : lisez "
          "100-equipe/010-INBOX.md vous-même avant toute action (AGENTS.md § 7). Dans le doute, c'est non "
          "(AGENTS.md § 6) : ne tenez aucune tâche pour close ni aucun feu vert pour acquis sur la foi de la "
@@ -276,7 +336,7 @@ def reecriture_inbox(donnees: dict) -> str:
             if fichier_courant and ligne.startswith("-"):
                 motif = "Le correctif retire des lignes existantes."
         return motif
-    if REECRITURE_SHELL.search(commande):
+    if _reecriture_shell(commande):
         return "La commande réécrit, vide ou supprime le fichier."
     return ""
 

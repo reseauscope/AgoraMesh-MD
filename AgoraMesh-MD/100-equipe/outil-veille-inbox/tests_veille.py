@@ -1058,6 +1058,38 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-garde-") as tmp:
                 f"cat {cible} >&2", f"cat {cible} 2>&1"):
         note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : « {cmd} » accepté")
     note(refuse({"tool_name": "PowerShell", "tool_input": {"command": f"Clear-Content {cible}"}}), "shell : PowerShell Clear-Content refusé")
+    # Analyse linéaire : une commande contenant 10 000 « > » ne doit pas provoquer de déni de service du hook.
+    import time as _time
+    import veille_hook as _vh
+    cmd_longue = ">a" * 10_000 + f" {cible}"
+    t0 = _time.monotonic()
+    res_longue = _vh.reecriture_inbox({"tool_name": "Bash", "tool_input": {"command": cmd_longue}})
+    duree = _time.monotonic() - t0
+    note(res_longue == "" and duree < 1.0,
+         "shell : commande de 10 000 « > » analysée en moins d'une seconde (linéaire)",
+         f"duree={duree:.3f}s res={res_longue!r}")
+    for cmd in ("echo x > $(pwd)/100-equipe/010-INBOX.md", "(cd 100-equipe && : > 010-INBOX.md)",
+                f"sed \\\n-i s/a/b/ {cible}", f"echo x >a>{cible}"):
+        note(refuse({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : {cmd!r} refusé (parenthèses, ligne continuée, « > » dans le mot)")
+    # Un « > » cité dans une chaîne, une flèche ou une citation Markdown ne sont pas des réécritures.
+    for cmd in (f'grep -c ">" {cible}', f"grep -n '^>' {cible}", f'git log --format="%h %an <%ae>" -- {cible}',
+                'git commit -m "INBOX -> (réponse dans 010-INBOX.md)"',
+                f"printf '%s\\n' \"-> (voir 010-INBOX.md)\" >> {cible}",
+                f"cat >> {cible} <<'EOF'\n> \"Voir 100-equipe/010-INBOX.md, entrée du 25\"\nEOF",
+                f"cat >> {cible} <<'EOF'\nRelu -> (cf. 010-INBOX.md, entrée 12)\nEOF",
+                f"cat 010-INBOX.md > $(dirname {cible})/copie.txt", f"cat tee{cible}"):
+        note(passe({"tool_name": "Bash", "tool_input": {"command": cmd}}), f"shell : {cmd[:50]!r} accepté (« > » cité, flèche, citation)")
+    for cmd in ('Select-String -Pattern ">" -Path 100-equipe\\010-INBOX.md', "Select-String '=>' 100-equipe\\010-INBOX.md"):
+        note(passe({"tool_name": "PowerShell", "tool_input": {"command": cmd}}), f"shell : PowerShell {cmd[:40]!r} accepté")
+    # Durée : motifs que l'ancienne expression mettait des dizaines de secondes à juger, résultat vérifié.
+    for motif, fin, attendu in ((">a", f" {cible}", ""), (">a", f">{cible}", "refus"), ("sed -i x ", f"; cat {cible}", ""),
+                                ("tee x ", f"; cat {cible}", ""), ("rm x ", f"; cat {cible}", ""),
+                                ("010-INBOX.md", "", ""), (">", f" {cible}", "")):
+        t0 = _time.monotonic()
+        res = _vh.reecriture_inbox({"tool_name": "Bash", "tool_input": {"command": motif * 100_000 + fin}})
+        duree = _time.monotonic() - t0
+        note(bool(res) == bool(attendu) and duree < 2.0,
+             f"shell : 100 000 « {motif} » jugés en moins de deux secondes, résultat juste", f"duree={duree:.3f}s res={res!r}")
 
     # Correctifs apply_patch (Codex) : aucune ligne retirée, ni suppression, ni recréation.
     def correctif(*lignes: str) -> dict:
