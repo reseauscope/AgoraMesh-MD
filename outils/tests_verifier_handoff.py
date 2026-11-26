@@ -103,6 +103,14 @@ class ChampsObligatoires(unittest.TestCase):
         texte = base.replace(avant, "- **Coût autorisé :** 20 € d'API")
         self.assertTrue(any("090-Decisions/" in p for p in problemes(texte)))
 
+    def test_cout_repete_est_ambigu(self):
+        champ = "- **Coût autorisé :** "
+        for premier, second in (("aucun", "20 €"), ("20 €", "aucun")):
+            with self.subTest(premier=premier):
+                texte = handoff_rempli().replace(champ + "aucun appel facturé, aucune clé d'API *(règle permanente)*",
+                                                 champ + premier + "\n" + champ + second)
+                self.assertTrue(any("Coût autorisé" in p for p in problemes(texte)))
+
     def test_accolades_du_modele(self):
         texte = handoff_rempli().replace("- **Auditeur :** Sol", "- **Auditeur :** {{AUDITEUR}}")
         self.assertTrue(any("« Auditeur »" in p for p in problemes(texte)))
@@ -192,7 +200,8 @@ class LigneDeCommande(unittest.TestCase):
             lignes = ["- **Service :** API Atlas", "- **Usage :** traduction du lot", "- **Plafond :** 20 €"]
             for i, champ in enumerate(("service", "usage", "plafond")):
                 etiquette = lignes[i].partition(":**")[0] + ":**"
-                cas = ["", etiquette, etiquette + " <à remplir>"]
+                cas = ["", etiquette, etiquette + " <à remplir>",
+                       etiquette + " <!-- exemple : 20 € -->", "<!--\n" + lignes[i] + "\n-->"]
                 if champ == "plafond":
                     cas.append(etiquette + " illimité")
                 for remplacement in cas:

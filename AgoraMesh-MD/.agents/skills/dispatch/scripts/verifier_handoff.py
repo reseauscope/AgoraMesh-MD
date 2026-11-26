@@ -84,6 +84,10 @@ def lire_handoff(texte):
         m = CHAMP.match(ligne)
         if m:
             cle = (section, m.group("cle").strip())
+            if cle == (2, "Coût autorisé") and cle in champs:
+                champs[cle] = None  # deux déclarations ne définissent pas un coût univoque
+                en_attente = None
+                continue
             champs.setdefault(cle, m.group("valeur").strip())
             en_attente = cle if not champs[cle] else None
             continue
@@ -123,6 +127,8 @@ def verifier_cout(cout, equipe):
         return [f"§ 2 : décision illisible : {erreur}"]
 
     champs = {}
+    # Les notes de rédaction invisibles dans le Markdown ne renseignent aucun champ.
+    decision = re.sub(r"<!--.*?(?:-->|\Z)", "", decision, flags=re.DOTALL)
     for ligne in decision.splitlines():
         cle, _, valeur = ligne.strip().removeprefix("- ").replace("**", "").partition(":")
         cle = cle.strip().casefold()
