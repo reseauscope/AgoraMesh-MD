@@ -18,7 +18,7 @@ Ajouter aussi les cas de déclenchement du skill dans `.agents/skills/cas-declen
 ---
 name: nom-du-skill
 description: Faire telle chose dans AgoraMesh-MD, avec tel résultat. À utiliser par tel rôle quand tel moment arrive. Pas pour tel cas voisin (skill autre-skill).
-license: MIT, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
+license: PolyForm-Noncommercial-1.0.0, voir LICENSE du dépôt reseauscope/AgoraMesh-MD
 ---
 ```
 

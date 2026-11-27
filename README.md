@@ -113,4 +113,12 @@ Quatre relecteurs ont aussi écrit eux-mêmes une correction qu'ils avaient prop
 
 ## Licence
 
-AgoraMesh-MD est distribué sous licence MIT : voir [`LICENSE`](LICENSE). Un projet créé à partir du modèle reste libre de choisir sa propre licence pour son code.
+AgoraMesh-MD est distribué sous la licence **PolyForm Noncommercial 1.0.0** (identifiant SPDX `PolyForm-Noncommercial-1.0.0`) : voir [`LICENSE`](LICENSE), texte officiel en anglais, seul à faire foi.
+
+En résumé, et sans remplacer le texte :
+
+- **Permis, gratuitement** : tout usage personnel et privé (étude, essai, loisir, projets à vous) ; l'usage par une association, un établissement d'enseignement, un organisme public de recherche ou une administration ; la modification et la redistribution, pour ces mêmes usages, avec le texte de la licence et la ligne `Required Notice:`.
+- **Interdit** : tout usage commercial, c'est-à-dire tout usage par une entreprise ou pour en tirer un revenu, même indirect (service payant, conseil, produit, outil interne d'une société).
+- Pour un usage commercial, demandez une licence à l'auteur : ouvrez une issue sur ce dépôt.
+
+Ce n'est donc **pas** une licence « open source » au sens de l'Open Source Initiative : le code est visible et réutilisable, mais pas pour un usage commercial. Les copies obtenues avant le 2026-11-27 (commit `dad08b3` et antérieurs, alors sous licence MIT) restent sous la licence MIT. Les fichiers d'un projet créé à partir du modèle et écrits par ce projet lui appartiennent ; les fichiers repris du modèle restent sous la présente licence.

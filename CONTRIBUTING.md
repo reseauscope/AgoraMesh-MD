@@ -85,3 +85,9 @@ Une modification du dossier `plugins/agoramesh/` fait passer sa `version` (les d
 - Les failles de sécurité : voir [`SECURITY.md`](SECURITY.md), signalement privé.
 - Une question sur l'usage du modèle : une issue est la bienvenue.
 - Un projet déjà instancié à partir du modèle : ses changements vivent dans son propre dépôt.
+
+## 6. Licence des contributions
+
+Le dépôt est sous licence PolyForm Noncommercial 1.0.0 (voir [`LICENSE`](LICENSE)). En proposant une
+contribution, vous acceptez qu'elle soit diffusée sous cette même licence, et vous déclarez avoir le
+droit de la proposer. Les contributions fusionnées avant le 2026-11-27 l'ont été sous licence MIT.

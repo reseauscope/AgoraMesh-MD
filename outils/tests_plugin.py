@@ -159,7 +159,7 @@ class Plugin(unittest.TestCase):
         self.assertEqual(m["hooks"], "./hooks/hooks.json")
         self.assertTrue((PLUGIN / m["hooks"]).is_file())
         self.assertLessEqual(len(m["interface"]["defaultPrompt"]), 3)
-        self.assertEqual(m["license"], "MIT")
+        self.assertEqual(m["license"], "PolyForm-Noncommercial-1.0.0")
         self.assertEqual((PLUGIN / "LICENSE").read_bytes(), (RACINE / "LICENSE").read_bytes())
 
     def test_manifeste_et_catalogue_claude(self):
