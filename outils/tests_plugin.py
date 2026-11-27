@@ -161,6 +161,8 @@ class Plugin(unittest.TestCase):
         self.assertLessEqual(len(m["interface"]["defaultPrompt"]), 3)
         self.assertEqual(m["license"], "PolyForm-Noncommercial-1.0.0")
         self.assertEqual((PLUGIN / "LICENSE").read_bytes(), (RACINE / "LICENSE").read_bytes())
+        # La licence suit le contenu du modèle copié dans un projet (section Notices de la PolyForm)
+        self.assertEqual((RACINE / "AgoraMesh-MD" / "LICENSE-AgoraMesh-MD").read_bytes(), (RACINE / "LICENSE").read_bytes())
 
     def test_manifeste_et_catalogue_claude(self):
         """Un seul dossier de plugin pour les deux hôtes, une seule version partout."""

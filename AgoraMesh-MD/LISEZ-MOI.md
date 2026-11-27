@@ -42,7 +42,7 @@ Historique complet : `CHANGELOG.md`.
 
 ### Phase A : le chef de projet seul, avant d'ouvrir les IDE
 
-1. Copier le **contenu** du dossier `AgoraMesh-MD/` à la racine du nouveau projet : `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` et `100-equipe/` doivent se trouver directement à la racine, sinon les déclencheurs de veille ne sont pas trouvés.
+1. Copier le **contenu** du dossier `AgoraMesh-MD/` à la racine du nouveau projet : `AGENTS.md`, `.claude/`, `.codex/`, `.agents/` et `100-equipe/` doivent se trouver directement à la racine, sinon les déclencheurs de veille ne sont pas trouvés. Garder `LICENSE-AgoraMesh-MD` : les fichiers du modèle sont sous licence PolyForm Noncommercial 1.0.0 (usage non commercial seulement), et la licence doit accompagner toute copie ; le projet choisit librement la licence de ses propres fichiers.
 2. Choisir l'équipe : pour chaque agent, un **nom unique**, un rôle et un IDE. Par défaut, trois agents : orchestrateur, développeur, et auditeur chez un autre éditeur que le développeur (exemples dans la charte § 9.1). Noms réservés, à ne pas donner à un agent : `cc`, `Tous`, `équipe`, `all`. Petite équipe : donner le même nom à `{{SUPERVISEUR}}` et `{{ORCHESTRATEUR}}`, et ne garder qu'une ligne pour cet agent dans les tableaux d'équipe (`AGENTS.md` § 4, charte § 3 et § 8, `ETAT-DU-PROJET.md`).
 3. Copier chaque gabarit de consigne et de brief vers un fichier daté (`AAAAMMJJ-...`), dans le même dossier. Les fichiers `_GABARIT-*` restent tels quels : ils servent de modèles pendant tout le projet.
 4. Renseigner les champs `{{...}}` (tableau ci-dessous) dans tous les fichiers, sauf les `_GABARIT-*`, `LISEZ-MOI.md` et `CHANGELOG.md`. Pour les repérer :
