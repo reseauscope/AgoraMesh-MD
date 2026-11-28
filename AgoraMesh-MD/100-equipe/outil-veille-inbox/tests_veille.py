@@ -616,6 +616,16 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-tests-") as tmp:
     _, lecture_nv = lancer([str(outil / "veille_hook.py"), "--ide", "claude", "--evenement", "lecture"], "A B", lire_inbox)
     note("ENCORE" in lecture_nv and "Sessions à relancer" not in lecture_nv,
          "hook : la lecture de l'INBOX n'a pas de résumé de relance", lecture_nv[-300:])
+    avant_six = inbox.read_bytes()
+    with inbox.open("a", encoding="utf-8") as fh:
+        fh.write("".join(J(f"CONF{i}", f"cf{i}", "Six Cas", heure=f"09:4{i}") for i in range(1, 8))
+                 + E("09:50", "Six Cas (ponctuel)", "Jean", "RAS", ident="cf0"))
+    _, six = lancer([str(outil / "veille_hook.py"), "--ide", "claude", "--evenement", "demarrage"], "Six Cas", "{}")
+    conf = six.split("## À confirmer pour Six Cas : 7")[-1].split("## Points")[0] if "## À confirmer pour Six Cas : 7" in six else ""
+    note(": CONF7" in conf and ": CONF3" in conf and ": CONF2" not in conf
+         and "- (2 plus anciennes non listées : relire l'INBOX)" in conf,
+         "rapport : « à confirmer » tronqué aux plus récentes, et le reste est annoncé", six[-900:])
+    inbox.write_bytes(avant_six)  # les comptes des cas suivants restent ceux d'avant
     panne_relance = ("import sys, runpy; sys.path.insert(0, sys.argv[1]); import veille_inbox as v\n"
                      "def casse(*a, **k):\n    raise RuntimeError('panne semée')\n"
                      "v.resume_relance = casse\n"
@@ -1555,6 +1565,11 @@ if shutil.which("git"):
 
         empreinte = empreinte_cli()
         note(len(empreinte) == 64, "commit : --empreinte-candidat donne une empreinte SHA-256")
+        for mauvaise in (f"--output={racine / 'hors.txt'}", "HEAD", base + "; ls"):  # passées en « --opt=valeur »
+            p = subprocess.run([sys.executable, "-B", str(outil / "veille_inbox.py"), f"--empreinte-candidat={mauvaise}"],
+                               capture_output=True, text=True, encoding="utf-8", env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+            note(p.returncode == 2 and "commit de base attendu" in p.stderr and not (racine / "hors.txt").exists(),
+                 f"commit : --empreinte-candidat refuse « {mauvaise[:12]}… », jamais passé à git comme option", p.stderr[-200:])
 
         def revue(verdict: str, candidat: str = "") -> Path:
             r = racine / "100-equipe" / "040-Revues" / NOM_REVUE
@@ -1892,16 +1907,26 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     crochet2("demarrage", {"session_id": "s3"}, "Nina")
     code, sortie = crochet2("fin", {"session_id": "s3", "stop_hook_active": False}, "Nina")
     note(code == 0 and sortie == "", "fin : aucune tâche ouverte, pas de rappel")
+    with inbox.open("a", encoding="utf-8") as f:
+        f.write(F("09:40", "Jean (chef de projet)", "Sol", "TACHE SOL", ident="so1"))
     crochet2("demarrage", {"session_id": "s4"}, "Sol")
     code, sortie = crochet2("fin", {"session_id": "s4"}, "Sol")
-    note(code == 0 and sortie == "", "fin : champ stop_hook_active absent, l'agent finit (dans le doute, laisser finir)")
+    d = json.loads(sortie) if sortie.strip() else {}
+    note(code == 0 and d.get("decision") == "block" and "pour Sol" in d.get("reason", ""),
+         "fin : champ stop_hook_active absent, le rappel n'est pas perdu en silence", sortie[:300])
+    code, sortie = crochet2("fin", {"session_id": "s4"}, "Sol")
+    note(code == 0 and sortie == "", "fin : champ absent, le rappel reste unique et ne retient pas la session")
+    crochet2("demarrage", {"session_id": "s5"}, "Sol")
+    for inattendue in ("oui", 0):
+        code, sortie = crochet2("fin", {"session_id": "s5", "stop_hook_active": inattendue}, "Sol")
+        note(code == 0 and sortie == "", f"fin : stop_hook_active à {inattendue!r}, valeur inattendue, l'agent finit (dans le doute, laisser finir)")
     marque.write_text("{pas du json", encoding="utf-8")
     code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
     note(code == 0 and sortie == "", "fin : marque illisible, l'agent finit sans rappel ni erreur")
 
 # Réglages des IDE : le contrôle avant écriture est branché partout où la veille l'est.
 for reglage, outils in ((".claude/settings.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "mcp__serveur__outil")),
-                        (".codex/hooks.json", ("Bash", "apply_patch", "mcp__serveur__outil"))):
+                        (".codex/hooks.json", ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash", "PowerShell", "apply_patch", "mcp__serveur__outil"))):
     source = ICI.parent.parent / reglage
     if not source.exists():
         print(f"NON CONTRÔLÉ : {reglage} absent")
