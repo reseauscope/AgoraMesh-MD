@@ -31,8 +31,8 @@ son contexte (« VEILLE INBOX EN PANNE ») au lieu d'un silence (AGENTS.md § 6)
 - fin       : quand l'agent termine son tour (Stop). Rappel unique par session, jamais de commit :
               si l'agent a des tâches ouvertes et n'a signé aucune entrée depuis le début de la session,
               demande un dernier tour pour l'entrée FAIT / EN COURS / BLOQUÉ et le Point de reprise
-              (consigne 002 § 1.6). Jamais quand stop_hook_active est vrai ; en cas de doute ou de
-              panne, laisse finir. Sortie JSON {"decision": "block", "reason": …} (commun Claude Code / Codex).
+              (consigne 002 § 1.6). Jamais quand stop_hook_active est vrai (un hôte qui ne l'envoie pas
+              a quand même son rappel, unique) ; en cas de doute ou de panne, laisse finir. Sortie JSON {"decision": "block", "reason": …} (commun Claude Code / Codex).
 
 Agent : --agent, sinon variable AGENT_NOM, sinon agents-ide.json (clé = --ide).
 """
@@ -804,8 +804,9 @@ def noter_debut_session(agent: str, lecteur: str, donnees: dict) -> None:
 def fin_de_tour(args, donnees: dict) -> str:
     """Stop : rappel unique de passation, ou chaîne vide pour laisser finir."""
     import veille_inbox as v
-    if donnees.get("stop_hook_active") is not False:
-        return ""  # deuxième arrêt de suite, ou champ absent : laisser finir
+    if donnees.get("stop_hook_active") not in (False, None):
+        return ""  # deuxième arrêt de suite, ou valeur inattendue : laisser finir. Champ absent : le rappel
+        # reste possible ; il ne peut pas retenir la session, car il est noté donné avant d'être rendu.
     agent = args.agent or v.agent_de_l_ide(args.ide)
     if not agent or (_racine() / STOP_NOM).exists():
         return ""

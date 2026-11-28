@@ -50,6 +50,11 @@ class TailleEtOrdre(unittest.TestCase):
         self.assertTrue(titres, "aucun titre de section dans AGENTS.md")
         self.assertEqual(titres[0], "12. Interdictions absolues")
 
+    def test_aucun_numero_de_section_en_double(self):
+        # Un renvoi titré du même numéro qu'une section se lirait comme une section distincte.
+        titres = re.findall(r"^##+ (\d+(?: bis)?)\.", texte(AGENTS), flags=re.M)
+        self.assertEqual(sorted({n for n in titres if titres.count(n) > 1}), [])
+
     def test_numeros_de_section_conserves(self):
         # Les autres fichiers citent « AGENTS.md § n » : aucun numéro ne doit disparaître.
         titres = set(re.findall(r"^##+ (\d+(?: bis)?)\.", texte(AGENTS), flags=re.M))

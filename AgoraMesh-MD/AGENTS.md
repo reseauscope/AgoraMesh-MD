@@ -214,9 +214,7 @@ Le fichier reste en ajout seul, hors la ligne de statut de ses propres questions
 - Dépôt et branche principale : {{A_RENSEIGNER}}.
 - Aucun commit de données sensibles, de données réelles locales, de paquet livré ni de secrets. L'orchestrateur joint la sortie de `veille_inbox.py --controle-secrets` (code 0) à la demande de feu vert de commit.
 
-## 12. Interdictions absolues
-
-En tête de ce fichier.
+*Le § 12, Interdictions absolues, est en tête de ce fichier.*
 
 ## 13. Amendements
 

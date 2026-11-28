@@ -32,7 +32,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "^(Bash|apply_patch|mcp__.*)$",
+        "matcher": "^(Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|apply_patch|mcp__.*)$",
         "hooks": [
           {
             "type": "command",
@@ -46,7 +46,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^(Bash|.*[Rr]ead.*)$",
+        "matcher": "^(Bash|PowerShell|Grep|.*[Rr]ead.*)$",
         "hooks": [
           {
             "type": "command",

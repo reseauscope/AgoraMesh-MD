@@ -1623,12 +1623,18 @@ HORS_CANDIDAT = ("100-equipe/010-INBOX.md", "100-equipe/040-Revues", "100-equipe
                  "100-equipe/099-INBOX-snapshots", "Log_Works.md")
 
 
+BASE_COMMIT = re.compile(r"[0-9a-fA-F]{7,40}")
+
+
 def candidat(racine: Path, base: str) -> tuple[str, list[str]]:
     """(empreinte SHA-256, fichiers changés) du candidat depuis le commit `base` : `git diff --binary <base>`
     des fichiers déjà suivis à `base`, plus chaque fichier nouveau (nom et contenu), hors HORS_CANDIDAT. Un
     fichier nouveau compte de la même façon qu'il soit indexé ou non, et un renommage comme un retrait et un
     ajout : l'empreinte ne change pas quand l'orchestrateur indexe le candidat. Chemins relatifs au projet.
     Même calcul pour l'exécutant, l'auditeur et l'orchestrateur : `veille_inbox.py --empreinte-candidat <base>`."""
+    if not BASE_COMMIT.fullmatch(base):
+        # Jamais une option de git (« --output=… » écrirait hors du projet) : un identifiant de commit seulement.
+        raise RuntimeError(f"commit de base attendu (7 à 40 chiffres hexadécimaux), reçu « {base[:60]} »")
     spec = ["--", "."] + [f":(exclude){x}" for x in HORS_CANDIDAT]
 
     def noms(*args: str) -> list[str]:
@@ -2063,6 +2069,8 @@ def rapport_et_etat(agent: str = "", maj: bool = True, seulement_si_nouveau: boo
                        "sont traitées ; "
                        f"les {MAX_A_CONFIRMER} plus récentes :", ""]
             lignes += [f"- [ ] {t}" for t in a_confirmer[-MAX_A_CONFIRMER:]]
+            if len(a_confirmer) > MAX_A_CONFIRMER:
+                lignes += [f"- ({len(a_confirmer) - MAX_A_CONFIRMER} plus anciennes non listées : relire l'INBOX)"]
         if en_cours:
             lignes += ["", f"## En cours, bloquées ou en attente pour {agent} : {len(en_cours)}",
                        "Votre dernière réponse n'a pas de statut final, ou sa ligne « Répond à » est mal formée (un "

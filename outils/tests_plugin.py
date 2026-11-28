@@ -346,6 +346,14 @@ class Plugin(unittest.TestCase):
             attendu = any(re.search(f, outil) for f in manuels)
             self.assertEqual(bool(re.search(plugin, outil)), attendu, outil)
 
+    def test_codex_manuel_aux_memes_filtres_que_le_plugin(self):
+        """L'installation manuelle pour Codex ne doit pas garder moins d'outils que le plugin installé."""
+        plugin = lire_json(PLUGIN / "hooks" / "hooks.json")["hooks"]
+        codex = lire_json(MODELE / ".codex" / "hooks.json")["hooks"]
+        for evenement in ("PreToolUse", "PostToolUse"):
+            with self.subTest(evenement=evenement):
+                self.assertEqual(codex[evenement][0]["matcher"], plugin[evenement][0]["matcher"])
+
     def test_plugin_sans_fichier_parasite(self):
         noms = {p.name for p in PLUGIN.rglob("*")}
         self.assertFalse({n for n in noms if n == "__pycache__" or n.endswith(".pyc") or n.startswith(".dernier")
