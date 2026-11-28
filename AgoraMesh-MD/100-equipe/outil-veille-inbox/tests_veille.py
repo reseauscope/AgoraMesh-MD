@@ -1917,8 +1917,9 @@ with tempfile.TemporaryDirectory(prefix="agoramesh-arret-") as tmp:
     code, sortie = crochet2("fin", {"session_id": "s4"}, "Sol")
     note(code == 0 and sortie == "", "fin : champ absent, le rappel reste unique et ne retient pas la session")
     crochet2("demarrage", {"session_id": "s5"}, "Sol")
-    code, sortie = crochet2("fin", {"session_id": "s5", "stop_hook_active": "oui"}, "Sol")
-    note(code == 0 and sortie == "", "fin : valeur inattendue de stop_hook_active, l'agent finit (dans le doute, laisser finir)")
+    for inattendue in ("oui", 0):
+        code, sortie = crochet2("fin", {"session_id": "s5", "stop_hook_active": inattendue}, "Sol")
+        note(code == 0 and sortie == "", f"fin : stop_hook_active à {inattendue!r}, valeur inattendue, l'agent finit (dans le doute, laisser finir)")
     marque.write_text("{pas du json", encoding="utf-8")
     code, sortie = crochet2("fin", {"session_id": "s2", "stop_hook_active": False}, "Fable")
     note(code == 0 and sortie == "", "fin : marque illisible, l'agent finit sans rappel ni erreur")

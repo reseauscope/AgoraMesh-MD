@@ -804,7 +804,8 @@ def noter_debut_session(agent: str, lecteur: str, donnees: dict) -> None:
 def fin_de_tour(args, donnees: dict) -> str:
     """Stop : rappel unique de passation, ou chaîne vide pour laisser finir."""
     import veille_inbox as v
-    if donnees.get("stop_hook_active") not in (False, None):
+    actif = donnees.get("stop_hook_active")
+    if not (actif is False or actif is None):
         return ""  # deuxième arrêt de suite, ou valeur inattendue : laisser finir. Champ absent : le rappel
         # reste possible ; il ne peut pas retenir la session, car il est noté donné avant d'être rendu.
     agent = args.agent or v.agent_de_l_ide(args.ide)
